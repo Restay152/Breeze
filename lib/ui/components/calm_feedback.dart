@@ -862,8 +862,12 @@ class CalmDialogSurface extends StatelessWidget {
     final radius = isBottomSheet
         ? const BorderRadius.vertical(top: Radius.circular(24))
         : BorderRadius.circular(20);
+    final bottomInset = isBottomSheet
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
 
     return Container(
+      padding: actions.isEmpty ? EdgeInsets.only(bottom: bottomInset) : null,
       decoration: BoxDecoration(
         color: c.surface,
         borderRadius: radius,
@@ -995,7 +999,7 @@ class CalmDialogSurface extends StatelessWidget {
             Container(
               width: double.infinity,
               color: c.bg.withValues(alpha: 0.65),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              padding: EdgeInsets.fromLTRB(16, 10, 16, 12 + bottomInset),
               // Wrap 而非 Row：窄屏下多个长按钮文案会自动换行，不会横向溢出。
               child: Wrap(
                 alignment: WrapAlignment.end,
@@ -1054,9 +1058,8 @@ Future<T?> showCalmDialog<T>(
     return PopScope(canPop: false, child: surface);
   }
 
-  // 与 showCalmDialog 的旧实现保持同一 Navigator：
-  // showDialog 默认 useRootNavigator: true，showModalBottomSheet 默认 false。
-  final navigator = Navigator.of(context, rootNavigator: !isPhone);
+  // 弹层及其遮罩需要覆盖整个窗口，包括标签页导航器外的底栏。
+  final navigator = Navigator.of(context, rootNavigator: true);
   // 跨 Navigator 边界也要把主题与 CalmColors 一起带进弹窗子树。
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final localizations = MaterialLocalizations.of(context);
@@ -1065,6 +1068,7 @@ Future<T?> showCalmDialog<T>(
   if (isPhone) {
     route = ModalBottomSheetRoute<T>(
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       isDismissible: barrierDismissible,
       enableDrag: barrierDismissible,
@@ -1076,7 +1080,7 @@ Future<T?> showCalmDialog<T>(
       modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: SafeArea(top: false, child: surfaceOf(ctx)),
+        child: surfaceOf(ctx),
       ),
     );
   } else {
@@ -1116,10 +1120,12 @@ Future<T?> showCalmSheet<T>(
   if (isPhone) {
     return showModalBottomSheet<T>(
       context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => SafeArea(
-        top: false,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: CalmDialogSurface(
           title: title,
           isBottomSheet: true,
