@@ -35,8 +35,9 @@ void main() {
         ),
       );
 
-      Offset baseline(RenderBox box) => box.localToGlobal(
-        Offset(0, box.getDistanceToBaseline(TextBaseline.alphabetic)!),
+      const firstCharacter = TextSelection(baseOffset: 0, extentOffset: 1);
+      Offset firstGlyph(RenderParagraph text) => text.localToGlobal(
+        text.getBoxesForSelection(firstCharacter).first.toRect().topLeft,
       );
       final label = find.text(query.isEmpty ? hint : query);
       final idleText = tester.renderObject<RenderParagraph>(label);
@@ -46,16 +47,19 @@ void main() {
 
       void checkPosition() {
         final editor = find.byType(TextField);
-        final activeText = query.isEmpty
-            ? tester.renderObject<RenderParagraph>(
+        final editable = tester
+            .state<EditableTextState>(find.byType(EditableText))
+            .renderEditable;
+        final activeOrigin = query.isEmpty
+            ? firstGlyph(tester.renderObject<RenderParagraph>(
                 find.descendant(of: editor, matching: find.text(hint)),
-              )
-            : tester
-                  .state<EditableTextState>(find.byType(EditableText))
-                  .renderEditable;
+              ))
+            : editable.localToGlobal(
+                editable.getBoxesForSelection(firstCharacter).first.toRect().topLeft,
+              );
         expect(
-          baseline(activeText),
-          offsetMoreOrLessEquals(baseline(idleText), epsilon: 0.5),
+          activeOrigin,
+          offsetMoreOrLessEquals(firstGlyph(idleText), epsilon: 0.5),
         );
         expect(
           tester.getCenter(find.byIcon(Icons.search_rounded).last),
