@@ -495,14 +495,12 @@ class _SearchQueryFieldState extends State<SearchQueryField>
     final hasText = _controller.text.isNotEmpty;
 
     return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 180),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       tween: Tween(begin: 0, end: 1),
-      builder: (context, value, child) => Align(
-        alignment: Alignment.topCenter,
-        heightFactor: value,
-        child: child,
-      ),
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
       child: TextFieldTapRegion(
         // TextField 内部的选词菜单、复制粘贴手柄等也在 EditableText 组里；
         // 同组点按不算 outside，不触发 _dismissOverlay，菜单才点得开。

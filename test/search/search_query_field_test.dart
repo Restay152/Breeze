@@ -12,6 +12,24 @@ import 'package:zephyr/page/search/widget/search_input_dialog.dart';
 /// didChangeDependencies 对无 RouterScope 的裸 pump 做了容错，
 /// 所以这里不需要搭整页路由，直接 pump 输入框即可。
 void main() {
+  testWidgets('tapping the search field fades in the focused editor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: SearchQueryField(query: 'abc'))),
+    );
+    await tester.tap(find.text('abc'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    final editor = find.byType(TextField);
+    final fade = find.ancestor(of: editor, matching: find.byType(Opacity)).first;
+    expect(tester.widget<Opacity>(fade).opacity, inExclusiveRange(0.0, 1.0));
+    expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Opacity>(fade).opacity, 1);
+  });
+
   testWidgets('shows multiple lines and submits on search action', (
     tester,
   ) async {
