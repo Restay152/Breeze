@@ -616,7 +616,7 @@ class _FavoriteWorkflowSelectBodyState
       final trimmed = text?.trim() ?? '';
       if (trimmed.isEmpty) return const SizedBox.shrink();
       return Padding(
-        padding: const EdgeInsets.only(left: 26, bottom: 6),
+        padding: const EdgeInsets.only(left: 26),
         child: Text(
           trimmed,
           style: TextStyle(fontSize: m.caption, color: c.text3, height: 1.4),
@@ -639,7 +639,8 @@ class _FavoriteWorkflowSelectBodyState
         if (input.options.isNotEmpty)
           Column(
             children: [
-              for (final option in input.options)
+              for (final (index, option) in input.options.indexed) ...[
+                if (index > 0) const SizedBox(height: 6),
                 if (input.isMultiple)
                   CalmCheckboxTile(
                     label: option.label,
@@ -658,6 +659,7 @@ class _FavoriteWorkflowSelectBodyState
                   ),
                   optionDescription(option.description),
                 ],
+              ],
             ],
           ),
         if (input.allowCreate) ...[
