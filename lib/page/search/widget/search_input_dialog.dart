@@ -45,6 +45,7 @@ class SearchQueryField extends StatefulWidget {
 class _SearchQueryFieldState extends State<SearchQueryField>
     with WidgetsBindingObserver, AutoRouteAwareStateMixin<SearchQueryField> {
   final _targetKey = GlobalKey();
+  final _fieldLink = LayerLink();
   late final TextEditingController _controller;
   FocusNode? _internalFocusNode;
 
@@ -361,28 +362,24 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       return const SizedBox.shrink();
     }
 
-    final targetOffset =
-        target.localToGlobal(Offset.zero) -
-        overlayRenderObject.localToGlobal(Offset.zero);
-    final overlaySize = overlayRenderObject.size;
-    final maxLeft = math.max(8.0, overlaySize.width - 8.0);
-    final left = targetOffset.dx.clamp(8.0, maxLeft).toDouble();
-    final width = math.max(
-      1.0,
-      math.min(target.size.width, overlaySize.width - left - 8.0),
-    );
-    final top = targetOffset.dy.clamp(0.0, overlaySize.height).toDouble();
-    final maxHeight = math.max(1.0, overlaySize.height - top - 8.0);
+    final top = target
+        .localToGlobal(Offset.zero, ancestor: overlayRenderObject)
+        .dy;
+    final maxHeight = math.max(1.0, overlayRenderObject.size.height - top - 8.0);
 
     return Positioned(
-      left: left,
-      top: top,
-      width: width,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: SingleChildScrollView(
-          clipBehavior: Clip.none,
-          child: _buildExpandedField(context),
+      left: 0,
+      top: 0,
+      width: target.size.width,
+      child: CompositedTransformFollower(
+        link: _fieldLink,
+        showWhenUnlinked: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SingleChildScrollView(
+            clipBehavior: Clip.none,
+            child: _buildExpandedField(context),
+          ),
         ),
       ),
     );
@@ -431,6 +428,13 @@ class _SearchQueryFieldState extends State<SearchQueryField>
     _overlayEntry?.markNeedsBuild();
   }
 
+  TextStyle _queryStyle(BuildContext context) =>
+      Theme.of(context).textTheme.bodyLarge!.copyWith(
+        fontSize: context.calmMetrics.sectionTitle,
+        height: 1.2,
+        leadingDistribution: TextLeadingDistribution.even,
+      );
+
   Widget _buildCollapsedField(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
@@ -453,6 +457,9 @@ class _SearchQueryFieldState extends State<SearchQueryField>
             decoration: BoxDecoration(
               color: _hovered ? c.surfaceHover : c.surface2,
               borderRadius: BorderRadius.circular(999),
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: _hovered ? c.accentBorder : Colors.transparent,
                 width: 1.4,
@@ -465,19 +472,17 @@ class _SearchQueryFieldState extends State<SearchQueryField>
                   size: m.isMobile ? 20 : 17,
                   color: isEmpty ? c.text3 : c.text2,
                 ),
-                const SizedBox(width: 9),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isEmpty ? (widget.hintText ?? '') : widget.query,
+                    isEmpty
+                        ? (widget.hintText ?? t.search.searchHint)
+                        : widget.query,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    textHeightBehavior: kCalmTextHeightBehavior,
                     strutStyle: calmStrut(m.sectionTitle),
-                    style: TextStyle(
-                      fontSize: m.sectionTitle,
+                    style: _queryStyle(context).copyWith(
                       color: isEmpty ? c.text3 : c.text,
-                      height: 1.2,
-                      leadingDistribution: TextLeadingDistribution.even,
                     ),
                   ),
                 ),
@@ -518,7 +523,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
           child: Padding(
             padding: const EdgeInsets.only(left: 14, right: 5),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: BoxConstraints(minHeight: m.isMobile ? 48 : 44),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -555,21 +560,11 @@ class _SearchQueryFieldState extends State<SearchQueryField>
                         _overlayEntry?.markNeedsBuild();
                       },
                       onSubmitted: (_) => _submit(),
-                      style: TextStyle(
-                        fontSize: m.sectionTitle,
-                        color: c.text,
-                        height: 1.4,
-                      ),
-                      decoration: InputDecoration(
+                      strutStyle: calmStrut(m.sectionTitle),
+                      style: _queryStyle(context).copyWith(color: c.text),
+                      decoration: InputDecoration.collapsed(
                         hintText: widget.hintText ?? t.search.searchHint,
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                        hintStyle: TextStyle(
-                          fontSize: m.sectionTitle,
-                          color: c.text3,
-                          height: 1.4,
-                        ),
+                        hintStyle: _queryStyle(context).copyWith(color: c.text3),
                       ),
                     ),
                   ),
@@ -589,7 +584,11 @@ class _SearchQueryFieldState extends State<SearchQueryField>
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(key: _targetKey, child: _buildCollapsedField(context));
+    return CompositedTransformTarget(
+      key: _targetKey,
+      link: _fieldLink,
+      child: _buildCollapsedField(context),
+    );
   }
 }
 

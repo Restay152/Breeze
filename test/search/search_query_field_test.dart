@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -12,6 +13,63 @@ import 'package:zephyr/page/search/widget/search_input_dialog.dart';
 /// didChangeDependencies 对无 RouterScope 的裸 pump 做了容错，
 /// 所以这里不需要搭整页路由，直接 pump 输入框即可。
 void main() {
+  for (final query in ['', '中文 abc']) {
+    testWidgets('opening the editor preserves text position (query: "$query")', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      const hint = '搜索…';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 260,
+                child: SearchQueryField(query: query, hintText: hint),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      Offset baseline(RenderBox box) => box.localToGlobal(
+        Offset(0, box.getDistanceToBaseline(TextBaseline.alphabetic)!),
+      );
+      final label = find.text(query.isEmpty ? hint : query);
+      final idleText = tester.renderObject<RenderParagraph>(label);
+      final idleIcon = find.byIcon(Icons.search_rounded).first;
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+
+      void checkPosition() {
+        final editor = find.byType(TextField);
+        final activeText = query.isEmpty
+            ? tester.renderObject<RenderParagraph>(
+                find.descendant(of: editor, matching: find.text(hint)),
+              )
+            : tester
+                  .state<EditableTextState>(find.byType(EditableText))
+                  .renderEditable;
+        expect(
+          baseline(activeText),
+          offsetMoreOrLessEquals(baseline(idleText), epsilon: 0.5),
+        );
+        expect(
+          tester.getCenter(find.byIcon(Icons.search_rounded).last),
+          tester.getCenter(idleIcon),
+        );
+      }
+
+      checkPosition();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      checkPosition();
+    });
+  }
+
   testWidgets('tapping the search field fades in the focused editor', (
     tester,
   ) async {
