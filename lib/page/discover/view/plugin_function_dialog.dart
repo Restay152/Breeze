@@ -33,7 +33,7 @@ class PluginFunctionDialog extends StatelessWidget {
       // 外部用 showDialog 直接构造：手机贴底、平板/桌面居中，与 showCalmDialog 一致。
       alignment: isPhone ? Alignment.bottomCenter : Alignment.center,
       insetPadding: isPhone
-          ? const EdgeInsets.all(8)
+          ? const EdgeInsets.fromLTRB(8, 8, 8, 0)
           : const EdgeInsets.all(20),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: width),

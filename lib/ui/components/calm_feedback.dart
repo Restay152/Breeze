@@ -1109,6 +1109,21 @@ Future<T?> showCalmDialog<T>(
   return result;
 }
 
+/// 自行构建 Dialog 的面板也由内容避让手机底部手势区，让背景可以贴底。
+Future<T?> showCalmPanelDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  return showDialog<T>(
+    context: context,
+    useSafeArea: false,
+    builder: (ctx) => SafeArea(
+      bottom: MediaQuery.sizeOf(ctx).width >= 600,
+      child: Builder(builder: builder),
+    ),
+  );
+}
+
 /// 自适应抽屉：手机底部滑出 BottomSheet，平板与桌面右侧滑出 SideSheet。
 Future<T?> showCalmSheet<T>(
   BuildContext context, {

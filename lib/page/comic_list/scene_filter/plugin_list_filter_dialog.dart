@@ -6,9 +6,7 @@ import 'package:zephyr/ui/ui.dart';
 
 /// 插件列表筛选面板（CalmUI）。
 ///
-/// 保持公开构造签名不变，外部仍可直接 `showDialog(builder: (_) =>
-/// PluginListFilterDialog(...))`。内部改为透明 [Dialog] + [CalmDialogSurface]：
-/// 手机贴底滑出（带抓手）、平板与桌面居中卡片，与 [showCalmDialog] 视觉一致。
+/// 通过 [PluginListFilterDialog.show] 打开，手机贴底，平板与桌面居中。
 class PluginListFilterDialog extends StatefulWidget {
   const PluginListFilterDialog({
     super.key,
@@ -18,6 +16,20 @@ class PluginListFilterDialog extends StatefulWidget {
 
   final PluginListFilterSchema scheme;
   final Map<String, String> initialSelections;
+
+  static Future<Map<String, String>?> show(
+    BuildContext context, {
+    required PluginListFilterSchema scheme,
+    required Map<String, String> initialSelections,
+  }) {
+    return showCalmPanelDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => PluginListFilterDialog(
+        scheme: scheme,
+        initialSelections: initialSelections,
+      ),
+    );
+  }
 
   @override
   State<PluginListFilterDialog> createState() => _PluginListFilterDialogState();

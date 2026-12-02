@@ -2,8 +2,56 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/page/comic_list/scene_filter/plugin_list_filter_dialog.dart';
 import 'package:zephyr/page/comic_list/scene_filter/plugin_list_filter_schema.dart';
+import 'package:zephyr/ui/ui.dart';
 
 void main() {
+  testWidgets('云端收藏筛选贴到屏幕底边，确定按钮避开手势区', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.padding = const FakeViewPadding(top: 30, bottom: 34);
+    tester.view.viewPadding = const FakeViewPadding(top: 30, bottom: 34);
+    addTearDown(tester.view.reset);
+
+    late BuildContext page;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            page = context;
+            return const Scaffold();
+          },
+        ),
+      ),
+    );
+    final result = PluginListFilterDialog.show(
+      page,
+      scheme: PluginListFilterSchema.fromMap({
+        'title': '云端收藏筛选',
+        'fields': [
+          {
+            'key': 'sort',
+            'kind': 'choice',
+            'label': '排序',
+            'options': [
+              {'label': '新到旧', 'value': 'desc'},
+              {'label': '旧到新', 'value': 'asc'},
+            ],
+          },
+        ],
+      }),
+      initialSelections: const {'sort': 'desc'},
+    );
+    await tester.pumpAndSettle();
+    final panel = find.byType(CalmDialogSurface);
+    final confirm = find.widgetWithText(CalmButton, '确定');
+    expect(tester.getRect(panel).bottom, 800);
+    expect(tester.getRect(confirm).bottom, lessThanOrEqualTo(766));
+    await tester.tap(find.text('旧到新'));
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(await result, {'sort': 'asc'});
+  });
+
   test('parses dropdown filter field and resolves defaults', () {
     final schema = PluginListFilterSchema.fromMap({
       'title': '筛选',
@@ -96,12 +144,10 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  result = await showDialog<Map<String, String>>(
-                    context: context,
-                    builder: (context) => PluginListFilterDialog(
-                      scheme: schema,
-                      initialSelections: const {'week': 'w1', 'type': 'manga'},
-                    ),
+                  result = await PluginListFilterDialog.show(
+                    context,
+                    scheme: schema,
+                    initialSelections: const {'week': 'w1', 'type': 'manga'},
                   );
                 },
                 child: const Text('open'),
@@ -159,12 +205,10 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () {
-                  showDialog<Map<String, String>>(
-                    context: context,
-                    builder: (context) => PluginListFilterDialog(
-                      scheme: schema,
-                      initialSelections: const {'week': 'w1'},
-                    ),
+                  PluginListFilterDialog.show(
+                    context,
+                    scheme: schema,
+                    initialSelections: const {'week': 'w1'},
                   );
                 },
                 child: const Text('open'),
