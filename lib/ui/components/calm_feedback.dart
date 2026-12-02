@@ -1039,25 +1039,37 @@ Future<T?> showCalmDialog<T>(
   double maxWidth = 420,
   bool barrierDismissible = true,
   bool preventPop = false,
+}) {
+  return showCalmPanelDialog<T>(
+    context: context,
+    maxWidth: maxWidth,
+    barrierDismissible: barrierDismissible,
+    builder: (ctx, isBottomSheet) {
+      final surface = CalmDialogSurface(
+        title: title,
+        subtitle: subtitle,
+        icon: icon,
+        badge: badge,
+        tone: tone,
+        isBottomSheet: isBottomSheet,
+        onClose: barrierDismissible ? () => Navigator.of(ctx).pop() : null,
+        body: bodyBuilder(ctx),
+        actions: actionsBuilder?.call(ctx) ?? const [],
+      );
+      if (!preventPop) return surface;
+      return PopScope(canPop: false, child: surface);
+    },
+  );
+}
+
+/// 普通弹窗和自带状态的面板共用同一路由：手机从底部滑入，宽屏居中显示。
+Future<T?> showCalmPanelDialog<T>({
+  required BuildContext context,
+  required Widget Function(BuildContext context, bool isBottomSheet) builder,
+  double maxWidth = 420,
+  bool barrierDismissible = true,
 }) async {
   final isPhone = MediaQuery.sizeOf(context).width < 600;
-
-  Widget surfaceOf(BuildContext ctx) {
-    final surface = CalmDialogSurface(
-      title: title,
-      subtitle: subtitle,
-      icon: icon,
-      badge: badge,
-      tone: tone,
-      isBottomSheet: isPhone,
-      onClose: barrierDismissible ? () => Navigator.of(ctx).pop() : null,
-      body: bodyBuilder(ctx),
-      actions: actionsBuilder?.call(ctx) ?? const [],
-    );
-    if (!preventPop) return surface;
-    return PopScope(canPop: false, child: surface);
-  }
-
   // 弹层及其遮罩需要覆盖整个窗口，包括标签页导航器外的底栏。
   final navigator = Navigator.of(context, rootNavigator: true);
   // 跨 Navigator 边界也要把主题与 CalmColors 一起带进弹窗子树。
@@ -1080,7 +1092,7 @@ Future<T?> showCalmDialog<T>(
       modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: surfaceOf(ctx),
+        child: builder(ctx, isPhone),
       ),
     );
   } else {
@@ -1095,7 +1107,7 @@ Future<T?> showCalmDialog<T>(
         insetPadding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
-          child: surfaceOf(ctx),
+          child: builder(ctx, isPhone),
         ),
       ),
     );
@@ -1107,21 +1119,6 @@ Future<T?> showCalmDialog<T>(
   // 撞上退场动画期间的 CalmTextField 重建。
   await route.completed;
   return result;
-}
-
-/// 自行构建 Dialog 的面板也由内容避让手机底部手势区，让背景可以贴底。
-Future<T?> showCalmPanelDialog<T>({
-  required BuildContext context,
-  required WidgetBuilder builder,
-}) {
-  return showDialog<T>(
-    context: context,
-    useSafeArea: false,
-    builder: (ctx) => SafeArea(
-      bottom: MediaQuery.sizeOf(ctx).width >= 600,
-      child: Builder(builder: builder),
-    ),
-  );
 }
 
 /// 自适应抽屉：手机底部滑出 BottomSheet，平板与桌面右侧滑出 SideSheet。

@@ -12,8 +12,10 @@ class PluginListFilterDialog extends StatefulWidget {
     super.key,
     required this.scheme,
     required this.initialSelections,
+    this.isBottomSheet = false,
   });
 
+  final bool isBottomSheet;
   final PluginListFilterSchema scheme;
   final Map<String, String> initialSelections;
 
@@ -24,7 +26,9 @@ class PluginListFilterDialog extends StatefulWidget {
   }) {
     return showCalmPanelDialog<Map<String, String>>(
       context: context,
-      builder: (_) => PluginListFilterDialog(
+      maxWidth: 440,
+      builder: (_, isBottomSheet) => PluginListFilterDialog(
+        isBottomSheet: isBottomSheet,
         scheme: scheme,
         initialSelections: initialSelections,
       ),
@@ -49,41 +53,31 @@ class _PluginListFilterDialogState extends State<PluginListFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isPhone = MediaQuery.sizeOf(context).width < 600;
     final title = widget.scheme.title.isNotEmpty
         ? widget.scheme.title
         : t.comicList.filter;
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      alignment: isPhone ? Alignment.bottomCenter : Alignment.center,
-      insetPadding: isPhone ? EdgeInsets.zero : const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: CalmDialogSurface(
-          title: title,
-          icon: Icons.tune_rounded,
-          badge: _activeCount > 0 ? '$_activeCount' : null,
-          isBottomSheet: isPhone,
-          onClose: () => Navigator.of(context).pop(),
-          body: _buildBody(context),
-          actions: [
-            CalmButton(
-              label: t.common.cancel,
-              variant: CalmButtonVariant.ghost,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            CalmButton(
-              label: t.common.ok,
-              variant: CalmButtonVariant.primary,
-              onPressed: () =>
-                  Navigator.of(context)
-                      .pop(Map<String, String>.from(_selections)),
-            ),
-          ],
+    return CalmDialogSurface(
+      title: title,
+      icon: Icons.tune_rounded,
+      badge: _activeCount > 0 ? '$_activeCount' : null,
+      isBottomSheet: widget.isBottomSheet,
+      onClose: () => Navigator.of(context).pop(),
+      body: _buildBody(context),
+      actions: [
+        CalmButton(
+          label: t.common.cancel,
+          variant: CalmButtonVariant.ghost,
+          onPressed: () => Navigator.of(context).pop(),
         ),
-      ),
+        CalmButton(
+          label: t.common.ok,
+          variant: CalmButtonVariant.primary,
+          onPressed: () =>
+              Navigator.of(context)
+                  .pop(Map<String, String>.from(_selections)),
+        ),
+      ],
     );
   }
 
