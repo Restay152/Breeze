@@ -52,7 +52,9 @@ class FolderShelfPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final search = context.read<BookshelfSearchCubit>().state.stateOf(mode);
+    final search = context.select<BookshelfSearchCubit, SearchStatusState>(
+      (cubit) => cubit.state.stateOf(mode),
+    );
     // 只订阅本 tab 的「隐藏文件夹」：其它设置变化不应重建整个书架页。
     final hideFolders = context.select<GlobalSettingCubit, bool>(
       (cubit) => _hideFoldersOf(mode, cubit.state.bookshelfSetting),
@@ -242,7 +244,8 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
     super.didUpdateWidget(oldWidget);
     // 隐藏文件夹是查询层行为：切换后必须重载，否则平铺列表拿不到
     // 文件夹内的漫画（单纯重过滤只能把文件夹卡片藏起来）。
-    if (oldWidget.refreshSignal != widget.refreshSignal ||
+    if (oldWidget.search.keyword != widget.search.keyword ||
+        oldWidget.refreshSignal != widget.refreshSignal ||
         oldWidget.hideFolders != widget.hideFolders) {
       context.read<FolderShelfBloc>().add(
         FolderShelfLoadRequested(

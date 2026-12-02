@@ -559,6 +559,8 @@ class _SearchQueryFieldState extends State<SearchQueryField>
                     ],
                     textAlignVertical: TextAlignVertical.center,
                     onChanged: widget.onChanged,
+                    // 书架提交后还要继续编辑，避免 IME 的默认完成动作先移走焦点。
+                    onEditingComplete: widget.closeOnSubmit ? null : () {},
                     onSubmitted: (_) => _submit(),
                     strutStyle: calmStrut(m.sectionTitle),
                     style: _queryStyle(context).copyWith(color: c.text),
