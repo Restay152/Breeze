@@ -9,6 +9,7 @@ import 'package:zephyr/page/bookshelf/bloc/folder_shelf_bloc.dart';
 import 'package:zephyr/page/bookshelf/models/shelf_page_mode.dart';
 import 'package:zephyr/page/bookshelf/view/bookshelf_page.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_shelf_page.dart';
+import 'package:zephyr/page/search/widget/search_input_dialog.dart';
 import 'package:zephyr/ui/ui.dart';
 
 import '../test_helper.dart';
@@ -100,7 +101,14 @@ void main() {
         expect(tester.widget<TextField>(field).controller!.text, isEmpty);
         await waitForQuery('');
         if (width < 600) {
-          await tester.tap(find.byTooltip(t.common.back));
+          final toolbar = find.ancestor(
+            of: find.byType(SearchQueryField),
+            matching: find.byType(Row),
+          ).first;
+          await tester.tap(find.descendant(
+            of: toolbar,
+            matching: find.byTooltip(t.common.back),
+          ));
           await tester.pump();
           expect(field, findsNothing);
         }
