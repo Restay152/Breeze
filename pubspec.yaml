@@ -104,6 +104,8 @@ dependencies:
   worker_manager: ^7.2.9 # 并发: 全局 Isolate 任务池管理
   coreml_upscale: # MacOS/iOS 超分
     path: packages/coreml_upscale
+  ncnn_ohos: # OHOS: ncnn C API（Dart FFI，仅鸿蒙加载）
+    path: packages/ncnn_ohos
   flutter_sticky_header: ^0.11.0 # UI: 分组吸顶组头
 
 dev_dependencies:
@@ -156,6 +158,8 @@ flutter:
     - asset/image/bika_image/cat_leaderboard.jpg
     - asset/image/bika_image/cat_random.jpg
     - asset/image/assets/default_cover.png
+    - asset/waifu2x/noise0_scale2.0x_model.param
+    - asset/waifu2x/noise0_scale2.0x_model.bin
     - .env.proxy
 
 sentry:
