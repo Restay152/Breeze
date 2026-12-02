@@ -155,12 +155,13 @@ class DiscoverRouter {
 
     await showCalmPanelDialog<void>(
       context: context,
-      builder: (context) => PluginFunctionDialog(
+      maxWidth: dialogWidth,
+      builder: (_, isBottomSheet) => PluginFunctionDialog(
         from: source,
         functionId: functionId,
         title: title,
         onAction: onAction,
-        dialogWidth: dialogWidth,
+        isBottomSheet: isBottomSheet,
       ),
     );
   }
