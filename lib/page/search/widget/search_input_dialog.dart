@@ -16,6 +16,7 @@ class SearchQueryField extends StatefulWidget {
     this.onChanged,
     this.onTap,
     this.autoExpand = false,
+    this.editInPlace = false,
     this.hintText,
     this.semanticLabel,
     this.focusNode,
@@ -27,6 +28,9 @@ class SearchQueryField extends StatefulWidget {
   final ValueChanged<String>? onChanged;
   final VoidCallback? onTap;
   final bool autoExpand;
+
+  /// Keep the editor in the toolbar so focusing it preserves the text layout.
+  final bool editInPlace;
   final String? hintText;
   final String? semanticLabel;
 
@@ -281,24 +285,29 @@ class _SearchQueryFieldState extends State<SearchQueryField>
     }
     _autoExpandFallbackTimer?.cancel();
     _autoExpandFallbackTimer = null;
-    _openOverlay();
+    _openEditor();
   }
 
-  void _openOverlay() {
+  void _openEditor({bool syncQuery = true}) {
     if (_isExpanded || _lastTabActive == false) {
       return;
     }
     // 点框重开浮层时以外部 query 对齐：展开期间 didUpdateWidget 故意不同步
     // controller，点历史等方式提交后 controller 会落后；重开时补对齐一次。
     // 初次 autoExpand 是 no-op。
-    _setControllerText(widget.query);
-    _overlayState = Overlay.of(context, rootOverlay: false);
+    if (syncQuery) {
+      _setControllerText(widget.query);
+    }
+    if (!widget.editInPlace) {
+      _overlayState = Overlay.of(context, rootOverlay: false);
+      _overlayEntry = OverlayEntry(builder: _buildOverlay);
+      _overlayState!.insert(_overlayEntry!);
+    }
     setState(() {
       _isExpanded = true;
     });
-    _overlayEntry = OverlayEntry(builder: _buildOverlay);
-    _overlayState!.insert(_overlayEntry!);
     _watchFocusLoss();
+    if (_focusNode.hasFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _isExpanded) {
         _focusNode.requestFocus();
@@ -378,7 +387,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: SingleChildScrollView(
             clipBehavior: Clip.none,
-            child: _buildExpandedField(context),
+            child: _buildEditor(context),
           ),
         ),
       ),
@@ -411,9 +420,6 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       if (mounted) {
         setState(() {});
       }
-    } else {
-      // 保持展开：只刷新浮层内的清空/关闭按钮状态，焦点不动，键盘不收。
-      _overlayEntry?.markNeedsBuild();
     }
     widget.onSubmitted?.call(query);
   }
@@ -425,7 +431,6 @@ class _SearchQueryFieldState extends State<SearchQueryField>
     _controller.clear();
     // 清空也是关键词变化，同步给父级，否则列表还按旧词过滤。
     widget.onChanged?.call('');
-    _overlayEntry?.markNeedsBuild();
   }
 
   TextStyle _queryStyle(BuildContext context) =>
@@ -449,7 +454,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
         onExit: (_) => setState(() => _hovered = false),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap ?? _openOverlay,
+          onTap: widget.onTap ?? _openEditor,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
             constraints: BoxConstraints(minHeight: m.isMobile ? 48 : 44),
@@ -494,11 +499,108 @@ class _SearchQueryFieldState extends State<SearchQueryField>
     );
   }
 
-  Widget _buildExpandedField(BuildContext context) {
+  Widget _buildEditor(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
-    final hasText = _controller.text.isNotEmpty;
-
+    final field = TextFieldTapRegion(
+      // TextField 内部的选词菜单、复制粘贴手柄等也在 EditableText 组里；
+      // 同组点按不算 outside，不触发 _dismissOverlay，菜单才点得开。
+      // 真正点到浮层外部仍走 onTapOutside 收起。
+      onTapOutside: _isExpanded ? (_) => _dismissOverlay() : null,
+      child: Material(
+        color: _isExpanded ? c.surface : c.surface2,
+        animateColor: widget.editInPlace,
+        animationDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        elevation: _isExpanded ? 6 : 0,
+        shadowColor: c.shadowColor.withValues(alpha: 0.16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(
+            color: _isExpanded ? c.accentBorder : Colors.transparent,
+            width: 1.4,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 14, right: 5),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: m.isMobile ? 48 : 44),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.search_rounded,
+                  size: m.isMobile ? 20 : 17,
+                  color: c.text3,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    focusNode: _focusNode,
+                    autofocus: !widget.editInPlace,
+                    // 多行展示 + 回车即搜：keyboardType 必须用 text，不能用 multiline。
+                    // multiline 会让 Android IME 直接忽略 textInputAction.search、
+                    // 把回车当换行（且各家输入法行为不一致），这就是 a45ae20 回退单行的原因；
+                    // 但单行只能显示一行，长词只能左右滚，展示需求就没了。
+                    // text + maxLines 6：engine 下发 inputType=TYPE_CLASS_TEXT
+                    // （无 MULTILINE flag）+ imeOptions=actionSearch，
+                    // 软键盘回车即 search（桌面端硬件回车同样走 performAction）；
+                    // 长文本靠软换行撑到最多 6 行展示，singleLineFormatter 只拦硬换行
+                    // （粘贴带 \n 时），不影响软换行。
+                    keyboardType: TextInputType.text,
+                    textInputAction: TextInputAction.search,
+                    minLines: 1,
+                    maxLines: 6,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.singleLineFormatter,
+                    ],
+                    textAlignVertical: TextAlignVertical.center,
+                    onChanged: widget.onChanged,
+                    onSubmitted: (_) => _submit(),
+                    strutStyle: calmStrut(m.sectionTitle),
+                    style: _queryStyle(context).copyWith(color: c.text),
+                    decoration: InputDecoration.collapsed(
+                      hintText: widget.hintText ?? t.search.searchHint,
+                      hintStyle: _queryStyle(context).copyWith(color: c.text3),
+                    ),
+                  ),
+                ),
+                Visibility(
+                  visible: _isExpanded,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _controller,
+                    builder: (context, value, _) => CalmIconButton(
+                      icon: value.text.isEmpty
+                          ? Icons.close_rounded
+                          : Icons.clear_rounded,
+                      tooltip: value.text.isEmpty
+                          ? t.common.close
+                          : t.common.clear,
+                      onPressed: value.text.isEmpty ? _dismissOverlay : _clear,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (widget.editInPlace) {
+      return Focus(
+        canRequestFocus: false,
+        onFocusChange: (focused) {
+          if (focused && _focusNode.hasFocus) _openEditor(syncQuery: false);
+        },
+        child: GestureDetector(onTap: _focusNode.requestFocus, child: field),
+      );
+    }
     return TweenAnimationBuilder<double>(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -506,79 +608,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       curve: Curves.easeOutCubic,
       tween: Tween(begin: 0, end: 1),
       builder: (context, value, child) => Opacity(opacity: value, child: child),
-      child: TextFieldTapRegion(
-        // TextField 内部的选词菜单、复制粘贴手柄等也在 EditableText 组里；
-        // 同组点按不算 outside，不触发 _dismissOverlay，菜单才点得开。
-        // 真正点到浮层外部仍走 onTapOutside 收起。
-        onTapOutside: (_) => _dismissOverlay(),
-        child: Material(
-          color: c.surface,
-          elevation: 6,
-          shadowColor: c.shadowColor.withValues(alpha: 0.16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-            side: BorderSide(color: c.accentBorder, width: 1.4),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 14, right: 5),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: m.isMobile ? 48 : 44),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.search_rounded,
-                    size: m.isMobile ? 20 : 17,
-                    color: c.text3,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      focusNode: _focusNode,
-                      autofocus: true,
-                      // 多行展示 + 回车即搜：keyboardType 必须用 text，不能用 multiline。
-                      // multiline 会让 Android IME 直接忽略 textInputAction.search、
-                      // 把回车当换行（且各家输入法行为不一致），这就是 a45ae20 回退单行的原因；
-                      // 但单行只能显示一行，长词只能左右滚，展示需求就没了。
-                      // text + maxLines 6：engine 下发 inputType=TYPE_CLASS_TEXT
-                      // （无 MULTILINE flag）+ imeOptions=actionSearch，
-                      // 软键盘回车即 search（桌面端硬件回车同样走 performAction）；
-                      // 长文本靠软换行撑到最多 6 行展示，singleLineFormatter 只拦硬换行
-                      // （粘贴带 \n 时），不影响软换行。
-                      keyboardType: TextInputType.text,
-                      textInputAction: TextInputAction.search,
-                      minLines: 1,
-                      maxLines: 6,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.singleLineFormatter,
-                      ],
-                      textAlignVertical: TextAlignVertical.center,
-                      onChanged: (value) {
-                        widget.onChanged?.call(value);
-                        _overlayEntry?.markNeedsBuild();
-                      },
-                      onSubmitted: (_) => _submit(),
-                      strutStyle: calmStrut(m.sectionTitle),
-                      style: _queryStyle(context).copyWith(color: c.text),
-                      decoration: InputDecoration.collapsed(
-                        hintText: widget.hintText ?? t.search.searchHint,
-                        hintStyle: _queryStyle(context).copyWith(color: c.text3),
-                      ),
-                    ),
-                  ),
-                  CalmIconButton(
-                    icon: hasText ? Icons.clear_rounded : Icons.close_rounded,
-                    tooltip: hasText ? t.common.clear : t.common.close,
-                    onPressed: hasText ? _clear : _dismissOverlay,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: field,
     );
   }
 
@@ -587,7 +617,12 @@ class _SearchQueryFieldState extends State<SearchQueryField>
     return CompositedTransformTarget(
       key: _targetKey,
       link: _fieldLink,
-      child: _buildCollapsedField(context),
+      child: widget.editInPlace
+          ? Semantics(
+              label: widget.semanticLabel,
+              child: _buildEditor(context),
+            )
+          : _buildCollapsedField(context),
     );
   }
 }

@@ -1,8 +1,12 @@
 import 'package:flutter/rendering.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/i18n/strings.g.dart';
+import 'package:zephyr/page/search/cubit/search_cubit.dart';
+import 'package:zephyr/page/search/widget/search_bar.dart' as search;
 import 'package:zephyr/page/search/widget/search_input_dialog.dart';
+import 'package:zephyr/ui/ui.dart';
 
 /// SearchQueryField：多行展示 + 回车即搜。
 ///
@@ -13,6 +17,79 @@ import 'package:zephyr/page/search/widget/search_input_dialog.dart';
 /// didChangeDependencies 对无 RouterScope 的裸 pump 做了容错，
 /// 所以这里不需要搭整页路由，直接 pump 输入框即可。
 void main() {
+  for (final query in ['', '中文 abc', '一段会在窄屏搜索框里自动换行的中文搜索词']) {
+    testWidgets(
+      'tapping the search page keeps the first character in place ("$query")',
+      (tester) async {
+        tester.view.devicePixelRatio = 2.75;
+        tester.view.physicalSize = const Size(1072, 2321);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CalmTheme.build(brightness: Brightness.light),
+            home: Scaffold(
+              body: BlocProvider(
+                create: (_) => SearchCubit(SearchStates(searchKeyword: query)),
+                child: const Column(children: [search.SearchBar()]),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final field = find.byType(TextField);
+        final focus = tester.widget<TextField>(field).focusNode!;
+        expect(focus.hasFocus, isTrue);
+        await tester.tapAt(const Offset(20, 250));
+        await tester.pumpAndSettle();
+        expect(focus.hasFocus, isFalse);
+
+        Offset firstCharacter() {
+          const first = TextSelection(baseOffset: 0, extentOffset: 1);
+          if (query.isEmpty) {
+            final hint = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                of: field,
+                matching: find.text(t.search.searchHint),
+              ),
+            );
+            return hint.localToGlobal(
+              hint.getBoxesForSelection(first).first.toRect().topLeft,
+            );
+          }
+          final text = tester
+              .state<EditableTextState>(find.byType(EditableText))
+              .renderEditable;
+          return text.localToGlobal(
+            text.getBoxesForSelection(first).first.toRect().topLeft,
+          );
+        }
+
+        final origin = firstCharacter();
+        final bounds = tester.getRect(field);
+        await tester.tap(field);
+        await tester.pump();
+        for (var frame = 0; frame < 14; frame++) {
+          if (frame == 4) {
+            tester.view.viewInsets = const FakeViewPadding(bottom: 800);
+          }
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(
+            firstCharacter(),
+            offsetMoreOrLessEquals(origin, epsilon: 0.01),
+          );
+          expect(tester.getRect(field), bounds);
+        }
+        expect(focus.hasFocus, isTrue);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+  }
+
   for (final query in ['', '中文 abc']) {
     testWidgets('opening the editor preserves text position (query: "$query")', (
       tester,
