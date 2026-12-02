@@ -48,6 +48,7 @@ class AppearanceSettingPage extends StatelessWidget {
             _comicReadTopContainer(state, cubit),
             _isAMOLED(state, cubit),
             _detailLayout(state, cubit),
+            _showFavoriteBadge(state, cubit),
             _comicDetail(context),
             _showPluginHome(state, cubit),
             _showPluginCloudFavorite(state, cubit),
@@ -188,6 +189,24 @@ class AppearanceSettingPage extends StatelessWidget {
       onChanged: (bool value) {
         cubit.updateBookshelfSetting(
           (current) => current.copyWith(detailLayout: value),
+        );
+        showSuccessToast(t.common.settingSaved);
+      },
+    );
+  }
+
+  Widget _showFavoriteBadge(
+    GlobalSettingState state,
+    GlobalSettingCubit cubit,
+  ) {
+    return settingSwitchTile(
+      icon: Icons.star_outline_rounded,
+      title: t.settings.showFavoriteBadge,
+      subtitle: t.settings.showFavoriteBadgeSubtitle,
+      value: state.bookshelfSetting.showFavoriteBadge,
+      onChanged: (bool value) {
+        cubit.updateBookshelfSetting(
+          (current) => current.copyWith(showFavoriteBadge: value),
         );
         showSuccessToast(t.common.settingSaved);
       },

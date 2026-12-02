@@ -100,6 +100,15 @@ class UnifiedComicFavoriteRepository {
     decode: _decodeAll,
   );
 
+  /// 只取未删除收藏的唯一键，供全局收藏标记使用。
+  ///
+  /// 不解码整行，避免每次收藏变化都解析 cover/creator/metadata JSON。
+  Future<List<String>> listActiveKeys() => runDbRead(
+    db,
+    sql: 'SELECT "uniqueKey" FROM "UnifiedComicFavorite" WHERE "deleted" = 0',
+    decode: uniqueKeysFromRows,
+  );
+
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "UnifiedComicFavorite"',
@@ -173,6 +182,14 @@ class UnifiedComicFavoriteRepository {
     yield* db.changes
         .where((tables) => tables.contains(table))
         .asyncMap((_) => listActive());
+  }
+
+  /// 订阅未删除收藏的键集合：先发当前快照，之后每次表变更重新查询。
+  Stream<Set<String>> watchActiveKeys() async* {
+    yield (await listActiveKeys()).toSet();
+    yield* db.changes
+        .where((tables) => tables.contains(table))
+        .asyncMap((_) async => (await listActiveKeys()).toSet());
   }
 
   Future<int> _putInTx(DbTransaction tx, UnifiedComicFavorite value) async {

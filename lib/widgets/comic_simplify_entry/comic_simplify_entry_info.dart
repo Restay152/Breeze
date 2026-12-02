@@ -15,6 +15,10 @@ ComicSimplifyEntryInfo comicSimplifyEntryInfoFromJson(String str) =>
 String comicSimplifyEntryInfoToJson(ComicSimplifyEntryInfo data) =>
     json.encode(data.toJson());
 
+/// 收藏表 uniqueKey 与列表条目共用的复合键：`source:comicId`。
+String comicFavoriteKey(String from, String comicId) =>
+    '${from.trim()}:$comicId';
+
 @freezed
 abstract class ComicSimplifyEntryInfo with _$ComicSimplifyEntryInfo {
   const factory ComicSimplifyEntryInfo({

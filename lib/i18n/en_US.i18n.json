@@ -264,6 +264,8 @@
     "bookshelfRememberDownloadSortSubtitle": "Remember the last sort choice for downloads",
     "detailLayout": "Detail layout",
     "detailLayoutSubtitle": "Show comic lists as horizontal detail rows with author and category info",
+    "showFavoriteBadge": "Favorite badge on covers",
+    "showFavoriteBadgeSubtitle": "Show a star on the cover of collected comics",
     "reverseChapters": "Reverse chapters",
     "reverseChaptersSubtitle": "Show chapters in reverse order by default on the detail page",
     "comicDetail": "Comic detail page",

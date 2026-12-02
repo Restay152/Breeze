@@ -890,6 +890,12 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '开启后漫画列表显示为横排详情样式，含作者与分类信息'
 	String get detailLayoutSubtitle => '开启后漫画列表显示为横排详情样式，含作者与分类信息';
 
+	/// zh-CN: '封面收藏标记'
+	String get showFavoriteBadge => '封面收藏标记';
+
+	/// zh-CN: '在已收藏漫画的封面左上角显示星标'
+	String get showFavoriteBadgeSubtitle => '在已收藏漫画的封面左上角显示星标';
+
 	/// zh-CN: '章节倒序'
 	String get reverseChapters => '章节倒序';
 
@@ -4784,6 +4790,8 @@ extension on Translations {
 			'settings.bookshelfRememberDownloadSortSubtitle' => '开启后，下载页会记住你最后一次选择的排序',
 			'settings.detailLayout' => '详情布局',
 			'settings.detailLayoutSubtitle' => '开启后漫画列表显示为横排详情样式，含作者与分类信息',
+			'settings.showFavoriteBadge' => '封面收藏标记',
+			'settings.showFavoriteBadgeSubtitle' => '在已收藏漫画的封面左上角显示星标',
 			'settings.reverseChapters' => '章节倒序',
 			'settings.reverseChaptersSubtitle' => '开启后漫画详情页章节默认倒序显示',
 			'settings.comicDetail' => '漫画详情页',
@@ -5039,10 +5047,10 @@ extension on Translations {
 			'comicEdit.movedCount' => ({required Object count}) => '已移动 ${count} 张图片',
 			'comicEdit.deleteImagesTitle' => '删除图片',
 			'comicEdit.deleteImagesMessage' => ({required Object count}) => '确定删除选中的 ${count} 张图片吗？',
-			'comicEdit.deletedCount' => ({required Object count}) => '已删除 ${count} 张图片',
-			'comicEdit.selectAll' => '全选',
 			_ => null,
 		} ?? switch (path) {
+			'comicEdit.deletedCount' => ({required Object count}) => '已删除 ${count} 张图片',
+			'comicEdit.selectAll' => '全选',
 			'comicEdit.clearSelection' => '取消选择',
 			'comicEdit.reorderHint' => '长按拖动排序',
 			'comicEdit.saveSuccess' => '已保存',
@@ -5553,10 +5561,10 @@ extension on Translations {
 			'realSr.importModelAction' => '选择文件',
 			'realSr.modelImportSuccess' => '模型导入成功',
 			'realSr.modelImportFailed' => '模型导入失败',
-			'realSr.modeEfficiency' => '效率优先',
-			'realSr.modeQuality' => '质量优先',
 			_ => null,
 		} ?? switch (path) {
+			'realSr.modeEfficiency' => '效率优先',
+			'realSr.modeQuality' => '质量优先',
 			'realSr.noiseConservative' => '保守',
 			'realSr.noise0' => '无降噪',
 			'realSr.noise1' => '降噪 1',

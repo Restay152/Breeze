@@ -13,6 +13,7 @@ import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/util/text/chinese_convert.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_info.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/cover.dart';
+import 'package:zephyr/widgets/comic_simplify_entry/favorite_badge.dart';
 
 /// 漫画封面卡片统一圆角：轻盈柔和，与 CalmCard 的 14/18 同族。
 const double kComicCardBorderRadius = 10.0;
@@ -151,6 +152,13 @@ class ComicFixedSizeHorizontalList extends StatelessWidget {
             ),
           ),
         ),
+
+        // 3. 本地收藏标记（左上角，避开底部标题遮罩）
+        Positioned(
+          left: 6,
+          top: 6,
+          child: ComicFavoriteBadge(from: info.from, comicId: info.id),
+        ),
       ],
     );
   }
@@ -274,6 +282,7 @@ class ComicSimplifyEntry extends StatelessWidget {
         isSelected: isSelected,
         selectionMode: selectionMode,
         isHighlighted: isHighlighted,
+        showFavoriteBadge: type != ComicEntryType.favorite,
       ),
     );
   }
@@ -412,6 +421,12 @@ class ComicSimplifyEntry extends StatelessWidget {
                 ),
               ),
             ),
+            if (type != ComicEntryType.favorite)
+              Positioned(
+                left: 6,
+                top: 6,
+                child: ComicFavoriteBadge(from: info.from, comicId: info.id),
+              ),
           ],
         ),
       ),
@@ -557,6 +572,7 @@ class _DetailedRowBody extends StatelessWidget {
     required this.isSelected,
     required this.selectionMode,
     this.isHighlighted = false,
+    this.showFavoriteBadge = true,
   });
 
   final ComicSimplifyEntryInfo info;
@@ -564,6 +580,7 @@ class _DetailedRowBody extends StatelessWidget {
   final bool isSelected;
   final bool selectionMode;
   final bool isHighlighted;
+  final bool showFavoriteBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -605,15 +622,28 @@ class _DetailedRowBody extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: CoverWidget(
-                  fileServer: info.fileServer,
-                  path: info.path,
-                  id: info.id,
-                  pictureType: info.pictureType,
-                  from: info.from,
-                  roundedCorner: false,
-                  width: 114,
-                  height: 153,
+                child: Stack(
+                  children: [
+                    CoverWidget(
+                      fileServer: info.fileServer,
+                      path: info.path,
+                      id: info.id,
+                      pictureType: info.pictureType,
+                      from: info.from,
+                      roundedCorner: false,
+                      width: 114,
+                      height: 153,
+                    ),
+                    Positioned(
+                      left: 6,
+                      top: 6,
+                      child: ComicFavoriteBadge(
+                        from: info.from,
+                        comicId: info.id,
+                        visible: showFavoriteBadge,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(width: 10),

@@ -468,6 +468,7 @@ abstract class BookshelfSettingState with _$BookshelfSettingState {
     @Default(false) bool hideFavoriteFolders,
     @Default(false) bool hideDownloadFolders,
     @Default(false) bool detailLayout,
+    @Default(true) bool showFavoriteBadge,
     @Default(false) bool reverseChapters,
   }) = _BookshelfSettingState;
 

@@ -24,6 +24,7 @@ import 'package:zephyr/config/global/global.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.dart';
 import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/cubit/favorite_keys_cubit.dart';
 import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/i18n_helper.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -284,6 +285,7 @@ Future<void> main(List<String> args) async {
 
       final comicFollowCubit = ComicFollowCubit();
       final comicReadPreferenceCubit = ComicReadPreferenceCubit();
+      final favoriteKeysCubit = FavoriteKeysCubit();
 
       _startupStage = '构建界面';
       runApp(
@@ -293,6 +295,7 @@ Future<void> main(List<String> args) async {
             BlocProvider.value(value: pluginRegistryCubit),
             BlocProvider.value(value: comicFollowCubit),
             BlocProvider.value(value: comicReadPreferenceCubit),
+            BlocProvider.value(value: favoriteKeysCubit),
           ],
           child: const MyApp(),
         ),
@@ -358,6 +361,7 @@ Future<void> main(List<String> args) async {
               await _initServices();
           final comicFollowCubit = ComicFollowCubit();
           final comicReadPreferenceCubit = ComicReadPreferenceCubit();
+          final favoriteKeysCubit = FavoriteKeysCubit();
 
           await addArchitectureTagsToSentry();
 
@@ -370,6 +374,7 @@ Future<void> main(List<String> args) async {
                   BlocProvider.value(value: pluginRegistryCubit),
                   BlocProvider.value(value: comicFollowCubit),
                   BlocProvider.value(value: comicReadPreferenceCubit),
+                  BlocProvider.value(value: favoriteKeysCubit),
                 ],
                 child: MyApp(),
               ),

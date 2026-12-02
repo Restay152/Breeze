@@ -376,6 +376,8 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get bookshelfRememberDownloadSortSubtitle => 'Remember the last sort choice for downloads';
 	@override String get detailLayout => 'Detail layout';
 	@override String get detailLayoutSubtitle => 'Show comic lists as horizontal detail rows with author and category info';
+	@override String get showFavoriteBadge => 'Favorite badge on covers';
+	@override String get showFavoriteBadgeSubtitle => 'Show a star on the cover of collected comics';
 	@override String get reverseChapters => 'Reverse chapters';
 	@override String get reverseChaptersSubtitle => 'Show chapters in reverse order by default on the detail page';
 	@override String get comicDetail => 'Comic detail page';
@@ -2042,6 +2044,8 @@ extension on TranslationsEnUs {
 			'settings.bookshelfRememberDownloadSortSubtitle' => 'Remember the last sort choice for downloads',
 			'settings.detailLayout' => 'Detail layout',
 			'settings.detailLayoutSubtitle' => 'Show comic lists as horizontal detail rows with author and category info',
+			'settings.showFavoriteBadge' => 'Favorite badge on covers',
+			'settings.showFavoriteBadgeSubtitle' => 'Show a star on the cover of collected comics',
 			'settings.reverseChapters' => 'Reverse chapters',
 			'settings.reverseChaptersSubtitle' => 'Show chapters in reverse order by default on the detail page',
 			'settings.comicDetail' => 'Comic detail page',
@@ -2297,10 +2301,10 @@ extension on TranslationsEnUs {
 			'comicEdit.movedCount' => ({required Object count}) => 'Moved ${count} pages',
 			'comicEdit.deleteImagesTitle' => 'Delete pages',
 			'comicEdit.deleteImagesMessage' => ({required Object count}) => 'Delete the selected ${count} pages?',
-			'comicEdit.deletedCount' => ({required Object count}) => 'Deleted ${count} pages',
-			'comicEdit.selectAll' => 'Select all',
 			_ => null,
 		} ?? switch (path) {
+			'comicEdit.deletedCount' => ({required Object count}) => 'Deleted ${count} pages',
+			'comicEdit.selectAll' => 'Select all',
 			'comicEdit.clearSelection' => 'Clear selection',
 			'comicEdit.reorderHint' => 'Long-press and drag to reorder',
 			'comicEdit.saveSuccess' => 'Saved',
@@ -2811,10 +2815,10 @@ extension on TranslationsEnUs {
 			'realSr.modelImportSuccess' => 'Model imported',
 			'realSr.modelImportFailed' => 'Model import failed',
 			'realSr.modeEfficiency' => 'Efficiency priority',
-			'realSr.modeQuality' => 'Quality priority',
-			'realSr.noiseConservative' => 'Conservative',
 			_ => null,
 		} ?? switch (path) {
+			'realSr.modeQuality' => 'Quality priority',
+			'realSr.noiseConservative' => 'Conservative',
 			'realSr.noise0' => 'No denoise',
 			'realSr.noise1' => 'Denoise 1',
 			'realSr.noise2' => 'Denoise 2',

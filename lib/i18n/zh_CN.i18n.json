@@ -264,6 +264,8 @@
     "bookshelfRememberDownloadSortSubtitle": "开启后，下载页会记住你最后一次选择的排序",
     "detailLayout": "详情布局",
     "detailLayoutSubtitle": "开启后漫画列表显示为横排详情样式，含作者与分类信息",
+    "showFavoriteBadge": "封面收藏标记",
+    "showFavoriteBadgeSubtitle": "在已收藏漫画的封面左上角显示星标",
     "reverseChapters": "章节倒序",
     "reverseChaptersSubtitle": "开启后漫画详情页章节默认倒序显示",
     "comicDetail": "漫画详情页",

@@ -119,6 +119,7 @@ class DiscoverSchemeRenderer {
       case 'comic-grid':
         return _buildComicGrid(
           _resolveItems(node, data),
+          from: from,
           title: node['title']?.toString() ?? '',
           action: asJsonMap(node['action']),
           onAction: onAction,
@@ -245,7 +246,10 @@ class DiscoverSchemeRenderer {
         final items = asJsonList(section['items'])
             .map((item) => asJsonMap(item))
             .toList();
-        final entries = mapToUnifiedComicSimplifyEntryInfoList(items);
+        final entries = mapToUnifiedComicSimplifyEntryInfoList(
+          items,
+          source: from,
+        );
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
@@ -276,6 +280,7 @@ class DiscoverSchemeRenderer {
 
   Widget _buildComicGrid(
     List<Map<String, dynamic>> items, {
+    required String from,
     required String title,
     required Map<String, dynamic> action,
     required Future<void> Function(Map<String, dynamic> action) onAction,
@@ -284,7 +289,7 @@ class DiscoverSchemeRenderer {
       return const SizedBox.shrink();
     }
 
-    final entries = mapToUnifiedComicSimplifyEntryInfoList(items);
+    final entries = mapToUnifiedComicSimplifyEntryInfoList(items, source: from);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

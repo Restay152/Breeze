@@ -542,6 +542,7 @@ _BookshelfSettingState _$BookshelfSettingStateFromJson(
   hideFavoriteFolders: json['hideFavoriteFolders'] as bool? ?? false,
   hideDownloadFolders: json['hideDownloadFolders'] as bool? ?? false,
   detailLayout: json['detailLayout'] as bool? ?? false,
+  showFavoriteBadge: json['showFavoriteBadge'] as bool? ?? true,
   reverseChapters: json['reverseChapters'] as bool? ?? false,
 );
 
@@ -558,6 +559,7 @@ Map<String, dynamic> _$BookshelfSettingStateToJson(
   'hideFavoriteFolders': instance.hideFavoriteFolders,
   'hideDownloadFolders': instance.hideDownloadFolders,
   'detailLayout': instance.detailLayout,
+  'showFavoriteBadge': instance.showFavoriteBadge,
   'reverseChapters': instance.reverseChapters,
 };
 
