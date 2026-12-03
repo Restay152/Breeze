@@ -82,6 +82,7 @@ class _SearchBarState extends State<SearchBar> {
               child: SearchQueryField(
                 query: state.searchKeyword,
                 autoExpand: true,
+                editInPlace: true,
                 hintText: t.search.searchHint,
                 semanticLabel: t.search.title,
                 onChanged: (keyword) {

@@ -7,6 +7,7 @@ import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/json/json_value.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
+import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 import 'package:zephyr/page/discover/view/plugin_function_dialog.dart';
@@ -152,14 +153,15 @@ class DiscoverRouter {
     final mediaSize = MediaQuery.sizeOf(context);
     final dialogWidth = (mediaSize.width * 0.9).clamp(280.0, 560.0).toDouble();
 
-    await showDialog<void>(
+    await showCalmPanelDialog<void>(
       context: context,
-      builder: (context) => PluginFunctionDialog(
+      maxWidth: dialogWidth,
+      builder: (_, isBottomSheet) => PluginFunctionDialog(
         from: source,
         functionId: functionId,
         title: title,
         onAction: onAction,
-        dialogWidth: dialogWidth,
+        isBottomSheet: isBottomSheet,
       ),
     );
   }

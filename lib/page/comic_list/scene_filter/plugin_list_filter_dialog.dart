@@ -6,18 +6,34 @@ import 'package:zephyr/ui/ui.dart';
 
 /// 插件列表筛选面板（CalmUI）。
 ///
-/// 保持公开构造签名不变，外部仍可直接 `showDialog(builder: (_) =>
-/// PluginListFilterDialog(...))`。内部改为透明 [Dialog] + [CalmDialogSurface]：
-/// 手机贴底滑出（带抓手）、平板与桌面居中卡片，与 [showCalmDialog] 视觉一致。
+/// 通过 [PluginListFilterDialog.show] 打开，手机贴底，平板与桌面居中。
 class PluginListFilterDialog extends StatefulWidget {
   const PluginListFilterDialog({
     super.key,
     required this.scheme,
     required this.initialSelections,
+    this.isBottomSheet = false,
   });
 
+  final bool isBottomSheet;
   final PluginListFilterSchema scheme;
   final Map<String, String> initialSelections;
+
+  static Future<Map<String, String>?> show(
+    BuildContext context, {
+    required PluginListFilterSchema scheme,
+    required Map<String, String> initialSelections,
+  }) {
+    return showCalmPanelDialog<Map<String, String>>(
+      context: context,
+      maxWidth: 440,
+      builder: (_, isBottomSheet) => PluginListFilterDialog(
+        isBottomSheet: isBottomSheet,
+        scheme: scheme,
+        initialSelections: initialSelections,
+      ),
+    );
+  }
 
   @override
   State<PluginListFilterDialog> createState() => _PluginListFilterDialogState();
@@ -37,41 +53,31 @@ class _PluginListFilterDialogState extends State<PluginListFilterDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final isPhone = MediaQuery.sizeOf(context).width < 600;
     final title = widget.scheme.title.isNotEmpty
         ? widget.scheme.title
         : t.comicList.filter;
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      alignment: isPhone ? Alignment.bottomCenter : Alignment.center,
-      insetPadding: isPhone ? EdgeInsets.zero : const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: CalmDialogSurface(
-          title: title,
-          icon: Icons.tune_rounded,
-          badge: _activeCount > 0 ? '$_activeCount' : null,
-          isBottomSheet: isPhone,
-          onClose: () => Navigator.of(context).pop(),
-          body: _buildBody(context),
-          actions: [
-            CalmButton(
-              label: t.common.cancel,
-              variant: CalmButtonVariant.ghost,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            CalmButton(
-              label: t.common.ok,
-              variant: CalmButtonVariant.primary,
-              onPressed: () =>
-                  Navigator.of(context)
-                      .pop(Map<String, String>.from(_selections)),
-            ),
-          ],
+    return CalmDialogSurface(
+      title: title,
+      icon: Icons.tune_rounded,
+      badge: _activeCount > 0 ? '$_activeCount' : null,
+      isBottomSheet: widget.isBottomSheet,
+      onClose: () => Navigator.of(context).pop(),
+      body: _buildBody(context),
+      actions: [
+        CalmButton(
+          label: t.common.cancel,
+          variant: CalmButtonVariant.ghost,
+          onPressed: () => Navigator.of(context).pop(),
         ),
-      ),
+        CalmButton(
+          label: t.common.ok,
+          variant: CalmButtonVariant.primary,
+          onPressed: () =>
+              Navigator.of(context)
+                  .pop(Map<String, String>.from(_selections)),
+        ),
+      ],
     );
   }
 

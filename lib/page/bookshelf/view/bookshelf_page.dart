@@ -77,7 +77,9 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
   final FocusNode _searchFocusNode = FocusNode();
   // 关键词防抖：短时间内连续输入只保留最后一次，停顿后才真正写入过滤；
   // 回车提交走 onSubmitted 立即生效，不经过这里。
-  final _keywordDebouncer = Debouncer(milliseconds: 500);
+  final _keywordDebouncers = {
+    for (final mode in ShelfPageMode.values) mode: Debouncer(milliseconds: 500),
+  };
   List<String> _lastAvailableSources = const <String>[];
   bool _isSearchExpanded = false;
 
@@ -99,7 +101,9 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
       ..removeListener(_handleTabControllerChanged)
       ..dispose();
     _searchFocusNode.dispose();
-    _keywordDebouncer.cancel();
+    for (final debouncer in _keywordDebouncers.values) {
+      debouncer.cancel();
+    }
     super.dispose();
   }
 
@@ -291,7 +295,7 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
   }
 
   /// 展开移动端搜索栏。挂载的 SearchQueryField 自带 autoExpand，
-  /// 首帧后自动展开浮层并聚焦，键盘随之弹出。
+  /// 首帧后自动聚焦，键盘随之弹出。
   void _expandSearch() {
     if (_isSearchExpanded) {
       return;
@@ -300,9 +304,9 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
   }
 
   /// 退出搜索：先收起键盘；若有关键词则清空并刷新列表，再收起搜索栏。
-  /// 与浮层输入框内的 ×（清空但保持展开，方便继续输入）语义区分开。
+  /// 输入框内的 × 只清空文字，方便继续输入。
   void _exitSearch() {
-    _keywordDebouncer.cancel();
+    _keywordDebouncers[_currentMode()]!.cancel();
     _searchFocusNode.unfocus();
     if (_currentSearchState().keyword.isNotEmpty) {
       _setKeyword('');
@@ -360,7 +364,7 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
 
   /// 关键词防抖写入。mode 在调用时快照，避免防抖期间切 tab 把词写到别的 tab。
   void _setKeywordDebounced(ShelfPageMode mode, String keyword) {
-    _keywordDebouncer.run(() {
+    _keywordDebouncers[mode]!.run(() {
       if (!mounted) {
         return;
       }
@@ -372,23 +376,20 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
     });
   }
 
-  /// 书架搜索框：复用搜索页的 SearchQueryField（浮层展开、多行展示、回车即搜）。
-  /// 非空输入经 500ms 防抖写入 cubit（列表按 keyword 做 BlocBuilder 实时过滤）；
-  /// 清空（删到空/点 ×）是明确的单次操作，立即生效；
-  /// 回车提交立即生效、保持浮层展开并回到顶部，方便继续改词。桌面端常驻显示（autoExpand 关），
-  /// 移动端在展开时挂载（autoExpand 开，首帧自动聚焦弹键盘）。
+  /// 宽屏常驻搜索框，手机从顶栏展开。提交后保持焦点，可继续改词。
   Widget _buildShelfSearchField({required bool autoExpand}) {
+    final mode = _currentMode();
     return BlocBuilder<BookshelfSearchCubit, BookshelfSearchState>(
       buildWhen: (prev, curr) =>
-          prev.stateOf(_currentMode()).keyword !=
-          curr.stateOf(_currentMode()).keyword,
+          prev.stateOf(mode).keyword !=
+          curr.stateOf(mode).keyword,
       builder: (context, state) {
         return SearchQueryField(
-          // 按 tab 区分 element：切 tab 时重建，保证各 tab 关键词独立，
-          // 且展开中的浮层不会串词。
+          // 切换标签时重建编辑器，各标签独立保留关键词。
           key: ValueKey('shelf_search_$_currentIndex'),
-          query: state.stateOf(_currentMode()).keyword,
+          query: state.stateOf(mode).keyword,
           autoExpand: autoExpand,
+          editInPlace: true,
           focusNode: _searchFocusNode,
           closeOnSubmit: false,
           hintText: t.bookshelf.searchList,
@@ -396,17 +397,17 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
           onChanged: (keyword) {
             if (keyword.isEmpty) {
               // 清空是明确的单次操作，立即生效，不走防抖。
-              _keywordDebouncer.cancel();
+              _keywordDebouncers[mode]!.cancel();
               if (_currentSearchState().keyword.isNotEmpty) {
                 _setKeyword('');
                 _triggerRefresh(goTop: true);
               }
               return;
             }
-            _setKeywordDebounced(_currentMode(), keyword);
+            _setKeywordDebounced(mode, keyword);
           },
           onSubmitted: (keyword) {
-            _keywordDebouncer.cancel();
+            _keywordDebouncers[mode]!.cancel();
             _setKeyword(keyword.trim());
             _triggerRefresh(goTop: true);
           },

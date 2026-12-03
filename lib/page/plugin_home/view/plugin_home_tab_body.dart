@@ -185,14 +185,12 @@ Future<void> openPluginHomeFilterDialog(
   if (!context.mounted || bundle == null) {
     return;
   }
-  final result = await showDialog<Map<String, String>>(
-    context: context,
-    builder: (context) => PluginListFilterDialog(
-      scheme: bundle.scheme,
-      initialSelections: cubit.state.filterSelections.isNotEmpty
-          ? cubit.state.filterSelections
-          : bundle.defaultSelections,
-    ),
+  final result = await PluginListFilterDialog.show(
+    context,
+    scheme: bundle.scheme,
+    initialSelections: cubit.state.filterSelections.isNotEmpty
+        ? cubit.state.filterSelections
+        : bundle.defaultSelections,
   );
   if (result == null || !context.mounted) {
     return;

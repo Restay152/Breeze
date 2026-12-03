@@ -2,8 +2,89 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/page/comic_list/scene_filter/plugin_list_filter_dialog.dart';
 import 'package:zephyr/page/comic_list/scene_filter/plugin_list_filter_schema.dart';
+import 'package:zephyr/ui/ui.dart';
 
 void main() {
+  testWidgets(
+    '云端收藏筛选从底部滑入，支持拖动关闭和确认排序',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.padding = const FakeViewPadding(top: 30, bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(top: 30, bottom: 34);
+      addTearDown(tester.view.reset);
+
+      late BuildContext page;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              page = context;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+      Future<Map<String, String>?> openFilter() => PluginListFilterDialog.show(
+        page,
+        scheme: PluginListFilterSchema.fromMap({
+          'title': '云端收藏筛选',
+          'fields': [
+            {
+              'key': 'sort',
+              'kind': 'choice',
+              'label': '排序',
+              'options': [
+                {'label': '新到旧', 'value': 'desc'},
+                {'label': '旧到新', 'value': 'asc'},
+              ],
+            },
+          ],
+        }),
+        initialSelections: const {'sort': 'desc'},
+      );
+      final dismissed = openFilter();
+      final panel = find.byType(CalmDialogSurface);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final enteringTop = tester.getTopLeft(panel).dy;
+      await tester.pumpAndSettle();
+      final bounds = tester.getRect(panel);
+      expect(enteringTop, inExclusiveRange(bounds.top, 800.0));
+      final confirm = find.widgetWithText(CalmButton, '确定');
+      expect(bounds.bottom, 800);
+      expect(tester.getRect(confirm).bottom, lessThanOrEqualTo(766));
+      await tester.tap(find.text('旧到新'));
+      await tester.pumpAndSettle();
+
+      // 抓手高 4，距面板顶部 10。从短条正中按下，松手之前面板就应跟手移动。
+      final drag = await tester.startGesture(
+        bounds.topCenter + const Offset(0, 12),
+      );
+      await drag.moveBy(const Offset(0, 24));
+      await drag.moveBy(Offset(0, bounds.height * 0.65));
+      await tester.pump();
+      expect(tester.getTopLeft(panel).dy, greaterThan(bounds.top));
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(await dismissed, isNull);
+
+      final result = openFilter();
+      await tester.pumpAndSettle();
+      final originalSort = find.widgetWithText(CalmFilterChip, '新到旧');
+      expect(tester.widget<CalmFilterChip>(originalSort).selected, isTrue);
+      await tester.tap(find.text('旧到新'));
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(await result, {'sort': 'asc'});
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
   test('parses dropdown filter field and resolves defaults', () {
     final schema = PluginListFilterSchema.fromMap({
       'title': '筛选',
@@ -96,12 +177,10 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  result = await showDialog<Map<String, String>>(
-                    context: context,
-                    builder: (context) => PluginListFilterDialog(
-                      scheme: schema,
-                      initialSelections: const {'week': 'w1', 'type': 'manga'},
-                    ),
+                  result = await PluginListFilterDialog.show(
+                    context,
+                    scheme: schema,
+                    initialSelections: const {'week': 'w1', 'type': 'manga'},
                   );
                 },
                 child: const Text('open'),
@@ -115,6 +194,8 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('更新时间'), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
     expect(find.text('第1期'), findsOneWidget);
 
     await tester.tap(find.text('第1期'));
@@ -159,12 +240,10 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () {
-                  showDialog<Map<String, String>>(
-                    context: context,
-                    builder: (context) => PluginListFilterDialog(
-                      scheme: schema,
-                      initialSelections: const {'week': 'w1'},
-                    ),
+                  PluginListFilterDialog.show(
+                    context,
+                    scheme: schema,
+                    initialSelections: const {'week': 'w1'},
                   );
                 },
                 child: const Text('open'),

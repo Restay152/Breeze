@@ -366,6 +366,32 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('空文件夹可关闭多选并返回上一级', (tester) async {
+    await tester.runAsync(
+      () => ComicFolderService.createFolder(
+        '',
+        'empty',
+        ComicFolderType.favorite,
+      ),
+    );
+    await pumpShelf(tester);
+    await waitForItemText(tester, 'empty');
+    await tester.tap(itemText('empty'));
+    await waitForText(tester, t.comicList.nothingHere);
+
+    await tester.tap(find.text(t.common.more));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.bookshelf.multiSelect));
+    await tester.pumpAndSettle();
+    expect(shelfBlocOf(tester).state.selectionMode, isTrue);
+    await tester.tap(find.byIcon(Icons.close_rounded).hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded).hitTestable());
+    await waitForItemText(tester, 'empty');
+    expect(shelfBlocOf(tester).state.isRoot, isTrue);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('收藏：从空文件夹返回也恢复根目录滚动位置', (tester) async {
     await tester.runAsync(() async {
       for (var i = 0; i < 40; i++) {
