@@ -86,6 +86,9 @@ class _SliderWidgetState extends State<SliderWidget> {
     final isNumeric = int.tryParse(message) != null;
     final fontSize = isNumeric ? 60.0 : 34.0;
     final c = context.calm;
+    final baseStyle =
+        Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+    final textScaler = MediaQuery.textScalerOf(context);
     // 移除之前的 Overlay
     _overlayEntry?.remove();
 
@@ -106,16 +109,24 @@ class _SliderWidgetState extends State<SliderWidget> {
                   border: Border.all(color: c.border),
                   boxShadow: c.shadowMd,
                 ),
-                child: Text(
-                  message,
-                  textHeightBehavior: kCalmTextHeightBehavior,
-                  strutStyle: calmStrut(fontSize),
-                  style: TextStyle(
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w600,
-                    color: c.text,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                // OverlayEntry 挂在 Navigator 的 Overlay 上，没有 Material 祖先，
+                // Text 会继承 MaterialApp 的兜底样式（monospace + 黄色双下划线）。
+                // RichText 不读取 DefaultTextStyle，这里显式沿用主题字体。
+                child: RichText(
+                  text: TextSpan(
+                    text: message,
+                    style: TextStyle(
+                      fontFamily: baseStyle.fontFamily,
+                      fontFamilyFallback: baseStyle.fontFamilyFallback,
+                      fontSize: fontSize,
+                      fontWeight: FontWeight.w600,
+                      color: c.text,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
+                  textScaler: textScaler,
+                  strutStyle: calmStrut(fontSize),
+                  textHeightBehavior: kCalmTextHeightBehavior,
                 ),
               ),
             ),

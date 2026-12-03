@@ -76,6 +76,25 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
     final c = context.calm;
     final isMacOS = Platform.isMacOS; // 检测是否为 macOS
     final titleColor = isMacOS ? c.text2 : c.text;
+    // 标题栏位于 MaterialApp.builder 内、Navigator 之上，没有 Material 祖先，
+    // 普通 Text 会继承 WidgetsApp 的兜底样式（monospace + 黄色双下划线）。
+    // 用 RichText 显式指定样式，既保留主题字体，又不继承该兜底样式。
+    final title = RichText(
+      text: TextSpan(
+        text: 'Breeze',
+        style: (Theme.of(context).textTheme.titleSmall ?? const TextStyle())
+            .copyWith(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: titleColor,
+              height: 1.2,
+              leadingDistribution: TextLeadingDistribution.even,
+            ),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      strutStyle: calmStrut(12.5),
+      textHeightBehavior: kCalmTextHeightBehavior,
+    );
 
     return Container(
       height: 40,
@@ -105,35 +124,12 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
                       fit: BoxFit.contain,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'Breeze',
-                      textHeightBehavior: kCalmTextHeightBehavior,
-                      strutStyle: calmStrut(12.5),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: titleColor,
-                        height: 1.2,
-                        leadingDistribution: TextLeadingDistribution.even,
-                      ),
-                    ),
+                    title,
                   ],
 
                   // 如果是 macOS，可以让标题居中（可选）
                   if (isMacOS) const Spacer(),
-                  if (isMacOS)
-                    Text(
-                      'Breeze',
-                      textHeightBehavior: kCalmTextHeightBehavior,
-                      strutStyle: calmStrut(12.5),
-                      style: TextStyle(
-                        fontSize: 12.5, // macOS 标题通常更小更精致
-                        fontWeight: FontWeight.w500,
-                        color: titleColor,
-                        height: 1.2,
-                        leadingDistribution: TextLeadingDistribution.even,
-                      ),
-                    ),
+                  if (isMacOS) title,
                   if (isMacOS) const Spacer(),
                 ],
               ),
