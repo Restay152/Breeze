@@ -874,6 +874,8 @@ class _Translations$reader$en_US extends Translations$reader$zh_CN {
 	@override String get enterFullscreen => 'Fullscreen (F11)';
 	@override String get exitFullscreen => 'Exit fullscreen';
 	@override String get chapterTransition => 'Chapter transition';
+	@override String get showChapterTransitionCard => 'Chapter transition card';
+	@override String get showChapterTransitionCardSubtitle => 'Show a transition card between chapters; disable to seamlessly connect chapters';
 	@override String get transitionSwipeToLoad => 'Swipe to load';
 	@override String get transitionLoaded => 'Load complete';
 	@override String get transitionLoadFailedRetry => 'Load failed, tap to retry';
@@ -2508,6 +2510,8 @@ extension on TranslationsEnUs {
 			'reader.enterFullscreen' => 'Fullscreen (F11)',
 			'reader.exitFullscreen' => 'Exit fullscreen',
 			'reader.chapterTransition' => 'Chapter transition',
+			'reader.showChapterTransitionCard' => 'Chapter transition card',
+			'reader.showChapterTransitionCardSubtitle' => 'Show a transition card between chapters; disable to seamlessly connect chapters',
 			'reader.transitionSwipeToLoad' => 'Swipe to load',
 			'reader.transitionLoaded' => 'Load complete',
 			'reader.transitionLoadFailedRetry' => 'Load failed, tap to retry',
@@ -2813,10 +2817,10 @@ extension on TranslationsEnUs {
 			'realSr.importModelSubtitle' => 'Pick a manually downloaded 7z archive; the format and model content are validated before import',
 			'realSr.importModelAction' => 'Pick file',
 			'realSr.modelImportSuccess' => 'Model imported',
-			'realSr.modelImportFailed' => 'Model import failed',
-			'realSr.modeEfficiency' => 'Efficiency priority',
 			_ => null,
 		} ?? switch (path) {
+			'realSr.modelImportFailed' => 'Model import failed',
+			'realSr.modeEfficiency' => 'Efficiency priority',
 			'realSr.modeQuality' => 'Quality priority',
 			'realSr.noiseConservative' => 'Conservative',
 			'realSr.noise0' => 'No denoise',

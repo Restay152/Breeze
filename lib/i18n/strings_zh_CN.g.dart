@@ -2312,6 +2312,12 @@ class Translations$reader$zh_CN {
 	/// zh-CN: '章节过渡中'
 	String get chapterTransition => '章节过渡中';
 
+	/// zh-CN: '章节衔接卡片'
+	String get showChapterTransitionCard => '章节衔接卡片';
+
+	/// zh-CN: '在章节之间显示过渡卡片，关闭后直接衔接下一话内容'
+	String get showChapterTransitionCardSubtitle => '在章节之间显示过渡卡片，关闭后直接衔接下一话内容';
+
 	/// zh-CN: '继续翻页加载'
 	String get transitionSwipeToLoad => '继续翻页加载';
 
@@ -5254,6 +5260,8 @@ extension on Translations {
 			'reader.enterFullscreen' => '全屏（f11）',
 			'reader.exitFullscreen' => '退出全屏',
 			'reader.chapterTransition' => '章节过渡中',
+			'reader.showChapterTransitionCard' => '章节衔接卡片',
+			'reader.showChapterTransitionCardSubtitle' => '在章节之间显示过渡卡片，关闭后直接衔接下一话内容',
 			'reader.transitionSwipeToLoad' => '继续翻页加载',
 			'reader.transitionLoaded' => '加载完成',
 			'reader.transitionLoadFailedRetry' => '加载失败，点击重试',
@@ -5559,10 +5567,10 @@ extension on Translations {
 			'realSr.importModel' => '导入模型压缩包',
 			'realSr.importModelSubtitle' => '选择手动下载的 7z 压缩包，导入时会校验格式与模型内容',
 			'realSr.importModelAction' => '选择文件',
-			'realSr.modelImportSuccess' => '模型导入成功',
-			'realSr.modelImportFailed' => '模型导入失败',
 			_ => null,
 		} ?? switch (path) {
+			'realSr.modelImportSuccess' => '模型导入成功',
+			'realSr.modelImportFailed' => '模型导入失败',
 			'realSr.modeEfficiency' => '效率优先',
 			'realSr.modeQuality' => '质量优先',
 			'realSr.noiseConservative' => '保守',

@@ -734,6 +734,8 @@
     "enterFullscreen": "Fullscreen (F11)",
     "exitFullscreen": "Exit fullscreen",
     "chapterTransition": "Chapter transition",
+    "showChapterTransitionCard": "Chapter transition card",
+    "showChapterTransitionCardSubtitle": "Show a transition card between chapters; disable to seamlessly connect chapters",
     "transitionSwipeToLoad": "Swipe to load",
     "transitionLoaded": "Load complete",
     "transitionLoadFailedRetry": "Load failed, tap to retry",

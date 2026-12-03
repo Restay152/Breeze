@@ -477,6 +477,18 @@ class _ReadExperienceSection extends StatelessWidget {
           },
         ),
         _SettingsSwitchTile(
+          title: t.reader.showChapterTransitionCard,
+          subtitle: t.reader.showChapterTransitionCardSubtitle,
+          value: effective.showChapterTransitionCard,
+          onChanged: (value) {
+            HapticFeedback.selectionClick();
+            context.updateEffectiveReadSetting(
+              effective,
+              (current) => current.copyWith(showChapterTransitionCard: value),
+            );
+          },
+        ),
+        _SettingsSwitchTile(
           title: t.reader.readFilter,
           subtitle: t.reader.readFilterSubtitle,
           value: effective.readFilterEnabled,

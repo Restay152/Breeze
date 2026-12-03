@@ -180,6 +180,7 @@ class _ComicReadPageState extends State<_ComicReadPage>
   StreamSubscription<bool>? _showStatusBarSubscription;
   StreamSubscription<dynamic>? _perComicShowStatusBarSubscription;
   StreamSubscription<bool>? _autoDoublePageSubscription;
+  StreamSubscription<bool>? _transitionCardSubscription;
   StreamSubscription<ReaderState>? _einkRefreshSubscription;
   bool _lastLandscape = false;
   int _einkLastSlot = -1;
@@ -215,6 +216,7 @@ class _ComicReadPageState extends State<_ComicReadPage>
     _initVolumeKeyPageTurnSubscription();
     _initShowStatusBarSubscription();
     _initAutoDoublePageSubscription();
+    _initTransitionCardSubscription();
     _initEinkAutoRefresh();
 
     WidgetsBinding.instance.addObserver(this);
@@ -247,6 +249,7 @@ class _ComicReadPageState extends State<_ComicReadPage>
     _showStatusBarSubscription?.cancel();
     _perComicShowStatusBarSubscription?.cancel();
     _autoDoublePageSubscription?.cancel();
+    _transitionCardSubscription?.cancel();
     _einkRefreshSubscription?.cancel();
     _inputController.dispose();
     _imagePrefetchController.dispose();

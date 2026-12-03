@@ -734,6 +734,8 @@
     "enterFullscreen": "全屏（f11）",
     "exitFullscreen": "退出全屏",
     "chapterTransition": "章节过渡中",
+    "showChapterTransitionCard": "章节衔接卡片",
+    "showChapterTransitionCardSubtitle": "在章节之间显示过渡卡片，关闭后直接衔接下一话内容",
     "transitionSwipeToLoad": "继续翻页加载",
     "transitionLoaded": "加载完成",
     "transitionLoadFailedRetry": "加载失败，点击重试",

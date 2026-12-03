@@ -128,6 +128,36 @@ extension _ComicReadInitPart on _ComicReadPageState {
         });
   }
 
+  /// 衔接卡片开关变化时重算当前章节起始槽位并保持停留在同一页。
+  void _initTransitionCardSubscription() {
+    _transitionCardSubscription = context
+        .read<GlobalSettingCubit>()
+        .stream
+        .map((state) => state.readSetting.showChapterTransitionCard)
+        .distinct()
+        .listen((_) {
+          if (!mounted || !_lifecycleController.hasBootstrappedReadState) {
+            return;
+          }
+          final readSetting = context.readEffectiveReadSetting();
+          final seamlessCubit = context.read<ReaderSeamlessCubit>();
+          if (!seamlessCubit.isSeamlessEnabled() ||
+              seamlessCubit.state.loadedChapters.isEmpty) {
+            return;
+          }
+          final currentSlot = context.read<ReaderCubit>().state.currentSlot;
+          final localSlot = seamlessCubit.mapGlobalToLocalSlot(currentSlot);
+          final newStartSlot = seamlessCubit.syncCurrentChapterContext(
+            readSetting,
+          );
+          if (newStartSlot == null) return;
+          final totalSlots = seamlessCubit.resolveTotalSlots(readSetting);
+          final maxSlot = (totalSlots - 1).clamp(0, 999999999);
+          final targetGlobalSlot = (newStartSlot + localSlot).clamp(0, maxSlot);
+          unawaited(_jumpToGlobalSlot(targetGlobalSlot));
+        });
+  }
+
   /// 屏幕方向翻转：自动双页开启时切换模式并粗略保持阅读位置。
   void _handleOrientationMetrics() {
     if (!_isMobilePlatform) return;

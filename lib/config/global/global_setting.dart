@@ -390,6 +390,7 @@ abstract class ReadSettingState with _$ReadSettingState {
     @Default(false) bool doublePageLeadingBlank,
     @Default(false) bool sidePaddingEnabled,
     @Default(10) int sidePaddingPercent,
+    @Default(true) bool showChapterTransitionCard,
     @Default(true) bool volumeKeyPageTurn,
     @Default(72) int volumeKeyPageTurnDistancePercent,
     @Default(false) bool doubleTapZoom,

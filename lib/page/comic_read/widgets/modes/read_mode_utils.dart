@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/page/comic_read/json/common_ep_info_json/common_ep_info_json.dart';
 import 'package:zephyr/page/comic_read/model/seamless_transition_state.dart';
@@ -107,6 +109,7 @@ List<ReadModeDoublePageSlot> buildReadModeDoublePageSlots(
   final slots = <ReadModeDoublePageSlot>[];
   var i = 0;
   var needLeadingBlank = insertLeadingBlank;
+  int? lastImageChapterOrder;
   while (i < entries.length) {
     final current = entries[i];
     if (current.type == ReadModeEntryType.transition) {
@@ -117,7 +120,13 @@ List<ReadModeDoublePageSlot> buildReadModeDoublePageSlots(
       );
       i++;
       needLeadingBlank = insertLeadingBlank;
+      lastImageChapterOrder = null;
       continue;
+    }
+
+    if (lastImageChapterOrder != null &&
+        current.chapterOrder != lastImageChapterOrder) {
+      needLeadingBlank = insertLeadingBlank;
     }
 
     if (needLeadingBlank) {
@@ -126,6 +135,7 @@ List<ReadModeDoublePageSlot> buildReadModeDoublePageSlots(
           right: ReadModeSlotItem(entryIndex: i, entry: current),
         ),
       );
+      lastImageChapterOrder = current.chapterOrder;
       i++;
       needLeadingBlank = false;
       continue;
@@ -134,10 +144,13 @@ List<ReadModeDoublePageSlot> buildReadModeDoublePageSlots(
     final left = ReadModeSlotItem(entryIndex: i, entry: current);
     i++;
     ReadModeSlotItem? right;
-    if (i < entries.length && entries[i].type == ReadModeEntryType.image) {
+    if (i < entries.length &&
+        entries[i].type == ReadModeEntryType.image &&
+        entries[i].chapterOrder == current.chapterOrder) {
       right = ReadModeSlotItem(entryIndex: i, entry: entries[i]);
       i++;
     }
+    lastImageChapterOrder = current.chapterOrder;
     slots.add(ReadModeDoublePageSlot.images(left: left, right: right));
   }
   return slots;
@@ -145,19 +158,31 @@ List<ReadModeDoublePageSlot> buildReadModeDoublePageSlots(
 
 /// 为 [entry] 构建一个居中的过渡卡片容器。
 ///
-/// [containerWidth] 为外层容器宽度；[fixedCardSize] 非空时会把卡片约束为固定
-/// 尺寸（列模式正方形），否则卡片在水平方向内边距中自适应。
+/// [containerWidth] 为外层容器宽度；[contentWidth] 为受侧边留白约束后的阅读列宽。
 Widget buildReadModeTransitionItem({
   required ReadModeEntry entry,
   required Color backgroundColor,
   required VoidCallback onTap,
   required double containerWidth,
+  double? contentWidth,
   Size? fixedCardSize,
   EdgeInsets? outerPadding,
-  EdgeInsets cardPadding = const EdgeInsets.symmetric(horizontal: 24),
-  double minHeight = 320,
-  double lineSpacing = 34,
+  EdgeInsets cardPadding = const EdgeInsets.symmetric(
+    horizontal: 24,
+    vertical: 22,
+  ),
+  double minHeight = 0,
+  double lineSpacing = 14,
 }) {
+  final effectiveContentWidth = contentWidth ?? containerWidth;
+  final hasSidePadding = effectiveContentWidth < containerWidth - 1;
+  final resolvedMaxWidth = hasSidePadding
+      ? math.min(effectiveContentWidth, 520.0)
+      : math.min(math.max(containerWidth - 32.0, 200.0), 480.0);
+  final resolvedOuterPadding = hasSidePadding
+      ? EdgeInsets.symmetric(vertical: outerPadding?.vertical ?? 48) / 2
+      : outerPadding;
+
   Widget card = ChapterTransitionCard(
     previousChapterOrder: entry.previousChapterOrder,
     previousChapterTitle: entry.previousChapterTitle,
@@ -166,6 +191,7 @@ Widget buildReadModeTransitionItem({
     transitionStatus: entry.transitionStatus,
     backgroundColor: backgroundColor,
     minHeight: minHeight,
+    maxWidth: resolvedMaxWidth,
     padding: cardPadding,
     lineSpacing: lineSpacing,
     onTap: onTap,
@@ -183,7 +209,7 @@ Widget buildReadModeTransitionItem({
     color: backgroundColor,
     width: containerWidth,
     alignment: Alignment.center,
-    padding: outerPadding,
+    padding: resolvedOuterPadding,
     child: card,
   );
 }

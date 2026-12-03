@@ -156,6 +156,8 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       insertLeadingBlank: _insertLeadingBlank(readSetting),
       isTransitionAt: (entryIndex) =>
           entries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(entries[entryIndex]),
       onSlot: (slotIndex, primaryEntryIndex, secondaryEntryIndex) {
         if (slotIndex <= globalSlot || result.length >= count) return;
 
@@ -206,7 +208,13 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
 
   // ==================== 条目构建与槽位计算 ====================
 
-  List<ReadModeEntry> buildColumnEntries(ReadSettingState readSetting) {
+  List<ReadModeEntry> buildColumnEntries(ReadSettingState readSetting) =>
+      _buildEntries(readSetting);
+
+  List<ReadModeEntry> buildRowEntries(ReadSettingState readSetting) =>
+      _buildEntries(readSetting);
+
+  List<ReadModeEntry> _buildEntries(ReadSettingState readSetting) {
     if (!isSeamlessEnabled() || state.loadedChapters.isEmpty) {
       final epInfo = state.loadedChapters.isNotEmpty
           ? state.loadedChapters.first.epInfo
@@ -228,7 +236,10 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       final chapter = state.loadedChapters[i];
       final chapterOrder = chapter.order;
 
-      if (_shouldShowTransition(nextOrder: chapterOrder)) {
+      if (_shouldShowTransition(
+        nextOrder: chapterOrder,
+        readSetting: readSetting,
+      )) {
         final previousOrder = _previousOrderOf(chapterOrder);
         if (previousOrder != null) {
           entries.add(
@@ -263,7 +274,10 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
 
     final endBoundaryNextOrder = _nextOrderOf(state.loadedChapters.last.order);
     if (endBoundaryNextOrder != null &&
-        _shouldShowTransition(nextOrder: endBoundaryNextOrder)) {
+        _shouldShowTransition(
+          nextOrder: endBoundaryNextOrder,
+          readSetting: readSetting,
+        )) {
       final previousOrder = _previousOrderOf(endBoundaryNextOrder);
       if (previousOrder != null) {
         entries.add(
@@ -305,6 +319,8 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       insertLeadingBlank: _insertLeadingBlank(readSetting),
       isTransitionAt: (entryIndex) =>
           entries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(entries[entryIndex]),
     );
     if (slotEntries == null) return 0.0;
 
@@ -315,7 +331,7 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     for (var i = 0; i < targetEntryIndex; i++) {
       final entry = entries[i];
       if (entry.type == ReadModeEntryType.transition) {
-        totalHeight += contentWidth;
+        totalHeight += 220.0;
         continue;
       }
 
@@ -335,81 +351,6 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     return totalHeight;
   }
 
-  List<ReadModeEntry> buildRowEntries(ReadSettingState readSetting) {
-    if (!isSeamlessEnabled() || state.loadedChapters.isEmpty) {
-      final epInfo = state.loadedChapters.isNotEmpty
-          ? state.loadedChapters.first.epInfo
-          : NormalComicEpInfo();
-      return List<ReadModeEntry>.generate(epInfo.docs.length, (index) {
-        final doc = epInfo.docs[index];
-        return ReadModeEntry.image(
-          doc: doc,
-          chapterId: epInfo.epId,
-          chapterOrder: _initialOrder,
-          chapterTitle: epInfo.epName,
-          chapterPageIndex: index,
-        );
-      }, growable: false);
-    }
-
-    final entries = <ReadModeEntry>[];
-    for (var i = 0; i < state.loadedChapters.length; i++) {
-      final chapter = state.loadedChapters[i];
-      final chapterOrder = chapter.order;
-      if (_shouldShowTransition(nextOrder: chapterOrder)) {
-        final previousOrder = _previousOrderOf(chapterOrder);
-        if (previousOrder != null) {
-          entries.add(
-            ReadModeEntry.transition(
-              chapterOrder: chapterOrder,
-              chapterTitle: chapterTitleByOrder(chapterOrder),
-              previousChapterOrder: previousOrder,
-              previousChapterTitle: chapterTitleByOrder(previousOrder),
-              transitionStatus: _transitionStatusByNextOrderValue(chapterOrder),
-            ),
-          );
-        }
-      }
-      for (
-        var pageIndex = 0;
-        pageIndex < chapter.epInfo.docs.length;
-        pageIndex++
-      ) {
-        final doc = chapter.epInfo.docs[pageIndex];
-        entries.add(
-          ReadModeEntry.image(
-            doc: doc,
-            chapterId: chapter.epInfo.epId,
-            chapterOrder: chapter.order,
-            chapterTitle: chapter.epInfo.epName,
-            chapterPageIndex: pageIndex,
-          ),
-        );
-      }
-    }
-
-    final endBoundaryNextOrder = _nextOrderOf(state.loadedChapters.last.order);
-    if (endBoundaryNextOrder != null &&
-        _shouldShowTransition(nextOrder: endBoundaryNextOrder)) {
-      final previousOrder = _previousOrderOf(endBoundaryNextOrder);
-      if (previousOrder != null) {
-        entries.add(
-          ReadModeEntry.transition(
-            chapterOrder: endBoundaryNextOrder,
-            chapterTitle: chapterTitleByOrder(endBoundaryNextOrder),
-            previousChapterOrder: previousOrder,
-            previousChapterTitle: chapterTitleByOrder(previousOrder),
-            transitionStatus: _transitionStatusByNextOrderValue(
-              endBoundaryNextOrder,
-            ),
-          ),
-        );
-      }
-    }
-
-    return entries;
-  }
-
   int resolveTotalSlots(ReadSettingState readSetting) {
     final fallback = state.loadedChapters.isNotEmpty
         ? state.loadedChapters.first.epInfo.length
@@ -423,23 +364,15 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       );
     }
 
-    if (isColumnReadMode(readSetting.readMode)) {
-      final entries = buildColumnEntries(readSetting);
-      return _resolveDisplaySlotCount(
-        entryCount: entries.length,
-        enableDoublePage: readSetting.doublePageMode,
-        insertLeadingBlank: _insertLeadingBlank(readSetting),
-        isTransitionAt: (entryIndex) =>
-            entries[entryIndex].type == ReadModeEntryType.transition,
-      );
-    }
-    final entries = buildRowEntries(readSetting);
+    final entries = _buildEntries(readSetting);
     return _resolveDisplaySlotCount(
       entryCount: entries.length,
       enableDoublePage: readSetting.doublePageMode,
       insertLeadingBlank: _insertLeadingBlank(readSetting),
       isTransitionAt: (entryIndex) =>
           entries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(entries[entryIndex]),
     );
   }
 
@@ -462,61 +395,14 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     return 1;
   }
 
-  bool isTransitionSlot(int globalSlot, ReadSettingState readSetting) {
-    if (!isSeamlessEnabled() || state.loadedChapters.isEmpty) return false;
-    if (globalSlot < 0) return false;
-
-    if (isColumnReadMode(readSetting.readMode)) {
-      final entries = buildColumnEntries(readSetting);
-      final slotEntries = _resolveDisplaySlotEntries(
-        targetSlot: globalSlot,
-        entryCount: entries.length,
-        enableDoublePage: readSetting.doublePageMode,
-        insertLeadingBlank: _insertLeadingBlank(readSetting),
-        isTransitionAt: (entryIndex) =>
-            entries[entryIndex].type == ReadModeEntryType.transition,
-      );
-      if (slotEntries == null) return false;
-      return entries[slotEntries.$1].type == ReadModeEntryType.transition;
-    }
-
-    final entries = buildRowEntries(readSetting);
-    final slotEntries = _resolveDisplaySlotEntries(
-      targetSlot: globalSlot,
-      entryCount: entries.length,
-      enableDoublePage: readSetting.doublePageMode,
-      insertLeadingBlank: _insertLeadingBlank(readSetting),
-      isTransitionAt: (entryIndex) =>
-          entries[entryIndex].type == ReadModeEntryType.transition,
-    );
-    if (slotEntries == null) return false;
-    return entries[slotEntries.$1].type == ReadModeEntryType.transition;
-  }
-
-  int? transitionNextOrderByGlobalSlot(
+  ReadModeEntry? _resolvePrimaryEntryAtSlot(
     int globalSlot,
     ReadSettingState readSetting,
   ) {
     if (!isSeamlessEnabled() || state.loadedChapters.isEmpty) return null;
     if (globalSlot < 0) return null;
 
-    if (isColumnReadMode(readSetting.readMode)) {
-      final entries = buildColumnEntries(readSetting);
-      final slotEntries = _resolveDisplaySlotEntries(
-        targetSlot: globalSlot,
-        entryCount: entries.length,
-        enableDoublePage: readSetting.doublePageMode,
-        insertLeadingBlank: _insertLeadingBlank(readSetting),
-        isTransitionAt: (entryIndex) =>
-            entries[entryIndex].type == ReadModeEntryType.transition,
-      );
-      if (slotEntries == null) return null;
-      final entry = entries[slotEntries.$1];
-      if (entry.type != ReadModeEntryType.transition) return null;
-      return entry.chapterOrder;
-    }
-
-    final entries = buildRowEntries(readSetting);
+    final entries = _buildEntries(readSetting);
     final slotEntries = _resolveDisplaySlotEntries(
       targetSlot: globalSlot,
       entryCount: entries.length,
@@ -524,10 +410,26 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       insertLeadingBlank: _insertLeadingBlank(readSetting),
       isTransitionAt: (entryIndex) =>
           entries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(entries[entryIndex]),
     );
     if (slotEntries == null) return null;
-    final entry = entries[slotEntries.$1];
-    if (entry.type != ReadModeEntryType.transition) return null;
+    return entries[slotEntries.$1];
+  }
+
+  bool isTransitionSlot(int globalSlot, ReadSettingState readSetting) {
+    final entry = _resolvePrimaryEntryAtSlot(globalSlot, readSetting);
+    return entry?.type == ReadModeEntryType.transition;
+  }
+
+  int? transitionNextOrderByGlobalSlot(
+    int globalSlot,
+    ReadSettingState readSetting,
+  ) {
+    final entry = _resolvePrimaryEntryAtSlot(globalSlot, readSetting);
+    if (entry == null || entry.type != ReadModeEntryType.transition) {
+      return null;
+    }
     return entry.chapterOrder;
   }
 
@@ -551,7 +453,10 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
   bool _hasLeadingTransition(ReadSettingState readSetting) {
     if (!isSeamlessEnabled() || state.loadedChapters.isEmpty) return false;
     final leadingChapterOrder = state.loadedChapters.first.order;
-    return _shouldShowTransition(nextOrder: leadingChapterOrder);
+    return _shouldShowTransition(
+      nextOrder: leadingChapterOrder,
+      readSetting: readSetting,
+    );
   }
 
   // ==================== 用户动作入口 ====================
@@ -564,6 +469,33 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     ReadSettingState readSetting,
   ) {
     _applyCurrentChapterByGlobalSlot(globalSlot, readSetting);
+  }
+
+  /// 根据当前章节重新计算起始槽位与槽位数（例如切换衔接卡片显示状态后）。
+  ///
+  /// 返回更新后的 [currentChapterStartSlot]，若当前无已加载章节则返回 null。
+  int? syncCurrentChapterContext(ReadSettingState readSetting) {
+    if (state.loadedChapters.isEmpty) return null;
+    final order = state.currentChapterOrder ?? state.loadedChapters.first.order;
+    final contextByOrder = _resolveImageSlotContextByChapterOrder(
+      chapterOrder: order,
+      readSetting: readSetting,
+    );
+    if (contextByOrder == null) return null;
+    final changed =
+        state.currentChapterOrder != order ||
+        state.currentChapterStartSlot != contextByOrder.chapterStartSlot ||
+        state.currentChapterSlotCount != contextByOrder.chapterImageCount;
+    if (changed) {
+      _emit(
+        state.copyWith(
+          currentChapterOrder: order,
+          currentChapterStartSlot: contextByOrder.chapterStartSlot,
+          currentChapterSlotCount: contextByOrder.chapterImageCount,
+        ),
+      );
+    }
+    return contextByOrder.chapterStartSlot;
   }
 
   /// 当前显示的全局槽位发生变化时调用（滚动/翻页）。
@@ -626,12 +558,14 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
         return const SeamlessBoundaryResult();
       }
       final nextOrder = state.loadedChapters.first.order;
-      final revealed = _revealTransition(nextOrder: nextOrder);
-      if (revealed) {
-        _setTransitionStatus(nextOrder, SeamlessTransitionStatus.hidden);
-        return SeamlessBoundaryResult(
-          targetGlobalSlot: state.currentChapterStartSlot + 1,
-        );
+      if (readSetting.showChapterTransitionCard) {
+        final revealed = _revealTransition(nextOrder: nextOrder);
+        if (revealed) {
+          _setTransitionStatus(nextOrder, SeamlessTransitionStatus.hidden);
+          return SeamlessBoundaryResult(
+            targetGlobalSlot: state.currentChapterStartSlot + 1,
+          );
+        }
       }
       return _ensureBoundaryResolved(
         nextOrder: nextOrder,
@@ -645,6 +579,17 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     }
     final nextOrder = _resolveAdjacentChapterOrder(previous: false);
     if (nextOrder == null) return const SeamlessBoundaryResult();
+    if (!readSetting.showChapterTransitionCard) {
+      final status = _transitionStatusByNextOrderValue(nextOrder);
+      if (status != SeamlessTransitionStatus.loading) {
+        return _ensureBoundaryResolved(
+          nextOrder: nextOrder,
+          currentGlobalSlot: state.currentChapterStartSlot,
+          readSetting: readSetting,
+        );
+      }
+      return const SeamlessBoundaryResult();
+    }
     final revealed = _revealTransition(nextOrder: nextOrder);
     if (revealed) {
       _setTransitionStatus(nextOrder, SeamlessTransitionStatus.hidden);
@@ -1068,7 +1013,11 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     return targetIndex < firstLoadedIndex;
   }
 
-  bool _shouldShowTransition({required int nextOrder}) {
+  bool _shouldShowTransition({
+    required int nextOrder,
+    required ReadSettingState readSetting,
+  }) {
+    if (!readSetting.showChapterTransitionCard) return false;
     if (!state.visibleTransitionNextOrders.contains(nextOrder)) return false;
     final previousOrder = _previousOrderOf(nextOrder);
     return previousOrder != null;
@@ -1161,6 +1110,8 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       insertLeadingBlank: insertLeadingBlank,
       isTransitionAt: (entryIndex) =>
           entries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(entries[entryIndex]),
     );
     if (slotEntries == null) return null;
     final current = entries[slotEntries.$1];
@@ -1175,6 +1126,8 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       insertLeadingBlank: insertLeadingBlank,
       isTransitionAt: (entryIndex) =>
           entries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(entries[entryIndex]),
       onSlot: (slotIndex, primaryEntryIndex, secondaryEntryIndex) {
         final order = _chapterOrderOfImageEntry(entries[primaryEntryIndex]);
         if (order == null || order != chapterOrder) return;
@@ -1204,6 +1157,8 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       insertLeadingBlank: insertLeadingBlank,
       isTransitionAt: (entryIndex) =>
           entries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(entries[entryIndex]),
       onSlot: (slotIndex, primaryEntryIndex, secondaryEntryIndex) {
         final order = _chapterOrderOfImageEntry(entries[primaryEntryIndex]);
         if (order == null || order != chapterOrder) return;
@@ -1224,6 +1179,7 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     required bool enableDoublePage,
     required bool insertLeadingBlank,
     required bool Function(int entryIndex) isTransitionAt,
+    required int? Function(int entryIndex) chapterOrderAt,
   }) {
     if (entryCount <= 0) return 0;
     var count = 0;
@@ -1232,6 +1188,7 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       enableDoublePage: enableDoublePage,
       insertLeadingBlank: insertLeadingBlank,
       isTransitionAt: isTransitionAt,
+      chapterOrderAt: chapterOrderAt,
       onSlot: (slotIndex, primaryEntryIndex, secondaryEntryIndex) {
         count = slotIndex + 1;
       },
@@ -1245,6 +1202,7 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     required bool enableDoublePage,
     required bool insertLeadingBlank,
     required bool Function(int entryIndex) isTransitionAt,
+    required int? Function(int entryIndex) chapterOrderAt,
   }) {
     if (targetSlot < 0 || entryCount <= 0) return null;
     (int, int?)? result;
@@ -1253,6 +1211,7 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
       enableDoublePage: enableDoublePage,
       insertLeadingBlank: insertLeadingBlank,
       isTransitionAt: isTransitionAt,
+      chapterOrderAt: chapterOrderAt,
       onSlot: (slotIndex, primaryEntryIndex, secondaryEntryIndex) {
         if (slotIndex != targetSlot || result != null) return;
         result = (primaryEntryIndex, secondaryEntryIndex);
@@ -1270,6 +1229,7 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     required bool enableDoublePage,
     required bool insertLeadingBlank,
     required bool Function(int entryIndex) isTransitionAt,
+    required int? Function(int entryIndex) chapterOrderAt,
     required void Function(
       int slotIndex,
       int primaryEntryIndex,
@@ -1280,6 +1240,7 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     var slotIndex = 0;
     var entryIndex = 0;
     var needLeadingBlank = enableDoublePage && insertLeadingBlank;
+    int? lastImageChapterOrder;
     while (entryIndex < entryCount) {
       final primaryEntryIndex = entryIndex;
       if (!enableDoublePage || isTransitionAt(primaryEntryIndex)) {
@@ -1288,12 +1249,20 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
         entryIndex++;
         if (enableDoublePage && isTransitionAt(primaryEntryIndex)) {
           needLeadingBlank = insertLeadingBlank;
+          lastImageChapterOrder = null;
         }
         continue;
       }
 
+      final primaryChapterOrder = chapterOrderAt(primaryEntryIndex);
+      if (lastImageChapterOrder != null &&
+          primaryChapterOrder != lastImageChapterOrder) {
+        needLeadingBlank = insertLeadingBlank;
+      }
+
       if (needLeadingBlank) {
         onSlot(slotIndex, primaryEntryIndex, null);
+        lastImageChapterOrder = primaryChapterOrder;
         slotIndex++;
         entryIndex++;
         needLeadingBlank = false;
@@ -1302,10 +1271,13 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
 
       entryIndex++;
       int? secondaryEntryIndex;
-      if (entryIndex < entryCount && !isTransitionAt(entryIndex)) {
+      if (entryIndex < entryCount &&
+          !isTransitionAt(entryIndex) &&
+          chapterOrderAt(entryIndex) == primaryChapterOrder) {
         secondaryEntryIndex = entryIndex;
         entryIndex++;
       }
+      lastImageChapterOrder = primaryChapterOrder;
       onSlot(slotIndex, primaryEntryIndex, secondaryEntryIndex);
       slotIndex++;
     }

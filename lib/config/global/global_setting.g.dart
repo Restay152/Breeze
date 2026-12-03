@@ -392,6 +392,8 @@ _ReadSettingState _$ReadSettingStateFromJson(Map<String, dynamic> json) =>
       doublePageLeadingBlank: json['doublePageLeadingBlank'] as bool? ?? false,
       sidePaddingEnabled: json['sidePaddingEnabled'] as bool? ?? false,
       sidePaddingPercent: (json['sidePaddingPercent'] as num?)?.toInt() ?? 10,
+      showChapterTransitionCard:
+          json['showChapterTransitionCard'] as bool? ?? true,
       volumeKeyPageTurn: json['volumeKeyPageTurn'] as bool? ?? true,
       volumeKeyPageTurnDistancePercent:
           (json['volumeKeyPageTurnDistancePercent'] as num?)?.toInt() ?? 72,
@@ -452,6 +454,7 @@ Map<String, dynamic> _$ReadSettingStateToJson(
   'doublePageLeadingBlank': instance.doublePageLeadingBlank,
   'sidePaddingEnabled': instance.sidePaddingEnabled,
   'sidePaddingPercent': instance.sidePaddingPercent,
+  'showChapterTransitionCard': instance.showChapterTransitionCard,
   'volumeKeyPageTurn': instance.volumeKeyPageTurn,
   'volumeKeyPageTurnDistancePercent': instance.volumeKeyPageTurnDistancePercent,
   'doubleTapZoom': instance.doubleTapZoom,

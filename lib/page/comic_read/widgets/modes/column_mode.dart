@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
@@ -94,11 +92,6 @@ class _ColumnModeWidgetState extends State<ColumnModeWidget> {
           enableSidePadding: sidePaddingEnabled,
           sidePaddingPercent: sidePaddingPercent,
         );
-        final viewportShortEdge = math.min(
-          contentWidth,
-          MediaQuery.sizeOf(context).height,
-        );
-
         final doublePageSlots = _isDoublePage
             ? buildReadModeDoublePageSlots(
                 widget.entries,
@@ -109,9 +102,7 @@ class _ColumnModeWidgetState extends State<ColumnModeWidget> {
             ? doublePageSlots.length
             : widget.entries.length;
 
-        final transitionStyle = ReadModeTransitionStyle.column(
-          shortEdge: viewportShortEdge,
-        );
+        const transitionStyle = ReadModeTransitionStyle.column;
 
         final listView = ListView.builder(
           padding: EdgeInsets.only(top: topPadding, bottom: bottomPadding),
