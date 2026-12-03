@@ -46,6 +46,9 @@ class _PluginOrderDialogState extends State<PluginOrderDialog> {
           Expanded(
             child: ReorderableListView.builder(
               buildDefaultDragHandles: false,
+              // 拖动时保留行本身的圆角，避免默认 Material 给行间距也铺上底色。
+              proxyDecorator: (child, _, _) =>
+                  Material(type: MaterialType.transparency, child: child),
               padding: EdgeInsets.zero,
               itemCount: _plugins.length,
               itemBuilder: (context, index) {
@@ -135,7 +138,7 @@ class _PluginOrderRow extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
-        color: c.surface2.withValues(alpha: 0.6),
+        color: Color.alphaBlend(c.surface2.withValues(alpha: 0.6), c.surface),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

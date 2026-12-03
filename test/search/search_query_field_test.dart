@@ -1,7 +1,12 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/i18n/strings.g.dart';
+import 'package:zephyr/page/search/cubit/search_cubit.dart';
+import 'package:zephyr/page/search/widget/search_bar.dart' as search;
 import 'package:zephyr/page/search/widget/search_input_dialog.dart';
+import 'package:zephyr/ui/ui.dart';
 
 /// SearchQueryField：多行展示 + 回车即搜。
 ///
@@ -12,6 +17,158 @@ import 'package:zephyr/page/search/widget/search_input_dialog.dart';
 /// didChangeDependencies 对无 RouterScope 的裸 pump 做了容错，
 /// 所以这里不需要搭整页路由，直接 pump 输入框即可。
 void main() {
+  for (final query in ['', '中文 abc', '一段会在窄屏搜索框里自动换行的中文搜索词']) {
+    testWidgets(
+      'tapping the search page keeps the first character in place ("$query")',
+      (tester) async {
+        tester.view.devicePixelRatio = 2.75;
+        tester.view.physicalSize = const Size(1072, 2321);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: CalmTheme.build(brightness: Brightness.light),
+            home: Scaffold(
+              body: BlocProvider(
+                create: (_) => SearchCubit(SearchStates(searchKeyword: query)),
+                child: const Column(children: [search.SearchBar()]),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final field = find.byType(TextField);
+        final focus = tester.widget<TextField>(field).focusNode!;
+        expect(focus.hasFocus, isTrue);
+        await tester.tapAt(const Offset(20, 250));
+        await tester.pumpAndSettle();
+        expect(focus.hasFocus, isFalse);
+
+        Offset firstCharacter() {
+          const first = TextSelection(baseOffset: 0, extentOffset: 1);
+          if (query.isEmpty) {
+            final hint = tester.renderObject<RenderParagraph>(
+              find.descendant(
+                of: field,
+                matching: find.text(t.search.searchHint),
+              ),
+            );
+            return hint.localToGlobal(
+              hint.getBoxesForSelection(first).first.toRect().topLeft,
+            );
+          }
+          final text = tester
+              .state<EditableTextState>(find.byType(EditableText))
+              .renderEditable;
+          return text.localToGlobal(
+            text.getBoxesForSelection(first).first.toRect().topLeft,
+          );
+        }
+
+        final origin = firstCharacter();
+        final bounds = tester.getRect(field);
+        await tester.tap(field);
+        await tester.pump();
+        for (var frame = 0; frame < 14; frame++) {
+          if (frame == 4) {
+            tester.view.viewInsets = const FakeViewPadding(bottom: 800);
+          }
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(
+            firstCharacter(),
+            offsetMoreOrLessEquals(origin, epsilon: 0.01),
+          );
+          expect(tester.getRect(field), bounds);
+        }
+        expect(focus.hasFocus, isTrue);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+  }
+
+  for (final query in ['', '中文 abc']) {
+    testWidgets('opening the editor preserves text position (query: "$query")', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+      const hint = '搜索…';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: 260,
+                child: SearchQueryField(query: query, hintText: hint),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      const firstCharacter = TextSelection(baseOffset: 0, extentOffset: 1);
+      Offset firstGlyph(RenderParagraph text) => text.localToGlobal(
+        text.getBoxesForSelection(firstCharacter).first.toRect().topLeft,
+      );
+      final label = find.text(query.isEmpty ? hint : query);
+      final idleText = tester.renderObject<RenderParagraph>(label);
+      final idleIcon = find.byIcon(Icons.search_rounded).first;
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+
+      void checkPosition() {
+        final editor = find.byType(TextField);
+        final editable = tester
+            .state<EditableTextState>(find.byType(EditableText))
+            .renderEditable;
+        final activeOrigin = query.isEmpty
+            ? firstGlyph(tester.renderObject<RenderParagraph>(
+                find.descendant(of: editor, matching: find.text(hint)),
+              ))
+            : editable.localToGlobal(
+                editable.getBoxesForSelection(firstCharacter).first.toRect().topLeft,
+              );
+        expect(
+          activeOrigin,
+          offsetMoreOrLessEquals(firstGlyph(idleText), epsilon: 0.5),
+        );
+        expect(
+          tester.getCenter(find.byIcon(Icons.search_rounded).last),
+          tester.getCenter(idleIcon),
+        );
+      }
+
+      checkPosition();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      checkPosition();
+    });
+  }
+
+  testWidgets('tapping the search field fades in the focused editor', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: SearchQueryField(query: 'abc'))),
+    );
+    await tester.tap(find.text('abc'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    final editor = find.byType(TextField);
+    final fade = find.ancestor(of: editor, matching: find.byType(Opacity)).first;
+    expect(tester.widget<Opacity>(fade).opacity, inExclusiveRange(0.0, 1.0));
+    expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Opacity>(fade).opacity, 1);
+  });
+
   testWidgets('shows multiple lines and submits on search action', (
     tester,
   ) async {

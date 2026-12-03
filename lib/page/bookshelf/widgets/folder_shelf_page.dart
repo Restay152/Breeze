@@ -52,7 +52,9 @@ class FolderShelfPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final search = context.read<BookshelfSearchCubit>().state.stateOf(mode);
+    final search = context.select<BookshelfSearchCubit, SearchStatusState>(
+      (cubit) => cubit.state.stateOf(mode),
+    );
     // 只订阅本 tab 的「隐藏文件夹」：其它设置变化不应重建整个书架页。
     final hideFolders = context.select<GlobalSettingCubit, bool>(
       (cubit) => _hideFoldersOf(mode, cubit.state.bookshelfSetting),
@@ -242,7 +244,8 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
     super.didUpdateWidget(oldWidget);
     // 隐藏文件夹是查询层行为：切换后必须重载，否则平铺列表拿不到
     // 文件夹内的漫画（单纯重过滤只能把文件夹卡片藏起来）。
-    if (oldWidget.refreshSignal != widget.refreshSignal ||
+    if (oldWidget.search.keyword != widget.search.keyword ||
+        oldWidget.refreshSignal != widget.refreshSignal ||
         oldWidget.hideFolders != widget.hideFolders) {
       context.read<FolderShelfBloc>().add(
         FolderShelfLoadRequested(
@@ -297,6 +300,7 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
                   builder: (context, _, _) => _buildBody(context),
                 ),
               ),
+              _buildSelectionBar(context, state),
               // 顶部悬浮导航：选择模式下隐藏，由底部悬浮操作条接管。
               if (!state.selectionMode) ..._buildFloatingNav(context, state),
             ],
@@ -891,7 +895,6 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
                       // 不定长胶囊进度条：颜色取 c.accent，与主题联动。
                       child: CalmProgressBar(height: 3),
                     ),
-                  _buildSelectionBar(context),
                 ],
               ),
             );
@@ -901,20 +904,11 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
     );
   }
 
-  Widget _buildSelectionBar(BuildContext context) {
+  Widget _buildSelectionBar(BuildContext context, FolderShelfState state) {
     final m = context.calmMetrics;
-    // 计数/按钮可用态自己订阅：顶层 buildWhen 已跳过纯选中变化，
-    // 这里不订阅就会一直显示旧值。
-    final selectionMode = context.select(
-      (FolderShelfBloc bloc) => bloc.state.selectionMode,
-    );
-    final selectedCount = context.select(
-      (FolderShelfBloc bloc) => bloc.state.selectedCount,
-    );
-    final hasSelection = context.select(
-      (FolderShelfBloc bloc) => bloc.state.hasSelection,
-    );
-    final mode = context.select((FolderShelfBloc bloc) => bloc.state.mode);
+    final selectionMode = state.selectionMode;
+    final hasSelection = state.hasSelection;
+    final mode = state.mode;
     final bloc = context.read<FolderShelfBloc>();
     return Positioned(
       bottom: 8,
@@ -934,7 +928,7 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
                 constraints: const BoxConstraints(maxWidth: 620),
                 // 浮空胶囊条内部自带 Wrap，窄屏下操作按钮自动换行不溢出。
                 child: CalmBatchActionBar(
-                  selectedCount: selectedCount,
+                  selectedCount: state.selectedCount,
                   onClose: () => bloc.add(const FolderShelfExitSelectionMode()),
                   actions: [
                     CalmButton(
