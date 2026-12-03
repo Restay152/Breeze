@@ -22,6 +22,7 @@ class Waifu2xResult {
     required this.inputWidth,
     required this.inputHeight,
     required this.elapsed,
+    required this.vulkanActive,
   });
 
   final Uint8List rgb;
@@ -30,6 +31,11 @@ class Waifu2xResult {
   final int inputWidth;
   final int inputHeight;
   final Duration elapsed;
+
+  /// ncnn 在 load_param 后实际保留的 Vulkan 开关。
+  ///
+  /// 请求 Vulkan 但设备无效时 ncnn 会静默回退 CPU，这里为 false。
+  final bool vulkanActive;
 }
 
 /// ncnn C API 调用失败。
@@ -59,6 +65,9 @@ class Ncnn {
   String get version => _bindings.version().toDartString();
 
   int get versionNumber => _bindings.versionNumber();
+
+  /// ncnn 枚举到的 Vulkan 设备数；-1 表示当前库没有导出该诊断符号。
+  int get gpuCount => _bindings.getGpuCount?.call() ?? -1;
 
   /// 跑一个单层 ReLU 图，验证 param/model/extractor/mat 全链路。
   ///
@@ -244,6 +253,13 @@ class Ncnn {
         throw const NcnnException('ncnn_net_load_model_memory = 0');
       }
 
+      // ncnn 在 Vulkan 设备无效时会静默把 use_vulkan_compute 改成 false，
+      // 因此 load 之后必须回读 net 的实际 option，不能只看请求参数。
+      final netOption = _bindings.netGetOption(net);
+      final vulkanActive =
+          netOption != nullptr &&
+          _bindings.optionGetUseVulkanCompute(netOption) != 0;
+
       inputMat = _bindings.matFromPixels(
         rgbPtr,
         _pixelRgb,
@@ -311,6 +327,7 @@ class Ncnn {
         inputWidth: inputW,
         inputHeight: inputH,
         elapsed: stopwatch.elapsed,
+        vulkanActive: vulkanActive,
       );
     } finally {
       if (outputMat != null) _bindings.matDestroy(outputMat);

@@ -174,6 +174,9 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
       _log('abi=${Abi.current()}');
       final ncnn = Ncnn.open();
       _log('libncnn.so loaded: version=${ncnn.version}');
+      if (_useVulkan) {
+        _log('ncnn gpu count = ${ncnn.gpuCount}');
+      }
 
       final relu = ncnn.runRelu(<double>[-1, 2, -3, 4]);
       _log('ReLU([-1, 2, -3, 4]) = $relu');
@@ -228,6 +231,10 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
         '${result.width}x${result.height}, '
         '${result.elapsed.inMilliseconds} ms',
       );
+      _log('ncnn actual use_vulkan_compute = ${result.vulkanActive}');
+      if (_useVulkan && !result.vulkanActive) {
+        throw StateError('Vulkan 已选择，但 ncnn 实际回退到 CPU');
+      }
 
       final nearest = _nearest2x(lo, size, size);
       final diff = _meanAbsDiff(result.rgb, nearest);

@@ -92,6 +92,22 @@ class NcnnBindings {
               'ncnn_net_set_vulkan_device',
             )
           : null,
+      netGetOption = library.lookupFunction<Pointer<Void> Function(
+          Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>(
+        'ncnn_net_get_option',
+      ),
+      optionGetUseVulkanCompute = library.lookupFunction<
+          Int32 Function(Pointer<Void>),
+          int Function(Pointer<Void>)>(
+        'ncnn_option_get_use_vulkan_compute',
+      ),
+      // ncnn C API 没有暴露 GPU 数量；Vulkan 版共享库导出了 C++ 符号。
+      // 仅用于探针诊断，找不到时返回 null。
+      getGpuCount = library.providesSymbol('_ZN4ncnn13get_gpu_countEv')
+          ? library.lookupFunction<Int32 Function(), int Function()>(
+              '_ZN4ncnn13get_gpu_countEv',
+            )
+          : null,
       extractorCreate = library.lookupFunction<Pointer<Void> Function(
           Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>(
         'ncnn_extractor_create',
@@ -179,6 +195,9 @@ class NcnnBindings {
   final void Function(Pointer<Void>, int) optionSetUseInt8Arithmetic;
   final void Function(Pointer<Void>, int) optionSetUseBf16Storage;
   final void Function(Pointer<Void>, int)? netSetVulkanDevice;
+  final Pointer<Void> Function(Pointer<Void>) netGetOption;
+  final int Function(Pointer<Void>) optionGetUseVulkanCompute;
+  final int Function()? getGpuCount;
 
   final Pointer<Void> Function(Pointer<Void>) extractorCreate;
   final void Function(Pointer<Void>) extractorDestroy;
