@@ -251,6 +251,7 @@ class _NavigationBarState extends State<NavigationBar> {
     required List<int> visibleBaseIndexes,
   }) {
     final c = context.calm;
+    final m = context.calmMetrics;
     final visibleIndex = visibleBaseIndexes.indexOf(_selectedBaseIndex);
     final selectedIndex = visibleIndex < 0 ? 0 : visibleIndex;
     return Scaffold(
@@ -271,6 +272,8 @@ class _NavigationBarState extends State<NavigationBar> {
             footer: CalmIconButton(
               icon: Icons.search_rounded,
               tooltip: t.common.search,
+              size: m.isMobile ? 48 : null,
+              iconSize: m.isMobile ? 24 : null,
               onPressed: () {
                 context.pushRoute(
                   SearchRoute(

@@ -67,115 +67,120 @@ class _BottomNavCell extends StatelessWidget {
     required this.item,
     required this.active,
     required this.onTap,
-    this.compact = false,
+    this.isRail = false,
   });
 
   final CalmNavItem item;
   final bool active;
   final VoidCallback onTap;
-  final bool compact;
+  final bool isRail;
 
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
     final badge = item.badgeCount;
-    final useExpandedPhone = m.isPhone && !compact;
-    final pillWidth = useExpandedPhone ? 56.0 : 46.0;
-    final pillHeight = useExpandedPhone
-        ? 32.0
-        : (m.mode == CalmLayoutMode.tablet ? 30.0 : 26.0);
-    final iconSize = useExpandedPhone
-        ? 22.0
-        : (m.mode == CalmLayoutMode.tablet ? 20.0 : 18.0);
-    final labelFontSize = compact && m.isMobile ? 11.5 : m.navLabel;
+    final isMobileRail = isRail && m.isMobile;
+    final isMobileBottom = !isRail && m.isMobile;
+    final pillWidth = isMobileRail ? 58.0 : (isMobileBottom ? 56.0 : 46.0);
+    final pillHeight = isMobileRail ? 34.0 : (isMobileBottom ? 32.0 : 26.0);
+    final iconSize = isMobileRail ? 24.0 : (isMobileBottom ? 22.0 : 18.0);
+    final labelFontSize = m.navLabel;
     final badgeFontSize = m.navBadge;
     final badgeHeight = m.isMobile ? 18.0 : 15.0;
+    final iconLabelGap = isMobileRail ? 4.0 : 3.0;
+    final cellVerticalPadding = isMobileRail ? 6.0 : 0.0;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: pillWidth,
-                  height: pillHeight,
-                  decoration: BoxDecoration(
-                    color: active ? c.accentSoft : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
+        child: Container(
+          width: isRail ? double.infinity : null,
+          padding: cellVerticalPadding > 0
+              ? EdgeInsets.symmetric(vertical: cellVerticalPadding)
+              : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: pillWidth,
+                    height: pillHeight,
+                    decoration: BoxDecoration(
+                      color: active ? c.accentSoft : Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      active ? (item.activeIcon ?? item.icon) : item.icon,
+                      size: iconSize,
+                      color: active ? c.accent : c.text3,
+                    ),
                   ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    active ? (item.activeIcon ?? item.icon) : item.icon,
-                    size: iconSize,
-                    color: active ? c.accent : c.text3,
-                  ),
-                ),
-                if (badge != null && badge > 0)
-                  Positioned(
-                    right: -2,
-                    top: -3,
-                    child: Container(
-                      constraints: BoxConstraints(
-                        minWidth: badgeHeight,
-                        minHeight: badgeHeight,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.accent,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        badge > 99 ? '99+' : '$badge',
-                        textHeightBehavior: kCalmTextHeightBehavior,
-                        strutStyle: calmStrut(badgeFontSize),
-                        style: TextStyle(
-                          fontSize: badgeFontSize,
-                          fontWeight: FontWeight.w700,
-                          color: c.accentFg,
-                          height: 1.2,
-                          leadingDistribution: TextLeadingDistribution.even,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                  if (badge != null && badge > 0)
+                    Positioned(
+                      right: -2,
+                      top: -3,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          minWidth: badgeHeight,
+                          minHeight: badgeHeight,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.accent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          badge > 99 ? '99+' : '$badge',
+                          textHeightBehavior: kCalmTextHeightBehavior,
+                          strutStyle: calmStrut(badgeFontSize),
+                          style: TextStyle(
+                            fontSize: badgeFontSize,
+                            fontWeight: FontWeight.w700,
+                            color: c.accentFg,
+                            height: 1.2,
+                            leadingDistribution: TextLeadingDistribution.even,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textHeightBehavior: kCalmTextHeightBehavior,
-              strutStyle: calmStrut(labelFontSize),
-              style: TextStyle(
-                fontSize: labelFontSize,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                color: active ? c.accent : c.text3,
-                height: 1.2,
-                leadingDistribution: TextLeadingDistribution.even,
+                ],
               ),
-            ),
-          ],
+              SizedBox(height: iconLabelGap),
+              Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textHeightBehavior: kCalmTextHeightBehavior,
+                strutStyle: calmStrut(labelFontSize),
+                style: TextStyle(
+                  fontSize: labelFontSize,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  color: active ? c.accent : c.text3,
+                  height: 1.2,
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// 平板端轻盈左侧导航轨（64px 宽）。
+/// 左侧轻盈导航轨（桌面端 64px、平板/移动端 80px 宽）。
 ///
 /// [fullHeight] 为 true 时铺满宿主管高、只留右侧 1px 分割线（应用侧边栏）；
 /// 默认仍是浮空胶囊卡片，供独立预览与弹窗内嵌使用。
@@ -206,6 +211,11 @@ class CalmNavRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
+    final m = context.calmMetrics;
+    final isMobile = m.isMobile;
+    final railWidth = isMobile ? 80.0 : 64.0;
+    final verticalPadding = isMobile ? 12.0 : 8.0;
+    final itemSpacing = isMobile ? 10.0 : 6.0;
     final radius =
         borderRadius ?? (fullHeight ? null : BorderRadius.circular(16));
     // 铺满模式下侧栏贴合屏幕边缘，需避开状态栏、底栏与左侧刘海/挖孔安全区，
@@ -215,11 +225,11 @@ class CalmNavRail extends StatelessWidget {
         : EdgeInsets.zero;
     final cells = <Widget>[
       for (var i = 0; i < items.length; i++) ...[
-        if (i > 0) const SizedBox(height: 6),
+        if (i > 0) SizedBox(height: itemSpacing),
         _BottomNavCell(
           item: items[i],
           active: i == currentIndex,
-          compact: true,
+          isRail: true,
           onTap: () => onChanged(i),
         ),
       ],
@@ -236,16 +246,16 @@ class CalmNavRail extends StatelessWidget {
           )
         else
           ...cells,
-        if (footer != null) ...[const SizedBox(height: 6), footer!],
+        if (footer != null) ...[SizedBox(height: itemSpacing), footer!],
       ],
     );
     return Container(
-      width: 64 + safePadding.left,
+      width: railWidth + safePadding.left,
       padding: EdgeInsets.fromLTRB(
         6 + safePadding.left,
-        8 + safePadding.top,
+        verticalPadding + safePadding.top,
         6,
-        8 + safePadding.bottom,
+        verticalPadding + safePadding.bottom,
       ),
       decoration: BoxDecoration(
         color: c.surface,
