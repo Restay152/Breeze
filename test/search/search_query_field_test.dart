@@ -91,78 +91,89 @@ void main() {
   }
 
   for (final query in ['', '中文 abc']) {
-    testWidgets('opening the editor preserves text position (query: "$query")', (
-      tester,
-    ) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(390, 844);
-      addTearDown(tester.view.reset);
-      const hint = '搜索…';
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Align(
-              alignment: Alignment.centerLeft,
-              child: SizedBox(
-                width: 260,
-                child: SearchQueryField(query: query, hintText: hint),
+    testWidgets(
+      'opening the editor preserves text position (query: "$query")',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.reset);
+        const hint = '搜索…';
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: 260,
+                  child: SearchQueryField(query: query, hintText: hint),
+                ),
               ),
             ),
           ),
-        ),
-      );
-
-      const firstCharacter = TextSelection(baseOffset: 0, extentOffset: 1);
-      Offset firstGlyph(RenderParagraph text) => text.localToGlobal(
-        text.getBoxesForSelection(firstCharacter).first.toRect().topLeft,
-      );
-      final label = find.text(query.isEmpty ? hint : query);
-      final idleText = tester.renderObject<RenderParagraph>(label);
-      final idleIcon = find.byIcon(Icons.search_rounded).first;
-      await tester.tap(label);
-      await tester.pumpAndSettle();
-
-      void checkPosition() {
-        final editor = find.byType(TextField);
-        final editable = tester
-            .state<EditableTextState>(find.byType(EditableText))
-            .renderEditable;
-        final activeOrigin = query.isEmpty
-            ? firstGlyph(tester.renderObject<RenderParagraph>(
-                find.descendant(of: editor, matching: find.text(hint)),
-              ))
-            : editable.localToGlobal(
-                editable.getBoxesForSelection(firstCharacter).first.toRect().topLeft,
-              );
-        expect(
-          activeOrigin,
-          offsetMoreOrLessEquals(firstGlyph(idleText), epsilon: 0.5),
         );
-        expect(
-          tester.getCenter(find.byIcon(Icons.search_rounded).last),
-          tester.getCenter(idleIcon),
-        );
-      }
 
-      checkPosition();
-      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-      await tester.pumpAndSettle();
-      checkPosition();
-    });
+        const firstCharacter = TextSelection(baseOffset: 0, extentOffset: 1);
+        Offset firstGlyph(RenderParagraph text) => text.localToGlobal(
+          text.getBoxesForSelection(firstCharacter).first.toRect().topLeft,
+        );
+        final label = find.text(query.isEmpty ? hint : query);
+        final idleText = tester.renderObject<RenderParagraph>(label);
+        final idleIcon = find.byIcon(Icons.search_rounded).first;
+        await tester.tap(label);
+        await tester.pumpAndSettle();
+
+        void checkPosition() {
+          final editor = find.byType(TextField);
+          final editable = tester
+              .state<EditableTextState>(find.byType(EditableText))
+              .renderEditable;
+          final activeOrigin = query.isEmpty
+              ? firstGlyph(
+                  tester.renderObject<RenderParagraph>(
+                    find.descendant(of: editor, matching: find.text(hint)),
+                  ),
+                )
+              : editable.localToGlobal(
+                  editable
+                      .getBoxesForSelection(firstCharacter)
+                      .first
+                      .toRect()
+                      .topLeft,
+                );
+          expect(
+            activeOrigin,
+            offsetMoreOrLessEquals(firstGlyph(idleText), epsilon: 0.5),
+          );
+          expect(
+            tester.getCenter(find.byIcon(Icons.search_rounded).last),
+            tester.getCenter(idleIcon),
+          );
+        }
+
+        checkPosition();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await tester.pumpAndSettle();
+        checkPosition();
+      },
+    );
   }
 
   testWidgets('tapping the search field fades in the focused editor', (
     tester,
   ) async {
     await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: SearchQueryField(query: 'abc'))),
+      const MaterialApp(
+        home: Scaffold(body: SearchQueryField(query: 'abc')),
+      ),
     );
     await tester.tap(find.text('abc'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
 
     final editor = find.byType(TextField);
-    final fade = find.ancestor(of: editor, matching: find.byType(Opacity)).first;
+    final fade = find
+        .ancestor(of: editor, matching: find.byType(Opacity))
+        .first;
     expect(tester.widget<Opacity>(fade).opacity, inExclusiveRange(0.0, 1.0));
     expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
     await tester.pumpAndSettle();

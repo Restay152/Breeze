@@ -374,7 +374,10 @@ class _SearchQueryFieldState extends State<SearchQueryField>
     final top = target
         .localToGlobal(Offset.zero, ancestor: overlayRenderObject)
         .dy;
-    final maxHeight = math.max(1.0, overlayRenderObject.size.height - top - 8.0);
+    final maxHeight = math.max(
+      1.0,
+      overlayRenderObject.size.height - top - 8.0,
+    );
 
     return Positioned(
       left: 0,
@@ -486,9 +489,8 @@ class _SearchQueryFieldState extends State<SearchQueryField>
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     strutStyle: calmStrut(m.sectionTitle),
-                    style: _queryStyle(context).copyWith(
-                      color: isEmpty ? c.text3 : c.text,
-                    ),
+                    style: _queryStyle(context)
+                        .copyWith(color: isEmpty ? c.text3 : c.text),
                   ),
                 ),
               ],
@@ -620,10 +622,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       key: _targetKey,
       link: _fieldLink,
       child: widget.editInPlace
-          ? Semantics(
-              label: widget.semanticLabel,
-              child: _buildEditor(context),
-            )
+          ? Semantics(label: widget.semanticLabel, child: _buildEditor(context))
           : _buildCollapsedField(context),
     );
   }

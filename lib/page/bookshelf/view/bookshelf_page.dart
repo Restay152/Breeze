@@ -381,8 +381,7 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
     final mode = _currentMode();
     return BlocBuilder<BookshelfSearchCubit, BookshelfSearchState>(
       buildWhen: (prev, curr) =>
-          prev.stateOf(mode).keyword !=
-          curr.stateOf(mode).keyword,
+          prev.stateOf(mode).keyword != curr.stateOf(mode).keyword,
       builder: (context, state) {
         return SearchQueryField(
           // 切换标签时重建编辑器，各标签独立保留关键词。

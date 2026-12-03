@@ -74,8 +74,7 @@ class _PluginListFilterDialogState extends State<PluginListFilterDialog> {
           label: t.common.ok,
           variant: CalmButtonVariant.primary,
           onPressed: () =>
-              Navigator.of(context)
-                  .pop(Map<String, String>.from(_selections)),
+              Navigator.of(context).pop(Map<String, String>.from(_selections)),
         ),
       ],
     );

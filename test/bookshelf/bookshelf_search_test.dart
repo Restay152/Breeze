@@ -23,16 +23,18 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 844);
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(MultiBlocProvider(
-        providers: [
-          BlocProvider(create: (_) => GlobalSettingCubit()),
-          BlocProvider(create: (_) => PluginRegistryCubit()),
-        ],
-        child: MaterialApp(
-          theme: CalmTheme.build(brightness: Brightness.light),
-          home: const BookshelfPage(),
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider(create: (_) => GlobalSettingCubit()),
+            BlocProvider(create: (_) => PluginRegistryCubit()),
+          ],
+          child: MaterialApp(
+            theme: CalmTheme.build(brightness: Brightness.light),
+            home: const BookshelfPage(),
+          ),
         ),
-      ));
+      );
 
       for (final (mode, label) in [
         (ShelfPageMode.favorite, t.bookshelf.favorite),
@@ -54,11 +56,20 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
         Offset hintOrigin() {
           final hint = tester.renderObject<RenderParagraph>(
-            find.descendant(of: field, matching: find.text(t.bookshelf.searchList)),
+            find.descendant(
+              of: field,
+              matching: find.text(t.bookshelf.searchList),
+            ),
           );
-          return hint.localToGlobal(hint.getBoxesForSelection(
-            const TextSelection(baseOffset: 0, extentOffset: 1),
-          ).first.toRect().topLeft);
+          return hint.localToGlobal(
+            hint
+                .getBoxesForSelection(
+                  const TextSelection(baseOffset: 0, extentOffset: 1),
+                )
+                .first
+                .toRect()
+                .topLeft,
+          );
         }
 
         final idle = hintOrigin();
@@ -74,14 +85,20 @@ void main() {
         await tester.enterText(field, query);
         await tester.pump(const Duration(milliseconds: 510));
         await tester.pump();
-        final page = find.byWidgetPredicate((w) => w is FolderShelfPage && w.mode == mode);
-        final body = find.descendant(of: page, matching: find.byType(
-          BlocConsumer<FolderShelfBloc, FolderShelfState>,
-        ));
+        final page = find.byWidgetPredicate(
+          (w) => w is FolderShelfPage && w.mode == mode,
+        );
+        final body = find.descendant(
+          of: page,
+          matching: find.byType(
+            BlocConsumer<FolderShelfBloc, FolderShelfState>,
+          ),
+        );
         final bloc = tester.element(body).read<FolderShelfBloc>();
         Future<void> waitForQuery(String keyword) async {
           for (var attempt = 0; attempt < 150; attempt++) {
-            if (!bloc.state.isLoading && bloc.state.search?.keyword == keyword) {
+            if (!bloc.state.isLoading &&
+                bloc.state.search?.keyword == keyword) {
               return;
             }
             await tester.runAsync(
@@ -91,6 +108,7 @@ void main() {
           }
           fail('书架未加载关键词 "$keyword"：${bloc.state.error}');
         }
+
         await waitForQuery(query);
         await tester.testTextInput.receiveAction(TextInputAction.search);
         await tester.pump();
@@ -101,14 +119,18 @@ void main() {
         expect(tester.widget<TextField>(field).controller!.text, isEmpty);
         await waitForQuery('');
         if (width < 600) {
-          final toolbar = find.ancestor(
-            of: find.byType(SearchQueryField),
-            matching: find.byType(Row),
-          ).first;
-          await tester.tap(find.descendant(
-            of: toolbar,
-            matching: find.byTooltip(t.common.back),
-          ));
+          final toolbar = find
+              .ancestor(
+                of: find.byType(SearchQueryField),
+                matching: find.byType(Row),
+              )
+              .first;
+          await tester.tap(
+            find.descendant(
+              of: toolbar,
+              matching: find.byTooltip(t.common.back),
+            ),
+          );
           await tester.pump();
           expect(field, findsNothing);
         }
