@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -10,7 +11,9 @@ import 'package:ncnn_ohos/ncnn_ohos.dart';
 /// ncnn C API + waifu2x 鸿蒙调试探针。
 ///
 /// 验证 `libncnn.so` 能通过 Dart FFI 加载，并用打包的 waifu2x upconv 2x 模型
-/// 把 32×32 的低清图放大到 64×64。CPU / Vulkan 可切换；日志同时写到
+/// 对 128/256/320 的输入图做 2x 超分。参考图取自内置 675×675 封面，
+/// 输入由参考图 2x 降采样得到，因此可同时看全图、中心 1:1 细节和 PSNR。
+/// CPU / Vulkan 可切换；日志同时写到
 /// `/data/storage/el2/base/files/ncnn_probe.log`，Vulkan 原生崩溃后重启仍能看到。
 ///
 /// 构建（真机 Vulkan 用 arm64 + Vulkan 版 libncnn.so）：
@@ -44,8 +47,10 @@ class NcnnProbePage extends StatefulWidget {
 }
 
 class _NcnnProbePageState extends State<NcnnProbePage> {
-  static const int _cropSize = 64;
-  static const int _inputSize = _cropSize ~/ 2;
+  static const List<int> _sizes = <int>[128, 256, 320];
+  static const String _sampleAsset = 'asset/image/assets/default_cover.png';
+  static const int _padding = 7;
+  static const int _detailCrop = 240;
   static const String _logPath =
       '/data/storage/el2/base/files/ncnn_probe.log';
 
@@ -54,9 +59,13 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
   bool _running = false;
   bool _passed = false;
   bool _useVulkan = false;
+  int _size = 256;
+  double? _psnrNearest;
+  double? _psnrWaifu2x;
   ui.Image? _original;
   ui.Image? _inputPreview;
   ui.Image? _output;
+  ui.Image? _detail;
 
   @override
   void initState() {
@@ -108,7 +117,7 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
       buffer.writeln(_previousLog);
       buffer.writeln();
     }
-    buffer.writeln('===== 本次运行日志 (${_useVulkan ? 'Vulkan' : 'CPU'}) =====');
+    buffer.writeln('===== 本次运行日志 (${_useVulkan ? 'Vulkan' : 'CPU'} ${_size}px) =====');
     buffer.write(_lines.join('\n'));
     try {
       await Clipboard.setData(ClipboardData(text: buffer.toString()));
@@ -130,12 +139,21 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
     _run();
   }
 
+  void _setSize(int value) {
+    if (_size == value) return;
+    setState(() => _size = value);
+    _run();
+  }
+
   Future<void> _run() async {
     if (_running) return;
     final mode = _useVulkan ? 'vulkan' : 'cpu';
+    final size = _size;
+    final refSize = size * 2;
     try {
       File(_logPath).writeAsStringSync(
-        '\n===== ${DateTime.now().toIso8601String()} mode=$mode =====\n',
+        '\n===== ${DateTime.now().toIso8601String()} '
+        'mode=$mode size=$size =====\n',
         mode: FileMode.append,
         flush: true,
       );
@@ -146,10 +164,12 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
       _running = true;
       _passed = false;
       _lines.clear();
+      _psnrNearest = null;
+      _psnrWaifu2x = null;
     });
 
     try {
-      _log('mode=$mode');
+      _log('mode=$mode size=$size');
       _log('platform=${Platform.operatingSystem}');
       _log('abi=${Abi.current()}');
       final ncnn = Ncnn.open();
@@ -166,38 +186,40 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
       )).buffer.asUint8List();
       _log('waifu2x model loaded: ${model.length} bytes');
 
-      final icon = (await rootBundle.load(
-        'asset/image/app-icon.png',
+      final sample = (await rootBundle.load(
+        _sampleAsset,
       )).buffer.asUint8List();
-      final codec = await ui.instantiateImageCodec(icon);
+      final codec = await ui.instantiateImageCodec(sample);
       final frame = await codec.getNextFrame();
       final source = frame.image;
+      final sourceW = source.width;
+      final sourceH = source.height;
       final raw = await source.toByteData(format: ui.ImageByteFormat.rawRgba);
-      if (raw == null) throw StateError('app-icon decode failed');
+      if (raw == null) throw StateError('sample decode failed');
+      if (sourceW < refSize || sourceH < refSize) {
+        throw StateError('sample too small: ${sourceW}x$sourceH < $refSize');
+      }
 
-      final hi = _cropRgb(
-        raw,
-        source.width,
-        source.height,
-        _cropSize,
-      );
-      final lo = _downscale2(hi, _cropSize, _cropSize);
-      // upconv_7 模型需要 7px 边界填充，否则 6 层 valid 卷积会把 32x32
-      // 缩成 20x20，反卷积后只有 36x36（不是 2x）。
-      const padding = 7;
-      final padded = _padReplicate(lo, _inputSize, _inputSize, padding);
+      final referenceRgb = _cropRgb(raw, sourceW, sourceH, refSize);
+      source.dispose();
+      codec.dispose();
+      _log('sample: $_sampleAsset ${sourceW}x$sourceH -> ${refSize}x$refSize');
+
+      final lo = _downscale2(referenceRgb, refSize, refSize);
+      // upconv_7 模型需要 7px 边界填充，否则 6 层 valid 卷积会把输入缩小，
+      // 反卷积后不足 2x。
+      final padded = _padReplicate(lo, size, size, _padding);
       _log(
-        'input: $_inputSize x $_inputSize, '
-        'padded +$padding -> ${_inputSize + padding * 2} x '
-        '${_inputSize + padding * 2}',
+        'input: $size x $size, padded +$_padding -> '
+        '${size + _padding * 2} x ${size + _padding * 2}',
       );
 
       final result = ncnn.waifu2x(
         param: param,
         model: model,
         rgb: padded,
-        width: _inputSize + padding * 2,
-        height: _inputSize + padding * 2,
+        width: size + _padding * 2,
+        height: size + _padding * 2,
         threads: 4,
         useVulkan: _useVulkan,
       );
@@ -207,40 +229,70 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
         '${result.elapsed.inMilliseconds} ms',
       );
 
-      final nearest = _nearest2x(lo, _inputSize, _inputSize);
+      final nearest = _nearest2x(lo, size, size);
       final diff = _meanAbsDiff(result.rgb, nearest);
       final range = _range(result.rgb);
+      final nearestPsnr = _psnr(nearest, referenceRgb);
+      final waifu2xPsnr = _psnr(result.rgb, referenceRgb);
       _log('mean |waifu2x - nearest| = ${diff.toStringAsFixed(2)}');
       _log('output range = ${range.$1}..${range.$2}');
+      _log(
+        'PSNR nearest = ${_fmtDb(nearestPsnr)}, '
+        'waifu2x = ${_fmtDb(waifu2xPsnr)}',
+      );
+      final gain = waifu2xPsnr - nearestPsnr;
+      if (gain.isFinite) {
+        _log(
+          'PSNR gain = ${gain >= 0 ? '+' : ''}'
+          '${gain.toStringAsFixed(2)} dB',
+        );
+      }
 
       final original = await _decodeRgba(
-        _rgbToRgba(hi),
-        _cropSize,
-        _cropSize,
+        _rgbToRgba(referenceRgb),
+        refSize,
+        refSize,
       );
       final inputPreview = await _decodeRgba(
         _rgbToRgba(nearest),
-        _cropSize,
-        _cropSize,
+        refSize,
+        refSize,
       );
       final output = await _decodeRgba(
         _rgbToRgba(result.rgb),
         result.width,
         result.height,
       );
+      ui.Image? detail;
+      if (result.width == refSize && result.height == refSize) {
+        final detailData = _makeDetail(
+          nearest,
+          result.rgb,
+          result.width,
+          result.height,
+        );
+        detail = await _decodeRgba(
+          _rgbToRgba(detailData.$1),
+          detailData.$2,
+          detailData.$3,
+        );
+      }
 
       try {
         await _savePng('waifu2x_original.png', original);
         await _savePng('waifu2x_input.png', inputPreview);
         await _savePng('waifu2x_output.png', output);
+        if (detail != null) {
+          await _savePng('waifu2x_detail.png', detail);
+        }
         _log('saved PNG to /data/storage/el2/base/files');
       } catch (error) {
         _log('save PNG failed: $error');
       }
 
       final passed =
-          result.width == _cropSize &&
-          result.height == _cropSize &&
+          result.width == refSize &&
+          result.height == refSize &&
           diff > 1.0 &&
           range.$1 >= 0 &&
           range.$2 <= 255;
@@ -250,16 +302,21 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
         original.dispose();
         inputPreview.dispose();
         output.dispose();
+        detail?.dispose();
         return;
       }
       setState(() {
         _original?.dispose();
         _inputPreview?.dispose();
         _output?.dispose();
+        _detail?.dispose();
         _original = original;
         _inputPreview = inputPreview;
         _output = output;
+        _detail = detail;
         _passed = passed;
+        _psnrNearest = nearestPsnr;
+        _psnrWaifu2x = waifu2xPsnr;
       });
     } catch (error, stackTrace) {
       _log('ERROR: $error');
@@ -385,6 +442,55 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
     return sum / a.length;
   }
 
+  static double _psnr(Uint8List a, Uint8List b) {
+    if (a.length != b.length || a.isEmpty) return double.nan;
+    var mse = 0.0;
+    for (var i = 0; i < a.length; i++) {
+      final d = a[i] - b[i];
+      mse += d * d;
+    }
+    mse /= a.length;
+    if (mse <= 1e-12) return 99.0;
+    return 10 * math.log(255 * 255 / mse) / math.ln10;
+  }
+
+  /// 中心 1:1 细节：左最近邻、右 waifu2x，中间 2px 分隔条。
+  static (Uint8List, int, int) _makeDetail(
+    Uint8List nearest,
+    Uint8List output,
+    int width,
+    int height,
+  ) {
+    final crop = math.min(_detailCrop, math.min(width, height));
+    final outW = crop * 2 + 2;
+    final out = Uint8List(outW * crop * 3);
+    final ox = (width - crop) ~/ 2;
+    final oy = (height - crop) ~/ 2;
+    for (var y = 0; y < crop; y++) {
+      for (var x = 0; x < crop; x++) {
+        final s = ((oy + y) * width + ox + x) * 3;
+        final d = (y * outW + x) * 3;
+        out[d] = nearest[s];
+        out[d + 1] = nearest[s + 1];
+        out[d + 2] = nearest[s + 2];
+        final d2 = (y * outW + crop + 2 + x) * 3;
+        out[d2] = output[s];
+        out[d2 + 1] = output[s + 1];
+        out[d2 + 2] = output[s + 2];
+      }
+      for (var x = crop; x < crop + 2; x++) {
+        final d = (y * outW + x) * 3;
+        out[d] = 96;
+        out[d + 1] = 96;
+        out[d + 2] = 96;
+      }
+    }
+    return (out, outW, crop);
+  }
+
+  static String _fmtDb(double value) =>
+      value.isFinite ? '${value.toStringAsFixed(2)} dB' : 'n/a';
+
   static (int, int) _range(Uint8List rgb) {
     var min = 255;
     var max = 0;
@@ -466,15 +572,85 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
               ],
             ),
           ),
+          const SizedBox(height: 6),
+          Center(
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const Text('输入尺寸', style: TextStyle(fontSize: 12)),
+                for (final size in _sizes)
+                  ChoiceChip(
+                    label: Text('$size'),
+                    selected: _size == size,
+                    onSelected: _running ? null : (_) => _setSize(size),
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _preview('原图 64×64', _original),
-              _preview('输入 32→64', _inputPreview),
-              _preview('waifu2x 2x', _output),
+              _preview('参考 ${_size * 2}px', _original),
+              _preview('输入 $_size→${_size * 2}', _inputPreview),
+              _preview('waifu2x ${_size * 2}px', _output),
             ],
           ),
+          if (_psnrNearest != null && _psnrWaifu2x != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              color: Colors.black12,
+              child: Row(
+                children: [
+                  Text('PSNR', style: theme.textTheme.labelLarge),
+                  const Spacer(),
+                  Text(
+                    '最近邻 ${_fmtDb(_psnrNearest!)}  →  '
+                    'waifu2x ${_fmtDb(_psnrWaifu2x!)}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (_detail != null) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Text('细节对比 1:1', style: theme.textTheme.titleMedium),
+                const Spacer(),
+                Text('中心裁剪', style: theme.textTheme.labelSmall),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                color: Colors.black12,
+                child: InteractiveViewer(
+                  maxScale: 4,
+                  child: AspectRatio(
+                    aspectRatio: _detail!.width / _detail!.height,
+                    child: RawImage(
+                      image: _detail,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.none,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                '左：最近邻输入  |  右：waifu2x 2x',
+                style: TextStyle(fontSize: 11),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Row(
             children: [
@@ -535,20 +711,29 @@ class _NcnnProbePageState extends State<NcnnProbePage> {
   }
 
   Widget _preview(String label, ui.Image? image) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 11)),
-        const SizedBox(height: 4),
-        Container(
-          width: 104,
-          height: 104,
-          color: Colors.black12,
-          child: image == null
-              ? const SizedBox.shrink()
-              : RawImage(image: image, fit: BoxFit.contain),
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          children: [
+            Text(
+              label,
+              style: const TextStyle(fontSize: 10),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            AspectRatio(
+              aspectRatio: 1,
+              child: Container(
+                color: Colors.black12,
+                child: image == null
+                    ? const SizedBox.shrink()
+                    : RawImage(image: image, fit: BoxFit.contain),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
