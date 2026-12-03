@@ -286,6 +286,14 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   /// 空选确认（仅剩根目录不勾时）视为取消收藏，需二次确认。
   Future<void> _chooseLocalFavoriteFolders() async {
     try {
+      final bookshelfSetting = context
+          .read<GlobalSettingCubit>()
+          .state
+          .bookshelfSetting;
+      // 与收藏书架初始排序一致：未开启「记住排序」时使用默认的创建时间降序。
+      final favoriteSort = bookshelfSetting.rememberFavoriteSort
+          ? bookshelfSetting.favoriteSort
+          : 'dd';
       final initialSelected = await localComicFavoriteFolderPaths(
         from: widget.from,
         comicId: comicInfoView.id,
@@ -296,6 +304,7 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
         type: ComicFolderType.favorite,
         initialSelectedPaths: initialSelected,
         allowEmptyConfirm: true,
+        sortAscending: favoriteSort == 'da',
         title: t.comicInfo.chooseLocalFavoriteFolders,
       );
       if (picked == null || !mounted) return;

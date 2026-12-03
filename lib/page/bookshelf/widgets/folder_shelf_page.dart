@@ -1360,6 +1360,7 @@ Future<void> _showTargetFolderDialog(
     disabledSyncIds: forbiddenSyncIds,
     rootEnabled: flat || currentPath.isNotEmpty,
     currentSyncId: flat ? null : currentFolder?.syncId,
+    sortAscending: state.sortAscending,
   );
   if (picked == null || picked.isEmpty) return;
   onConfirmed(picked);

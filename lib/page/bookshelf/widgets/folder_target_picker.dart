@@ -11,6 +11,7 @@ import 'package:zephyr/widgets/toast.dart';
 /// 路径以 `/a/b` 形式表示；根目录用 [kComicFolderRootPath]（空串）表示。
 /// 返回选中的路径集合；返回 null 表示用户取消了选择。
 /// [allowEmptyConfirm] 为 true 时允许空选确认（详情页用空选表示取消收藏）。
+/// [sortAscending] 与书架文件夹的排序保持一致（true 为创建时间升序）。
 Future<Set<String>?> showFolderTargetPicker(
   BuildContext context, {
   required ComicFolderType type,
@@ -22,8 +23,12 @@ Future<Set<String>?> showFolderTargetPicker(
   bool allowEmptyConfirm = false,
   String? title,
   String? currentSyncId,
+  bool sortAscending = false,
 }) async {
-  final folders = await ComicFolderService.listAllFolders(type);
+  final folders = await ComicFolderService.listAllFolders(
+    type,
+    sortAscending: sortAscending,
+  );
   if (!context.mounted) return null;
   final syncIdMap = <String, ComicFolder>{
     for (final folder in folders) folder.syncId: folder,
@@ -56,6 +61,7 @@ Future<Set<String>?> showFolderTargetPicker(
       allowCreateFolder: allowCreateFolder,
       disabledSyncIds: disabledSyncIds,
       currentSyncId: currentSyncId,
+      sortAscending: sortAscending,
       selected: selected,
     ),
     actionsBuilder: (dialogContext) => [
@@ -92,6 +98,7 @@ class _FolderTargetPickerBody extends StatefulWidget {
     required this.allowCreateFolder,
     required this.disabledSyncIds,
     required this.currentSyncId,
+    required this.sortAscending,
     required this.selected,
   });
 
@@ -104,6 +111,7 @@ class _FolderTargetPickerBody extends StatefulWidget {
   final bool allowCreateFolder;
   final Set<String> disabledSyncIds;
   final String? currentSyncId;
+  final bool sortAscending;
   final ValueNotifier<Set<String>> selected;
 
   @override
@@ -118,7 +126,10 @@ class _FolderTargetPickerBodyState extends State<_FolderTargetPickerBody> {
   final Set<String> _expandedPaths = <String>{};
 
   Future<void> _reloadFolders() async {
-    _folders = await ComicFolderService.listAllFolders(widget.type);
+    _folders = await ComicFolderService.listAllFolders(
+      widget.type,
+      sortAscending: widget.sortAscending,
+    );
     _syncIdMap = {for (final folder in _folders) folder.syncId: folder};
     _pathMap = {
       for (final folder in _folders)
@@ -167,7 +178,7 @@ class _FolderTargetPickerBodyState extends State<_FolderTargetPickerBody> {
 
   @override
   Widget build(BuildContext context) {
-    final forest = buildFolderForest(_folders, _pathMap);
+    final forest = buildFolderForest(_folders);
     return ValueListenableBuilder<Set<String>>(
       valueListenable: widget.selected,
       builder: (context, selectedPaths, _) {
@@ -349,24 +360,23 @@ class FolderNode {
   FolderNode(this.folder) : children = [];
 }
 
-List<FolderNode> buildFolderForest(
-  List<ComicFolder> folders,
-  Map<String, String> pathMap,
-) {
-  final sorted = folders.toList()
-    ..sort(
-      (a, b) => (pathMap[a.syncId] ?? '').compareTo(pathMap[b.syncId] ?? ''),
-    );
-  final map = <String, FolderNode>{};
+/// 按 [folders] 的现有顺序组树：同级保持数据库排序（与书架文件夹一致），
+/// 先建全部节点再挂父子，避免子文件夹因创建时间晚于父级而被提前遇到并丢失。
+List<FolderNode> buildFolderForest(List<ComicFolder> folders) {
+  final nodes = <String, FolderNode>{
+    for (final folder in folders) folder.syncId: FolderNode(folder),
+  };
   final roots = <FolderNode>[];
-  for (final folder in sorted) {
-    final node = FolderNode(folder);
-    map[folder.syncId] = node;
+  for (final folder in folders) {
+    final node = nodes[folder.syncId]!;
     final parentSyncId = folder.parentSyncId;
-    if (parentSyncId == null || parentSyncId.isEmpty) {
+    final parent = parentSyncId == null || parentSyncId.isEmpty
+        ? null
+        : nodes[parentSyncId];
+    if (parent == null) {
       roots.add(node);
     } else {
-      map[parentSyncId]?.children.add(node);
+      parent.children.add(node);
     }
   }
   return roots;
