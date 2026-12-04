@@ -12,12 +12,14 @@ import 'package:zephyr/main.dart';
 import 'package:zephyr/page/comic_info/method/export_comic.dart';
 import 'package:zephyr/page/setting/real_sr/service/android_ncnn_model_config.dart';
 import 'package:zephyr/page/setting/real_sr/service/desktop_ncnn_model_config.dart';
+import 'package:zephyr/page/setting/real_sr/service/ohos_ncnn_upscaler.dart';
 import 'package:zephyr/page/setting/real_sr/service/real_sr_settings.dart';
 import 'package:zephyr/src/rust/api/image.dart';
 import 'package:zephyr/src/rust/api/simple.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/coreml/coreml_model_config.dart';
 import 'package:zephyr/util/coreml/coreml_model_loader.dart';
+import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/widgets/toast.dart';
 
@@ -29,6 +31,8 @@ import 'package:zephyr/widgets/toast.dart';
 /// - Windows / Linux：从 `deretame/breeze-binary` 下载模型后，
 ///   调用 `getFilePath()/super_resolution/` 下的 waifu2x-ncnn-vulkan
 ///   或 realcugan-ncnn-vulkan
+/// - OHOS：Dart FFI 调用打包的 ncnn CPU 库，模型动态下载到
+///   `getFilePath()/super_resolution/`。
 class RealSrSuperResolution {
   RealSrSuperResolution._();
 
@@ -38,12 +42,12 @@ class RealSrSuperResolution {
 
   /// GitHub 上存放桌面端模型压缩包的仓库。
   static const String _binaryRepoBaseUrl =
-      'https://github.com/deretame/breeze-binary/raw/main';
+      'https://raw.githubusercontent.com/deretame/breeze-binary/main';
 
   /// 最大并发超分任务数。
   ///
   /// - 桌面端（Windows / Linux / macOS）默认 2，高端显卡可设更高。
-  /// - 移动设备（Android / iOS）默认 1，避免 OOM / 发热。
+  /// - 移动设备（Android / iOS / OHOS）默认 1，避免 OOM / 发热。
   ///
   /// 修改后会立即影响新任务，已在执行的任务不受影响。
   static int get maxConcurrency {
@@ -69,10 +73,23 @@ class RealSrSuperResolution {
 
   /// 当前设备是否支持内置超分（包含模型/可执行文件是否已就绪）。
   ///
-  /// - Android：arm64-v8a 且 NCNN 模型已下载并解压
+  /// - Android / OHOS：NCNN 模型已下载并解压
   /// - iOS / macOS：CoreML 模型已下载并解压
   /// - Windows / Linux：存在对应平台的 realcugan-ncnn-vulkan 可执行文件
   static Future<bool> get isAvailable async {
+    if (isOhos) {
+      try {
+        if (!OhosNcnnUpscaler.libraryAvailable) return false;
+        final variant = AndroidNcnnModelConfig.variantFor(
+          mode: AndroidNcnnModelConfig.defaultMode,
+          noise: AndroidNcnnModelConfig.defaultNoise,
+        );
+        return await _isAndroidNcnnAvailable(variant: variant);
+      } catch (_) {
+        return false;
+      }
+    }
+
     if (Platform.isAndroid) {
       try {
         if (!await isDeviceSupported) return false;
@@ -105,6 +122,8 @@ class RealSrSuperResolution {
   ///
   /// 用于在设置页显示入口；Android 仅要求 arm64-v8a，其他平台默认支持。
   static Future<bool> get isDeviceSupported async {
+    if (isOhos) return true;
+
     if (Platform.isAndroid) {
       try {
         final androidInfo = await DeviceInfoPlugin().androidInfo;
@@ -191,7 +210,7 @@ class RealSrSuperResolution {
 
   /// 当前平台对应的 7z 压缩包文件名。
   static String? get _assetName {
-    if (Platform.isAndroid) return 'realsr-android.7z';
+    if (Platform.isAndroid || isOhos) return 'realsr-android.7z';
     if (Platform.isWindows) return 'realsr-win.7z';
     if (Platform.isLinux) return 'realsr-linux.7z';
     return null;
@@ -199,7 +218,7 @@ class RealSrSuperResolution {
 
   /// 当前平台手动下载模型的直链（可在浏览器中打开）。
   ///
-  /// - Android：`realsr-android.7z`
+  /// - Android / OHOS：`realsr-android.7z`
   /// - Windows：`realsr-win.7z`
   /// - Linux：`realsr-linux.7z`
   /// - iOS / macOS：`MacOS-iOS.7z`
@@ -318,7 +337,7 @@ class RealSrSuperResolution {
 
   /// 检查解压后的内容是否满足当前平台需求，返回缺失内容描述；null 表示通过。
   static String? _missingModelFiles(Directory extractedRoot) {
-    if (Platform.isAndroid) {
+    if (Platform.isAndroid || isOhos) {
       final variant = AndroidNcnnModelConfig.variantFor(
         mode: AndroidNcnnModelConfig.defaultMode,
         noise: AndroidNcnnModelConfig.defaultNoise,
@@ -408,7 +427,7 @@ class RealSrSuperResolution {
 
   /// 下载并解压当前平台需要的超分模型。
   ///
-  /// - Android：下载 `realsr-android.7z` 并解压 NCNN 模型。
+  /// - Android / OHOS：下载 `realsr-android.7z` 并解压 NCNN 模型。
   /// - iOS / macOS：下载 `MacOS-iOS.7z` 并解压 CoreML 模型。
   /// - Windows / Linux：下载对应平台的 realcugan-ncnn-vulkan 压缩包。
   ///
@@ -462,6 +481,9 @@ class RealSrSuperResolution {
       await WindHttp().download(
         url,
         archivePath,
+        // 7z 不能被内容编码（gzip/br）包一层；GitHub 重定向后的
+        // reqwest 解码失败会表现为 error decoding response body。
+        headers: const {'Accept-Encoding': 'identity'},
         onReceiveProgress: (received, total) {
           if (total > 0) onProgress?.call(received, total);
         },
@@ -506,7 +528,7 @@ class RealSrSuperResolution {
       return;
     }
 
-    if (Platform.isAndroid || Platform.isWindows || Platform.isLinux) {
+    if (Platform.isAndroid || isOhos || Platform.isWindows || Platform.isLinux) {
       final destDir = await _modelDirectory;
       if (Directory(destDir).existsSync()) {
         await Directory(destDir).delete(recursive: true);
@@ -607,10 +629,9 @@ class RealSrSuperResolution {
 
     final tileSize = await RealSrSettings.loadTileSize();
 
-    // Android NCNN 通过 OpenCV imwrite 写图，只能按扩展名识别格式；
-    // 输出路径若带 webp/jpg 等扩展名会崩溃。因此 Android 先写到临时 PNG，
-    // 转 WebP 后再覆盖回原路径。
-    if (Platform.isAndroid) {
+    // Android / OHOS 的 NCNN 输出统一先写临时 PNG，转 WebP 后再覆盖回原路径；
+    // 直接按原扩展名写会因实际编码格式与后缀不符而损坏图片。
+    if (Platform.isAndroid || isOhos) {
       final cacheDir = await getCachePath();
       final tempOutput = p.join(
         cacheDir,
@@ -758,6 +779,28 @@ class RealSrSuperResolution {
             outputPath: out,
             variant: variant,
             tileSize: tileSize,
+          );
+        } else if (isOhos) {
+          final variant = AndroidNcnnModelConfig.variantFor(
+            mode: AndroidNcnnModelConfig.defaultMode,
+            noise: AndroidNcnnModelConfig.defaultNoise,
+          );
+          final modelRoot = await _modelDirectory;
+          final modelFiles = _androidModelFilesFor(variant);
+          await OhosNcnnUpscaler.upscale(
+            inputPath: pngInputPath,
+            outputPath: out,
+            tileSize: tileSize,
+            paramPath: p.join(
+              modelRoot,
+              variant.modelDir,
+              modelFiles[0],
+            ),
+            modelPath: p.join(
+              modelRoot,
+              variant.modelDir,
+              modelFiles[1],
+            ),
           );
         } else if (Platform.isIOS || Platform.isMacOS) {
           await _upscaleCoreML(inputPath: pngInputPath, outputPath: out);

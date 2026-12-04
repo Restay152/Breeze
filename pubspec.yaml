@@ -158,8 +158,6 @@ flutter:
     - asset/image/bika_image/cat_leaderboard.jpg
     - asset/image/bika_image/cat_random.jpg
     - asset/image/assets/default_cover.png
-    - asset/waifu2x/noise0_scale2.0x_model.param
-    - asset/waifu2x/noise0_scale2.0x_model.bin
     - .env.proxy
 
 sentry:

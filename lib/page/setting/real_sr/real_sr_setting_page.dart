@@ -12,6 +12,7 @@ import 'package:zephyr/page/setting/real_sr/service/real_sr_settings.dart';
 import 'package:zephyr/page/setting/real_sr/service/real_sr_super_resolution.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/coreml/coreml_model_config.dart';
+import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/util/system/external_link.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -287,6 +288,16 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
   }
 
   List<Widget> _buildModelItems() {
+    if (isOhos) {
+      return [
+        CalmListTile(
+          leading: settingTileIcon(Icons.info_outline_rounded),
+          title: t.realSr.model,
+          subtitle: t.realSr.variantWaifu2xAnime,
+        ),
+      ];
+    }
+
     if (_usesCoreML) {
       return [
         CalmListTile(

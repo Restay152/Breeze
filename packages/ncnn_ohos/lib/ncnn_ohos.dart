@@ -169,6 +169,93 @@ class Ncnn {
     }
   }
 
+  /// 加载一次模型并返回可复用的推理会话。
+  ///
+  /// 分块超分时必须复用同一个 net，避免每块都重新加载模型和编译 Vulkan
+  /// pipeline；使用完调用 [Waifu2xModel.dispose]。
+  Waifu2xModel openWaifu2x({
+    required Uint8List param,
+    required Uint8List model,
+    int threads = 4,
+    bool useVulkan = false,
+    String inputName = 'Input1',
+    String outputName = 'Eltwise4',
+  }) {
+    final net = _bindings.netCreate();
+    if (net == nullptr) throw const NcnnException('ncnn_net_create failed');
+    final option = _bindings.optionCreate();
+    if (option == nullptr) {
+      _bindings.netDestroy(net);
+      throw const NcnnException('ncnn_option_create failed');
+    }
+
+    final paramText = utf8.decode(param).toNativeUtf8();
+    final modelPtr = model.isEmpty
+        ? calloc<Uint8>(1)
+        : malloc<Uint8>(model.length);
+    if (model.isNotEmpty) {
+      modelPtr.asTypedList(model.length).setAll(0, model);
+    }
+    final inputNamePtr = inputName.toNativeUtf8();
+    final outputNamePtr = outputName.toNativeUtf8();
+    var keep = false;
+    try {
+      _bindings.optionSetNumThreads(option, threads);
+      _bindings.optionSetUseVulkanCompute(option, useVulkan ? 1 : 0);
+      _bindings.optionSetUsePackingLayout(option, 0);
+      _bindings.optionSetUseFp16Packed(option, 0);
+      _bindings.optionSetUseFp16Storage(option, 0);
+      _bindings.optionSetUseFp16Arithmetic(option, 0);
+      _bindings.optionSetUseInt8Packed(option, 0);
+      _bindings.optionSetUseInt8Storage(option, 0);
+      _bindings.optionSetUseInt8Arithmetic(option, 0);
+      _bindings.optionSetUseBf16Storage(option, 0);
+      _bindings.netSetOption(net, option);
+      if (useVulkan) {
+        final setVulkanDevice = _bindings.netSetVulkanDevice;
+        if (setVulkanDevice == null) {
+          throw const NcnnException('libncnn was built without Vulkan');
+        }
+        setVulkanDevice(net, 0);
+      }
+
+      final paramCode = _bindings.netLoadParamMemory(net, paramText);
+      if (paramCode != 0) {
+        throw NcnnException('ncnn_net_load_param_memory = $paramCode');
+      }
+      final modelBytes = _bindings.netLoadModelMemory(net, modelPtr);
+      if (modelBytes == 0) {
+        throw const NcnnException('ncnn_net_load_model_memory = 0');
+      }
+
+      final netOption = _bindings.netGetOption(net);
+      final vulkanActive =
+          netOption != nullptr &&
+          _bindings.optionGetUseVulkanCompute(netOption) != 0;
+
+      keep = true;
+      return Waifu2xModel._(
+        bindings: _bindings,
+        net: net,
+        option: option,
+        paramPtr: paramText,
+        modelPtr: modelPtr,
+        inputNamePtr: inputNamePtr,
+        outputNamePtr: outputNamePtr,
+        vulkanActive: vulkanActive,
+      );
+    } finally {
+      if (!keep) {
+        _bindings.netDestroy(net);
+        _bindings.optionDestroy(option);
+        malloc.free(paramText);
+        malloc.free(modelPtr);
+        malloc.free(inputNamePtr);
+        malloc.free(outputNamePtr);
+      }
+    }
+  }
+
   /// 用 waifu2x ncnn 模型做一次 2x 超分。
   ///
   /// [param]/[model] 是 ncnn 模型文件内容；[rgb] 是行优先 RGB888。
@@ -344,5 +431,160 @@ class Ncnn {
       malloc.free(inputNamePtr);
       malloc.free(outputNamePtr);
     }
+  }
+}
+
+/// 保持 net / option / 模型内存存活的 waifu2x 推理会话。
+///
+/// 一个会话可以被同一 isolate 顺序调用多次；不要跨 isolate 共享。
+class Waifu2xModel {
+  Waifu2xModel._({
+    required NcnnBindings bindings,
+    required Pointer<Void> net,
+    required Pointer<Void> option,
+    required Pointer<Utf8> paramPtr,
+    required Pointer<Uint8> modelPtr,
+    required Pointer<Utf8> inputNamePtr,
+    required Pointer<Utf8> outputNamePtr,
+    required bool vulkanActive,
+  }) : _bindings = bindings,
+       _net = net,
+       _option = option,
+       _paramPtr = paramPtr,
+       _modelPtr = modelPtr,
+       _inputNamePtr = inputNamePtr,
+       _outputNamePtr = outputNamePtr,
+       _vulkanActive = vulkanActive;
+
+  final NcnnBindings _bindings;
+  final Pointer<Void> _net;
+  final Pointer<Void> _option;
+  final Pointer<Utf8> _paramPtr;
+  final Pointer<Uint8> _modelPtr;
+  final Pointer<Utf8> _inputNamePtr;
+  final Pointer<Utf8> _outputNamePtr;
+  final bool _vulkanActive;
+  bool _disposed = false;
+
+  /// ncnn load 之后实际保留的 Vulkan 开关。
+  bool get vulkanActive => _vulkanActive;
+
+  /// 对一块 RGB888 输入做一次 2x 推理。
+  Waifu2xResult infer({
+    required Uint8List rgb,
+    required int width,
+    required int height,
+  }) {
+    if (_disposed) {
+      throw StateError('Waifu2xModel already disposed');
+    }
+    if (rgb.length != width * height * 3) {
+      throw ArgumentError(
+        'rgb.length (${rgb.length}) != $width * $height * 3',
+      );
+    }
+
+    final rgbPtr = malloc<Uint8>(rgb.length);
+    rgbPtr.asTypedList(rgb.length).setAll(0, rgb);
+    final outputSlot = calloc<Pointer<Void>>();
+    final meanVals = calloc<Float>(3);
+    final normVals = calloc<Float>(3);
+    for (var i = 0; i < 3; i++) {
+      normVals[i] = 1 / 255;
+    }
+
+    Pointer<Void>? inputMat;
+    Pointer<Void>? outputMat;
+    Pointer<Void>? extractor;
+    final stopwatch = Stopwatch()..start();
+    try {
+      inputMat = _bindings.matFromPixels(
+        rgbPtr,
+        _pixelRgb,
+        width,
+        height,
+        width * 3,
+        nullptr,
+      );
+      if (inputMat == nullptr) {
+        throw const NcnnException('ncnn_mat_from_pixels failed');
+      }
+      final inputW = _bindings.matGetW(inputMat);
+      final inputH = _bindings.matGetH(inputMat);
+      _bindings.matSubstractMeanNormalize(inputMat, meanVals, normVals);
+
+      extractor = _bindings.extractorCreate(_net);
+      if (extractor == nullptr) {
+        throw const NcnnException('ncnn_extractor_create failed');
+      }
+      final inputCode = _bindings.extractorInput(
+        extractor,
+        _inputNamePtr,
+        inputMat,
+      );
+      if (inputCode != 0) {
+        throw NcnnException('ncnn_extractor_input = $inputCode');
+      }
+      final extractCode = _bindings.extractorExtract(
+        extractor,
+        _outputNamePtr,
+        outputSlot,
+      );
+      if (extractCode != 0) {
+        throw NcnnException('ncnn_extractor_extract = $extractCode');
+      }
+      outputMat = outputSlot.value;
+      if (outputMat == nullptr) {
+        throw const NcnnException('output mat is null');
+      }
+
+      final outW = _bindings.matGetW(outputMat);
+      final outH = _bindings.matGetH(outputMat);
+      final outC = _bindings.matGetC(outputMat);
+      if (outW <= 0 || outH <= 0 || outC != 3) {
+        throw NcnnException('unexpected output shape ${outW}x$outH x$outC');
+      }
+
+      final rPtr = _bindings.matGetChannelData(outputMat, 0).cast<Float>();
+      final gPtr = _bindings.matGetChannelData(outputMat, 1).cast<Float>();
+      final bPtr = _bindings.matGetChannelData(outputMat, 2).cast<Float>();
+      final output = Uint8List(outW * outH * 3);
+      for (var i = 0; i < outW * outH; i++) {
+        final d = i * 3;
+        output[d] = (rPtr[i] * 255).round().clamp(0, 255);
+        output[d + 1] = (gPtr[i] * 255).round().clamp(0, 255);
+        output[d + 2] = (bPtr[i] * 255).round().clamp(0, 255);
+      }
+      stopwatch.stop();
+      return Waifu2xResult(
+        rgb: output,
+        width: outW,
+        height: outH,
+        inputWidth: inputW,
+        inputHeight: inputH,
+        elapsed: stopwatch.elapsed,
+        vulkanActive: _vulkanActive,
+      );
+    } finally {
+      if (outputMat != null) _bindings.matDestroy(outputMat);
+      if (extractor != null) _bindings.extractorDestroy(extractor);
+      if (inputMat != null) _bindings.matDestroy(inputMat);
+      calloc.free(outputSlot);
+      calloc.free(meanVals);
+      calloc.free(normVals);
+      malloc.free(rgbPtr);
+    }
+  }
+
+  /// 释放 net、option 和模型内存；重复调用无副作用。
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _bindings.netDestroy(_net);
+    _bindings.optionDestroy(_option);
+    malloc.free(_paramPtr);
+    malloc.free(_modelPtr);
+    malloc.free(_inputNamePtr);
+    malloc.free(_outputNamePtr);
   }
 }
