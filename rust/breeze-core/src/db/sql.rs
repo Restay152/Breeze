@@ -299,10 +299,10 @@ impl DbHandle {
         })
     }
 
-    /// 只读访问连接：给 `plugin_config` 之类的同 crate 调用方直接使用 `rusqlite`。
+    /// 只读访问连接：给 `plugin_config`、breeze-server 之类的调用方直接使用 `rusqlite`。
     ///
     /// 与 [`Self::query_json`] 一样负责语句残留清理与表变更发布。
-    pub(crate) fn with_conn_read<F, T>(&self, f: F) -> Result<T>
+    pub fn with_conn_read<F, T>(&self, f: F) -> Result<T>
     where
         F: FnOnce(&Connection) -> Result<T>,
     {
@@ -310,7 +310,7 @@ impl DbHandle {
     }
 
     /// 可写访问连接：闭包内可以直接 `BEGIN` / `COMMIT` 做更细的原子操作。
-    pub(crate) fn with_conn_write<F, T>(&self, f: F) -> Result<T>
+    pub fn with_conn_write<F, T>(&self, f: F) -> Result<T>
     where
         F: FnOnce(&mut Connection) -> Result<T>,
     {
@@ -807,6 +807,19 @@ pub fn main_handle() -> Result<i64> {
         .map(|(id, _)| *id)
         .min()
         .context("no open SQLite main database")
+}
+
+/// 在指定句柄上做只读 `rusqlite` 访问。
+///
+/// 供需要强类型行读取的宿主（breeze-server）使用：语句执行、表变更发布、
+/// 残留清理都与 [`DbHandle::query_json`] 走同一条路径。
+pub fn with_conn_read<T>(handle: i64, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    get(handle)?.with_conn_read(f)
+}
+
+/// 在指定句柄上做可写 `rusqlite` 访问。
+pub fn with_conn_write<T>(handle: i64, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+    get(handle)?.with_conn_write(f)
 }
 
 pub fn commit(handle: i64) -> Result<()> {
