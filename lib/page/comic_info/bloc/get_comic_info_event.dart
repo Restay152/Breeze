@@ -11,6 +11,8 @@ abstract class GetComicInfoBlocEvent {
 @freezed
 abstract class GetComicInfoEvent extends GetComicInfoBlocEvent
     with _$GetComicInfoEvent {
+  const GetComicInfoEvent._();
+
   const factory GetComicInfoEvent({
     required String comicId,
     required String from,

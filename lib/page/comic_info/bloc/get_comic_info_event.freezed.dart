@@ -214,8 +214,8 @@ return $default(_that.comicId,_that.from,_that.type,_that.extern);case _:
 /// @nodoc
 
 
-class _GetComicInfoEvent implements GetComicInfoEvent {
-  const _GetComicInfoEvent({required this.comicId, required this.from, required this.type,  Map<String, dynamic>? extern}): _extern = extern;
+class _GetComicInfoEvent extends GetComicInfoEvent {
+  const _GetComicInfoEvent({required this.comicId, required this.from, required this.type,  Map<String, dynamic>? extern}): _extern = extern,super._();
   
 
 @override final  String comicId;
