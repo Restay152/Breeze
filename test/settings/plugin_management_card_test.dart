@@ -7,26 +7,30 @@ import 'package:zephyr/ui/ui.dart';
 void main() {
   testWidgets('插件管理和删除操作共用一张卡片', (tester) async {
     var confirmations = 0;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: PluginSettingsContent(
-          from: 'test',
-          pluginRuntimeName: 'Test',
-          state: const PluginSettingsState(loading: false),
-          debugEnabled: false,
-          debugUrl: '',
-          deleted: false,
-          pluginVersion: '1.0',
-          onUpdateDebugConfig: ({required enabled, required url}) async {},
-          onConfirmDeletePlugin: () async { confirmations++; },
-          onUpdatePlugin: () async {},
-          onOpenLoginPage: () async {},
-          onOpenDetailPage: () async {},
-          onCommitField: (_, _) async {},
-          onRunAction: (_) async {},
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PluginSettingsContent(
+            from: 'test',
+            pluginRuntimeName: 'Test',
+            state: const PluginSettingsState(loading: false),
+            debugEnabled: false,
+            debugUrl: '',
+            deleted: false,
+            pluginVersion: '1.0',
+            onUpdateDebugConfig: ({required enabled, required url}) async {},
+            onConfirmDeletePlugin: () async {
+              confirmations++;
+            },
+            onUpdatePlugin: () async {},
+            onOpenLoginPage: () async {},
+            onOpenDetailPage: () async {},
+            onCommitField: (_, _) async {},
+            onRunAction: (_) async {},
+          ),
         ),
       ),
-    ));
+    );
     final versionCard = find.ancestor(
       of: find.byIcon(Icons.sell_outlined),
       matching: find.byType(CalmCard),

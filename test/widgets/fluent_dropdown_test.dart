@@ -29,7 +29,9 @@ void main() {
       );
       final button = tester.getRect(find.byType(FluentDropdown<String>));
       final label = tester.getRect(find.text('跟随系统'));
-      final arrow = tester.getRect(find.byIcon(Icons.keyboard_arrow_down_rounded));
+      final arrow = tester.getRect(
+        find.byIcon(Icons.keyboard_arrow_down_rounded),
+      );
       expect(arrow.center.dy, closeTo(button.center.dy, 0.01));
       expect(label.center.dy, closeTo(arrow.center.dy + 1, 0.01));
       expect(arrow.left - label.right, closeTo(8, 0.01));

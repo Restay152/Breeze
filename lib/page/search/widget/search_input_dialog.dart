@@ -450,7 +450,9 @@ class _SearchQueryFieldState extends State<SearchQueryField>
 
     // 结果页的入口与两侧按钮等高，透明区域也可点按。
     final compact = widget.onTap != null && m.isPhone;
-    final visualHeight = compact ? m.iconButtonSize : (m.isMobile ? 48.0 : 44.0);
+    final visualHeight = compact
+        ? m.iconButtonSize
+        : (m.isMobile ? 48.0 : 44.0);
     final pill = AnimatedContainer(
       duration: const Duration(milliseconds: 140),
       constraints: BoxConstraints(minHeight: visualHeight),
@@ -476,9 +478,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              isEmpty
-                  ? (widget.hintText ?? t.search.searchHint)
-                  : widget.query,
+              isEmpty ? (widget.hintText ?? t.search.searchHint) : widget.query,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               strutStyle: calmStrut(m.sectionTitle),
