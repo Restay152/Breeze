@@ -20,7 +20,6 @@ import 'package:zephyr/page/comic_edit/method/comic_edit_service.dart';
 import 'package:zephyr/page/comic_info/comic_info.dart';
 import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart';
 import 'package:zephyr/page/download/models/download_chapter.dart';
-import 'package:zephyr/service/reader/comic_read_chapter_repository.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -126,10 +125,6 @@ class _ComicInfoState extends State<_ComicInfo>
   final Set<String> _collapsedGroups = {};
   String _collapsedForComic = '';
   NormalComicAllInfo? _currentInfo;
-  // 已读章节 id 集合：与当前漫画绑定，首次由详情 bloc 随详情返回；
-  // 阅读器写库后经 repository 变更流刷新。
-  Set<String> _readChapterIds = const {};
-  StreamSubscription<String>? _readChapterSubscription;
   // 追更线上总数同步护栏：记住已同步到的章节数。数字变大才再同步一次，
   // 下拉刷新后长出的新话不会被吞；下载入口的 comicInfoDyn 是本地快照
   // （已下载数），不能当线上总数写——只在 PluginComicDetailSource 时同步。
@@ -177,8 +172,6 @@ class _ComicInfoState extends State<_ComicInfo>
         .state
         .bookshelfSetting
         .reverseChapters;
-    _readChapterSubscription = ComicReadChapterRepository.instance.changes
-        .listen(_onReadChaptersChanged);
     _scrollController.addListener(_onScroll);
   }
 
@@ -195,29 +188,8 @@ class _ComicInfoState extends State<_ComicInfo>
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _scrolledPastHero.dispose();
-    _readChapterSubscription?.cancel();
     _dlController.dispose();
     super.dispose();
-  }
-
-  String get _readChapterComicKey => '${widget.from.trim()}:${_comicId.trim()}';
-
-  void _onReadChaptersChanged(String comicKey) {
-    if (!mounted) return;
-    if (comicKey != _readChapterComicKey) return;
-    _reloadReadChapters();
-  }
-
-  Future<void> _reloadReadChapters() async {
-    final key = _readChapterComicKey;
-    final ids = await ComicReadChapterRepository.instance.readChapterIds(
-      source: widget.from,
-      comicId: _comicId,
-    );
-    if (!mounted || key != _readChapterComicKey) return;
-    setState(() {
-      _readChapterIds = ids;
-    });
   }
 
   @override
@@ -285,15 +257,15 @@ class _ComicInfoState extends State<_ComicInfo>
                           comicInfoDyn = state.comicInfo;
                           _currentInfo = state.allInfo;
                           _comicId = state.comicId ?? _comicId;
-                          // 已读集合与历史摘要随详情返回；这里只同步，不再异步查库。
-                          _readChapterIds = state.readChapterIds;
                           _syncFollowFromOnlineDetail(
                             state.comicInfo,
                             state.allInfo!,
                           );
+                          // 已读集合由 bloc 订阅数据库变更维护，这里只消费。
                           return _infoView(
                             state.allInfo!,
                             state.localCollected,
+                            state.readChapterIds,
                           );
                       }
                     },
@@ -471,7 +443,11 @@ class _ComicInfoState extends State<_ComicInfo>
     ];
   }
 
-  Widget _infoView(NormalComicAllInfo normalComicAllInfo, bool localCollected) {
+  Widget _infoView(
+    NormalComicAllInfo normalComicAllInfo,
+    bool localCollected,
+    Set<String> readChapterIds,
+  ) {
     final comicInfo = normalComicAllInfo.comicInfo;
     _title = comicInfo.title;
     final globalSetting = context.watch<GlobalSettingCubit>().state;
@@ -688,6 +664,7 @@ class _ComicInfoState extends State<_ComicInfo>
                 allInfo: comicInfoDyn,
                 epsLength: normalComicAllInfo.eps.length,
                 downloadDisabledReason: normalComicAllInfo.allowDownloadReason,
+                readChapterIds: readChapterIds,
               ),
               if (recommendItems.isNotEmpty)
                 _constrainedSliver(
@@ -1127,6 +1104,7 @@ class _ComicInfoState extends State<_ComicInfo>
     required int epsLength,
     required bool downloadAllowed,
     required String downloadDisabledReason,
+    required bool isRead,
   }) {
     return EpButtonWidget(
       key: ValueKey(chapter.id),
@@ -1141,7 +1119,7 @@ class _ComicInfoState extends State<_ComicInfo>
       from: widget.from,
       index: index,
       isReversed: _isReversed,
-      isRead: _readChapterIds.contains(chapter.id),
+      isRead: isRead,
       downloadAllowed: downloadAllowed,
       downloadDisabledReason: downloadDisabledReason,
       onAction: () => _onChapterAction(context, chapter, downloadAllowed),
@@ -1173,6 +1151,7 @@ class _ComicInfoState extends State<_ComicInfo>
     required dynamic allInfo,
     required int epsLength,
     required String downloadDisabledReason,
+    required Set<String> readChapterIds,
   }) {
     // adapt 带元素级缓存：displayEps 引用不变时直接复用，不重建 DownloadChapter。
     final chapters = _dlController.adaptEps(displayEps);
@@ -1215,6 +1194,7 @@ class _ComicInfoState extends State<_ComicInfo>
             epsLength: epsLength,
             downloadAllowed: showDownloadUi,
             downloadDisabledReason: downloadDisabledReason,
+            isRead: readChapterIds.contains(chapter.id),
           ),
         ),
       ];
@@ -1264,6 +1244,7 @@ class _ComicInfoState extends State<_ComicInfo>
                         epsLength: epsLength,
                         downloadAllowed: showDownloadUi,
                         downloadDisabledReason: downloadDisabledReason,
+                        isRead: readChapterIds.contains(chapter.id),
                       ),
                 )
               : null,
