@@ -1,23 +1,9 @@
+import 'dart:convert';
+
 import 'package:zephyr/database/db.dart';
-import 'package:zephyr/database/db_read.dart';
-import 'package:zephyr/database/row_codec.dart';
+import 'package:zephyr/database/repo_json.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/object_box/model_json_codec.dart';
-
-const _preferenceInsert =
-    'INSERT INTO "ComicReadPreference" '
-    '("uniqueKey","source","comicId","readMode","updatedAt","deleted",'
-    '"overridesJson") VALUES (?,?,?,?,?,?,?)';
-
-const _preferenceUpsert =
-    'INSERT INTO "ComicReadPreference" '
-    '("id","uniqueKey","source","comicId","readMode","updatedAt","deleted",'
-    '"overridesJson") VALUES (?,?,?,?,?,?,?,?) '
-    'ON CONFLICT("id") DO UPDATE SET '
-    '"uniqueKey"=excluded."uniqueKey","source"=excluded."source",'
-    '"comicId"=excluded."comicId","readMode"=excluded."readMode",'
-    '"updatedAt"=excluded."updatedAt","deleted"=excluded."deleted",'
-    '"overridesJson"=excluded."overridesJson"';
+import 'package:zephyr/src/rust/api/database.dart' as rust;
 
 /// 漫画阅读偏好仓库（阅读模式与逐漫画覆盖项）。
 abstract interface class ComicReadPreferenceRepository {
@@ -48,127 +34,57 @@ class SqliteComicReadPreferenceRepository
   static const String table = ComicReadPreferenceRepository.table;
 
   @override
-  Future<ComicReadPreference?> getByKey(String uniqueKey) => runDbRead(
-    db,
-    sql: 'SELECT * FROM "ComicReadPreference" WHERE "uniqueKey" = ? LIMIT 1',
-    params: <Object?>[uniqueKey],
-    decode: _decodeFirst,
+  Future<ComicReadPreference?> getByKey(String uniqueKey) async =>
+      decodeRecordJson(
+        await rust.dbReadPreferencesGetByKey(
+          handle: db.activeHandle,
+          uniqueKey: uniqueKey,
+        ),
+        ComicReadPreference.fromJson,
+      );
+
+  @override
+  Future<List<ComicReadPreference>> getAll() async => decodeRecordsJson(
+    await rust.dbReadPreferencesGetAll(handle: db.activeHandle),
+    ComicReadPreference.fromJson,
   );
 
   @override
-  Future<List<ComicReadPreference>> getAll() => runDbRead(
-    db,
-    sql: 'SELECT * FROM "ComicReadPreference" ORDER BY "id"',
-    decode: _decodeAll,
+  Future<List<ComicReadPreference>> listActive() async => decodeRecordsJson(
+    await rust.dbReadPreferencesListActive(handle: db.activeHandle),
+    ComicReadPreference.fromJson,
   );
 
   @override
-  Future<List<ComicReadPreference>> listActive() => runDbRead(
-    db,
-    sql:
-        'SELECT * FROM "ComicReadPreference" WHERE "deleted" = 0 '
-        'ORDER BY "id"',
-    decode: _decodeAll,
-  );
-
-  @override
-  Future<int> count() => runDbRead(
-    db,
-    sql: 'SELECT COUNT(*) AS c FROM "ComicReadPreference"',
-    decode: countFromRows,
-  );
+  Future<int> count() => rust.dbReadPreferencesCount(handle: db.activeHandle);
 
   @override
   Future<int> put(ComicReadPreference value) async {
-    if (value.id > 0) {
-      await db.execute(_preferenceUpsert, _params(value, includeId: true));
-      return value.id;
-    }
-    final result = await db.execute(
-      _preferenceInsert,
-      _params(value, includeId: false),
+    final id = await rust.dbReadPreferencesPut(
+      handle: db.activeHandle,
+      recordJson: jsonEncode(value.toJson()),
     );
-    value.id = result.lastInsertId;
-    return value.id;
+    value.id = id;
+    return id;
   }
 
   @override
   Future<List<int>> putMany(List<ComicReadPreference> values) async {
     if (values.isEmpty) return const <int>[];
-    return db.transaction((tx) async {
-      final ids = <int>[];
-      for (final value in values) {
-        ids.add(await _putInTx(tx, value));
-      }
-      return ids;
-    });
+    final ids = await rust.dbReadPreferencesPutMany(
+      handle: db.activeHandle,
+      recordsJson: jsonEncode([for (final value in values) value.toJson()]),
+    );
+    for (var index = 0; index < values.length; index++) {
+      values[index].id = ids[index].toInt();
+    }
+    return <int>[for (final id in ids) id.toInt()];
   }
 
   @override
-  Future<int> removeAll() async {
-    final result = await db.execute('DELETE FROM "ComicReadPreference"');
-    return result.changes;
-  }
-
-  Future<int> _putInTx(DbTransaction tx, ComicReadPreference value) async {
-    if (value.id > 0) {
-      await tx.execute(_preferenceUpsert, _params(value, includeId: true));
-      return value.id;
-    }
-    final result = await tx.execute(
-      _preferenceInsert,
-      _params(value, includeId: false),
-    );
-    value.id = result.lastInsertId;
-    return value.id;
-  }
-
-  List<Object?> _params(ComicReadPreference v, {required bool includeId}) {
-    return <Object?>[
-      if (includeId) v.id,
-      v.uniqueKey,
-      v.source,
-      v.comicId,
-      v.readMode,
-      dateToDb(v.updatedAt),
-      boolToDb(v.deleted),
-      jsonObjectToField(v.overrides),
-    ];
-  }
-
-  static ComicReadPreference _decodeRow(Map<String, dynamic> row) {
-    return ComicReadPreference.fromJson(
-      normalizeRow(
-        withDefaultId(row),
-        dates: const <String>{'updatedAt'},
-        bools: const <String>{'deleted'},
-      ),
-    );
-  }
-
-  static List<ComicReadPreference> _decodeAll(
-    List<Map<String, dynamic>> rows,
-  ) => rows.map(_decodeRow).toList();
-
-  static ComicReadPreference? _decodeFirst(List<Map<String, dynamic>> rows) =>
-      rows.isEmpty ? null : _decodeRow(rows.first);
+  Future<int> removeAll() =>
+      rust.dbReadPreferencesRemoveAll(handle: db.activeHandle);
 }
-
-const _chapterInsert =
-    'INSERT INTO "ComicReadChapter" '
-    '("uniqueKey","source","comicId","chapterId","chapterTitle",'
-    '"chapterOrder","readAt","updatedAt") VALUES (?,?,?,?,?,?,?,?)';
-
-const _chapterUpsert =
-    'INSERT INTO "ComicReadChapter" '
-    '("id","uniqueKey","source","comicId","chapterId","chapterTitle",'
-    '"chapterOrder","readAt","updatedAt") VALUES (?,?,?,?,?,?,?,?,?) '
-    'ON CONFLICT("id") DO UPDATE SET '
-    '"uniqueKey"=excluded."uniqueKey","source"=excluded."source",'
-    '"comicId"=excluded."comicId","chapterId"=excluded."chapterId",'
-    '"chapterTitle"=excluded."chapterTitle",'
-    '"chapterOrder"=excluded."chapterOrder","readAt"=excluded."readAt",'
-    '"updatedAt"=excluded."updatedAt"';
 
 /// 已读章节仓库。
 abstract interface class ComicReadChapterRepository {
@@ -201,111 +117,61 @@ class SqliteComicReadChapterRepository implements ComicReadChapterRepository {
   static const String table = ComicReadChapterRepository.table;
 
   @override
-  Future<ComicReadChapter?> getByKey(String uniqueKey) => runDbRead(
-    db,
-    sql: 'SELECT * FROM "ComicReadChapter" WHERE "uniqueKey" = ? LIMIT 1',
-    params: <Object?>[uniqueKey],
-    decode: _decodeFirst,
-  );
+  Future<ComicReadChapter?> getByKey(String uniqueKey) async =>
+      decodeRecordJson(
+        await rust.dbReadChaptersGetByKey(
+          handle: db.activeHandle,
+          uniqueKey: uniqueKey,
+        ),
+        ComicReadChapter.fromJson,
+      );
 
   @override
   Future<List<ComicReadChapter>> listByComic({
     required String source,
     required String comicId,
-  }) => runDbRead(
-    db,
-    sql:
-        'SELECT * FROM "ComicReadChapter" WHERE "source" = ? AND '
-        '"comicId" = ? ORDER BY "chapterOrder", "id"',
-    params: <Object?>[source, comicId],
-    decode: _decodeAll,
+  }) async => decodeRecordsJson(
+    await rust.dbReadChaptersListByComic(
+      handle: db.activeHandle,
+      source: source,
+      comicId: comicId,
+    ),
+    ComicReadChapter.fromJson,
   );
 
   @override
-  Future<List<ComicReadChapter>> getAll() => runDbRead(
-    db,
-    sql: 'SELECT * FROM "ComicReadChapter" ORDER BY "id"',
-    decode: _decodeAll,
+  Future<List<ComicReadChapter>> getAll() async => decodeRecordsJson(
+    await rust.dbReadChaptersGetAll(handle: db.activeHandle),
+    ComicReadChapter.fromJson,
   );
 
   @override
-  Future<int> count() => runDbRead(
-    db,
-    sql: 'SELECT COUNT(*) AS c FROM "ComicReadChapter"',
-    decode: countFromRows,
-  );
+  Future<int> count() => rust.dbReadChaptersCount(handle: db.activeHandle);
 
   @override
   Future<int> put(ComicReadChapter value) async {
-    if (value.id > 0) {
-      await db.execute(_chapterUpsert, _params(value, includeId: true));
-      return value.id;
-    }
-    final result = await db.execute(
-      _chapterInsert,
-      _params(value, includeId: false),
+    final id = await rust.dbReadChaptersPut(
+      handle: db.activeHandle,
+      recordJson: jsonEncode(value.toJson()),
     );
-    value.id = result.lastInsertId;
-    return value.id;
+    value.id = id;
+    return id;
   }
 
   @override
   Future<List<int>> putMany(List<ComicReadChapter> values) async {
     if (values.isEmpty) return const <int>[];
-    return db.transaction((tx) async {
-      final ids = <int>[];
-      for (final value in values) {
-        ids.add(await _putInTx(tx, value));
-      }
-      return ids;
-    });
+    final ids = await rust.dbReadChaptersPutMany(
+      handle: db.activeHandle,
+      recordsJson: jsonEncode([for (final value in values) value.toJson()]),
+    );
+    for (var index = 0; index < values.length; index++) {
+      values[index].id = ids[index].toInt();
+    }
+    return <int>[for (final id in ids) id.toInt()];
   }
 
   @override
-  Future<int> removeAll() async {
-    final result = await db.execute('DELETE FROM "ComicReadChapter"');
-    return result.changes;
-  }
-
-  Future<int> _putInTx(DbTransaction tx, ComicReadChapter value) async {
-    if (value.id > 0) {
-      await tx.execute(_chapterUpsert, _params(value, includeId: true));
-      return value.id;
-    }
-    final result = await tx.execute(
-      _chapterInsert,
-      _params(value, includeId: false),
-    );
-    value.id = result.lastInsertId;
-    return value.id;
-  }
-
-  List<Object?> _params(ComicReadChapter v, {required bool includeId}) {
-    return <Object?>[
-      if (includeId) v.id,
-      v.uniqueKey,
-      v.source,
-      v.comicId,
-      v.chapterId,
-      v.chapterTitle,
-      v.chapterOrder,
-      dateToDb(v.readAt),
-      dateToDb(v.updatedAt),
-    ];
-  }
-
-  static ComicReadChapter _decodeRow(Map<String, dynamic> row) {
-    return ComicReadChapter.fromJson(
-      normalizeRow(
-        withDefaultId(row),
-        dates: const <String>{'readAt', 'updatedAt'},
-      ),
-    );
-  }
-
-  static List<ComicReadChapter> _decodeAll(List<Map<String, dynamic>> rows) =>
-      rows.map(_decodeRow).toList();
-
-  static ComicReadChapter? _decodeFirst(List<Map<String, dynamic>> rows) =>
-      rows.isEmpty ? null : _decodeRow(rows.first);
+  Future<int> removeAll() =>
+      rust.dbReadChaptersRemoveAll(handle: db.activeHandle);
 }

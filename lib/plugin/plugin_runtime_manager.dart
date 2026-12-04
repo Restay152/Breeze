@@ -6,7 +6,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/plugin/plugin_runtime_loader.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
-import 'package:zephyr/src/rust/qjs.dart';
+import 'package:zephyr/src/rust/qjs/frb_types.dart';
 
 /// 一次插件 `init` 的结果。
 class PluginInitOutcome {

@@ -3,14 +3,11 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import 'frb_generated.dart';
+import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// bundle 安装结果。
-///
-/// `used_bytecode=true` 表示走了预编译字节码快速路径；否则是源码加载，
-/// `bytecode_error` 记录了字节码不可用的原因（None 表示本次本来就没有字节码）。
 class QjsBundleInstallResult {
   final bool usedBytecode;
   final String? bytecodeError;
@@ -32,6 +29,7 @@ class QjsBundleInstallResult {
           bytecodeError == other.bytecodeError;
 }
 
+/// 按任务组取消的统计结果。
 class QjsCancelTasksByGroupResult {
   final int cancelled;
   final int notFound;
@@ -57,6 +55,7 @@ class QjsCancelTasksByGroupResult {
           failedRuntimeGroups == other.failedRuntimeGroups;
 }
 
+/// 建立 QJS 运行时的请求。
 class QjsRuntimeBuildRequest {
   final String runtimeName;
   final bool injectFilesystem;
@@ -82,11 +81,10 @@ class QjsRuntimeBuildRequest {
           bundle == other.bundle;
 }
 
+/// 可选的预编译字节码。
 class QjsRuntimeBundleBuild {
   final String bundleName;
   final String bundleJs;
-
-  /// 可选的预编译字节码（含宿主缓存头）。校验不过或加载失败会自动回退源码。
   final Uint8List? bytecode;
 
   const QjsRuntimeBundleBuild({

@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:zephyr/main.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
 import 'package:zephyr/src/rust/api/simple.dart';
-import 'package:zephyr/src/rust/qjs.dart';
+import 'package:zephyr/src/rust/qjs/frb_types.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/util/ohos/file_bridge.dart';

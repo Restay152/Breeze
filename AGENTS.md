@@ -64,7 +64,7 @@
 
 ### 2.4 数据持久化与网络
 
-- **本地数据库**：SQLite。Rust 侧 `rusqlite`（`rust/src/db/sql.rs`、`rust/src/api/database.rs`）负责连接/事务/执行，Dart 门面在 `lib/database/`（`BreezeDatabase` + 各领域 Repository）；初始化时只读导入旧 ObjectBox LMDB（`rust/src/db/obx_reader.rs`），完成后可归档 `data.mdb`
+- **本地数据库**：SQLite。建表/迁移、事务、全部业务 SQL 与行形状转换都在 `rust/breeze-core/src/db/`（`schema.rs`、`sql.rs`、`row.rs`、`repos/`），经 `rust/src/api/database.rs` 暴露为 FRB；Dart 侧 `lib/database/` 只是薄包装（`BreezeDatabase` + 各领域 Repository 负责把模型 `toJson()` 交给 Rust、把返回 JSON 交给 `fromJson`）。初始化时只读导入旧 ObjectBox LMDB（`rust/breeze-core/src/db/obx_reader.rs`），完成后可归档 `data.mdb`
 - **HTTP 客户端**：Rust `reqwest`（经 FRB 暴露为 `HttpClient` / Dart `WindHttp`）
 - **图片加载/缓存**：`photo_view`
 - **后台下载**：自研下载队列（`lib/service/download/`）
@@ -104,7 +104,8 @@
 │   ├── build.rs                # 平台链接指令（Android --pack-dyn-relocs、Windows advapi32）
 │   ├── breeze-core/            # 纯 Rust 内核（无 FRB）：db/qjs/decode/compressed/memory/paths
 │   │   ├── build.rs            # 编译时从 CDN 下载内置插件 bundle（Bika/禁漫），失败回退缓存
-│   │   ├── src/db/schema_v3.sql # 与 lib/database/schema.dart 逐字一致的建表脚本
+│   │   ├── src/db/schema_v3.sql # 唯一的建表脚本（schema.rs 负责版本迁移）
+│   │   ├── src/db/repos/        # 各领域仓库的全部业务 SQL（Dart 只做薄包装）
 │   │   └── assets/             # 编译期下载的 bundle（gitignore）
 │   ├── breeze-server/          # 单用户无鉴权 HTTP/WebSocket 服务（routes/ + services/ + db/）
 │   ├── rust-toolchain.toml     # 固定 Rust 1.96.1 与各平台 target
@@ -156,7 +157,7 @@ page/comic_info/
 - **freezed / json_serializable**：各目录下的 `*.freezed.dart`、`*.g.dart`
 - **OHOS 插件注册**：`ohos/entry/src/main/ets/plugins/GeneratedPluginRegistrant.ets`（构建生成、已在 `.gitignore` 中忽略）
 
-> `lib/object_box/model.g.dart` 现在由 `json_serializable` 生成，只承载统一数据模型；SQLite 表结构是手写 SQL（`lib/database/schema.dart`），没有 ObjectBox 代码生成。
+> `lib/object_box/model.g.dart` 现在由 `json_serializable` 生成，只承载统一数据模型；SQLite 建表脚本与全部业务 SQL 都在 Rust（`rust/breeze-core/src/db/schema_v3.sql`、`src/db/repos/`），Dart 侧 `lib/database/` 只是薄包装，没有 ObjectBox 代码生成。
 
 ---
 
@@ -472,12 +473,12 @@ cargo run -p breeze-server -- --host 0.0.0.0 --port 8080 --data-dir ./breeze_dat
 
 | 新增页面 / 路由 | `lib/page/`、`lib/config/router/router.dart`，然后运行 `dart ./script/codegen/code_generate.dart`（§5.1） |
 | 新增数据源/插件支持 | `lib/network/http/plugin/unified_comic_plugin.dart`、`rust/src/api/qjs.rs` |
-| 修改数据库表结构 / 模型 | `lib/database/schema.dart`（表/索引）、`lib/database/app_database.dart`（schema 版本与迁移）、`lib/object_box/model.dart`（JSON 模型）、`rust/src/db/sql.rs`、`rust/src/api/database.rs`；改 Dart 模型后运行 codegen（§5.1） |
+| 修改数据库表结构 / 模型 | `rust/breeze-core/src/db/schema_v3.sql`（表/索引）、`rust/breeze-core/src/db/schema.rs`（schema 版本与迁移）、`rust/breeze-core/src/db/repos/`（领域 SQL）、`rust/breeze-core/src/db/row.rs`（列与模型 JSON 的形状）、`lib/object_box/model.dart`（JSON 模型）、`rust/src/api/database.rs`（FRB 签名）；改 Dart 模型后运行 codegen（§5.1） |
 | 修改全局设置 | `lib/config/global/global_setting.dart` |
 | 修改图片/下载逻辑 | `lib/service/download/`、`lib/network/http/picture/` |
 | 修改 Rust 侧能力 | `rust/breeze-core/src/`（纯实现）+ `rust/src/api/`（FRB 签名），然后运行 `dart ./script/codegen/code_generate.dart`（§5.1） |
 | 修改后端服务 / HTTP 协议 | `rust/breeze-server/src/{routes,services,db}/`、`rust/breeze-server/README.md`，补 `rust/breeze-server/tests/` 用例 |
-| 修改 SQLite 表结构 | `lib/database/schema.dart` + `rust/breeze-core/src/db/schema_v3.sql`（两份必须逐字一致），并同步 `rust/breeze-core/src/db/schema.rs` 的迁移分支 |
+| 修改 SQLite 表结构 | `rust/breeze-core/src/db/schema_v3.sql`（唯一建表脚本），并同步 `rust/breeze-core/src/db/schema.rs` 的迁移分支与 `CURRENT_SCHEMA_VERSION`、`lib/database/app_database.dart` 的 `currentSchemaVersion` |
 | 修改国际化文案 | `lib/i18n/*.i18n.json`，然后运行 `dart ./script/codegen/code_generate.dart`（§5.1） |
 | 修改 OHOS 构建 / 签名 | `script/build/build_ohos.dart`、`script/build/ohos_env.dart`、`script/build/sign_ohos_hap.dart`、`ohos/`、`docs/ohos_build.md` |
 | 修改 OHOS 原生桥 / 平台实现 | `ohos/entry/src/main/ets/plugins/BreezeOhosPlugin.ets`、`lib/util/ohos/`、`lib/util/ohos/platform_plugins.dart`；用 `tool/ohos/*_probe.dart` 验证 |

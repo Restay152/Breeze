@@ -1,6 +1,6 @@
 //! SQLite schema（v3）初始化与迁移。
 //!
-//! 建表脚本与 Dart 侧 `lib/database/schema.dart` 逐字一致，版本号与
+//! 建表脚本是本仓库唯一的一份（`schema_v3.sql`），版本号与
 //! `lib/database/app_database.dart` 的 `currentSchemaVersion` 对齐：App 与
 //! breeze-server 可能读写同一个数据库文件，建表结果必须相同。
 //!

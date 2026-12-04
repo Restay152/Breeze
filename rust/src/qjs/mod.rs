@@ -4,7 +4,8 @@
 //! - FRB 传输类型（`frb_types`，孤儿规则要求类型必须定义在本地 crate）；
 //! - `register_function`：把 Dart 的 `DartFnFuture` 闭包包成普通异步回调。
 
-mod frb_types;
+// 生成的 `frb_generated.rs` 直接按模块路径构造这些类型，模块必须是公开的。
+pub mod frb_types;
 
 use std::future::Future;
 use std::pin::Pin;

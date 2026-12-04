@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/plugin/plugin_bytecode_cache.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
-import 'package:zephyr/src/rust/qjs.dart';
+import 'package:zephyr/src/rust/qjs/frb_types.dart';
 
 /// 安装插件 runtime bundle：字节码可用时只传字节码，失败才加载源码。
 ///

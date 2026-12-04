@@ -426,6 +426,7 @@ dependencies = [
  "tokio-tar",
  "tracing",
  "ureq",
+ "uuid",
  "webp",
  "xxhash-rust",
  "zip",

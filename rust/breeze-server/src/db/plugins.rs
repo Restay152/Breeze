@@ -97,11 +97,9 @@ pub fn script_revision(script: &str) -> String {
     xxh3_128(script.as_bytes()).to_string()
 }
 
+/// 当前 UTC 毫秒。与 App 侧共用 `breeze_core::db::row` 的实现。
 pub fn now_millis() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or_default()
+    breeze_core::db::row::now_millis()
 }
 
 /// 首次启动时把内置插件（Bika / 禁漫）写进库。

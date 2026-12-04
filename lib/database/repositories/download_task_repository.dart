@@ -1,75 +1,11 @@
+import 'dart:convert';
+
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart';
+
 import 'package:zephyr/database/db.dart';
-import 'package:zephyr/database/db_read.dart';
-import 'package:zephyr/database/row_codec.dart';
+import 'package:zephyr/database/repo_json.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/object_box/model_json_codec.dart';
-
-const _taskInsert =
-    'INSERT INTO "DownloadTask" '
-    '("isDownloading","comicId","comicName","isCompleted","status",'
-    '"dbTaskInfoStr") VALUES (?,?,?,?,?,?)';
-
-const _taskUpsert =
-    'INSERT INTO "DownloadTask" '
-    '("id","isDownloading","comicId","comicName","isCompleted","status",'
-    '"dbTaskInfoStr") VALUES (?,?,?,?,?,?,?) '
-    'ON CONFLICT("id") DO UPDATE SET '
-    '"isDownloading"=excluded."isDownloading","comicId"=excluded."comicId",'
-    '"comicName"=excluded."comicName","isCompleted"=excluded."isCompleted",'
-    '"status"=excluded."status","dbTaskInfoStr"=excluded."dbTaskInfoStr"';
-
-// 与 UnifiedComicDownloadRepository / ComicLinkRepository 的列定义保持一致。
-// 那两个仓库各自开启事务，下载完成时“记录 + 根目录链接”必须原子提交，
-// 所以这里保留一份只用于该事务的 SQL。
-const _downloadInsert =
-    'INSERT INTO "UnifiedComicDownload" '
-    '("uniqueKey","source","comicId","title","description","storageRoot",'
-    '"createdAt","updatedAt","downloadedAt","deleted","schemaVersion",'
-    '"totalViews","totalLikes","totalComments","isFavourite","isLiked",'
-    '"allowComment","allowLike","allowFavorite","allowDownload","cover",'
-    '"creator","titleMeta","metadata","chapters","detailJson","titleOverride",'
-    '"coverOverride") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)';
-
-const _downloadUpsert =
-    'INSERT INTO "UnifiedComicDownload" '
-    '("id","uniqueKey","source","comicId","title","description","storageRoot",'
-    '"createdAt","updatedAt","downloadedAt","deleted","schemaVersion",'
-    '"totalViews","totalLikes","totalComments","isFavourite","isLiked",'
-    '"allowComment","allowLike","allowFavorite","allowDownload","cover",'
-    '"creator","titleMeta","metadata","chapters","detailJson","titleOverride",'
-    '"coverOverride") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) '
-    'ON CONFLICT("id") DO UPDATE SET '
-    '"uniqueKey"=excluded."uniqueKey","source"=excluded."source",'
-    '"comicId"=excluded."comicId","title"=excluded."title",'
-    '"description"=excluded."description","storageRoot"=excluded."storageRoot",'
-    '"createdAt"=excluded."createdAt","updatedAt"=excluded."updatedAt",'
-    '"downloadedAt"=excluded."downloadedAt","deleted"=excluded."deleted",'
-    '"schemaVersion"=excluded."schemaVersion","totalViews"=excluded."totalViews",'
-    '"totalLikes"=excluded."totalLikes","totalComments"=excluded."totalComments",'
-    '"isFavourite"=excluded."isFavourite","isLiked"=excluded."isLiked",'
-    '"allowComment"=excluded."allowComment","allowLike"=excluded."allowLike",'
-    '"allowFavorite"=excluded."allowFavorite","allowDownload"=excluded."allowDownload",'
-    '"cover"=excluded."cover","creator"=excluded."creator",'
-    '"titleMeta"=excluded."titleMeta","metadata"=excluded."metadata",'
-    '"chapters"=excluded."chapters","detailJson"=excluded."detailJson",'
-    '"titleOverride"=excluded."titleOverride","coverOverride"=excluded."coverOverride"';
-
-const _linkInsert =
-    'INSERT INTO "ComicLink" '
-    '("uniqueKey","typeData","versionVectorJson","deletedAt","createdAt",'
-    '"updatedAt","comicUniqueKey","folderSyncId") VALUES (?,?,?,?,?,?,?,?)';
-
-const _linkUpsert =
-    'INSERT INTO "ComicLink" '
-    '("id","uniqueKey","typeData","versionVectorJson","deletedAt","createdAt",'
-    '"updatedAt","comicUniqueKey","folderSyncId") VALUES (?,?,?,?,?,?,?,?,?) '
-    'ON CONFLICT("id") DO UPDATE SET '
-    '"uniqueKey"=excluded."uniqueKey","typeData"=excluded."typeData",'
-    '"versionVectorJson"=excluded."versionVectorJson",'
-    '"deletedAt"=excluded."deletedAt","createdAt"=excluded."createdAt",'
-    '"updatedAt"=excluded."updatedAt",'
-    '"comicUniqueKey"=excluded."comicUniqueKey",'
-    '"folderSyncId"=excluded."folderSyncId"';
+import 'package:zephyr/src/rust/api/database.dart' as rust;
 
 /// 下载任务仓库。
 abstract interface class DownloadTaskRepository {
@@ -121,114 +57,91 @@ class SqliteDownloadTaskRepository implements DownloadTaskRepository {
   static const String table = DownloadTaskRepository.table;
 
   @override
-  Future<DownloadTask?> getById(int id) => runDbRead(
-    db,
-    sql: 'SELECT * FROM "DownloadTask" WHERE "id" = ? LIMIT 1',
-    params: <Object?>[id],
-    decode: _decodeFirst,
+  Future<DownloadTask?> getById(int id) async => decodeRecordJson(
+    await rust.dbDownloadTasksGetById(handle: db.activeHandle, id: id),
+    DownloadTask.fromJson,
   );
 
   @override
-  Future<List<DownloadTask>> getAll() => runDbRead(
-    db,
-    sql: 'SELECT * FROM "DownloadTask" ORDER BY "id"',
-    decode: _decodeAll,
+  Future<List<DownloadTask>> getAll() async => decodeRecordsJson(
+    await rust.dbDownloadTasksGetAll(handle: db.activeHandle),
+    DownloadTask.fromJson,
   );
 
   @override
-  Future<List<DownloadTask>> listIncomplete() => runDbRead(
-    db,
-    sql: 'SELECT * FROM "DownloadTask" WHERE "isCompleted" = 0 ORDER BY "id"',
-    decode: _decodeAll,
+  Future<List<DownloadTask>> listIncomplete() async => decodeRecordsJson(
+    await rust.dbDownloadTasksListIncomplete(handle: db.activeHandle),
+    DownloadTask.fromJson,
   );
 
   @override
-  Future<List<DownloadTask>> listCompleted() => runDbRead(
-    db,
-    sql: 'SELECT * FROM "DownloadTask" WHERE "isCompleted" = 1 ORDER BY "id"',
-    decode: _decodeAll,
+  Future<List<DownloadTask>> listCompleted() async => decodeRecordsJson(
+    await rust.dbDownloadTasksListCompleted(handle: db.activeHandle),
+    DownloadTask.fromJson,
   );
 
   @override
-  Future<List<DownloadTask>> listByComicId(String comicId) => runDbRead(
-    db,
-    sql: 'SELECT * FROM "DownloadTask" WHERE "comicId" = ? ORDER BY "id"',
-    params: <Object?>[comicId],
-    decode: _decodeAll,
-  );
+  Future<List<DownloadTask>> listByComicId(String comicId) async =>
+      decodeRecordsJson(
+        await rust.dbDownloadTasksListByComicId(
+          handle: db.activeHandle,
+          comicId: comicId,
+        ),
+        DownloadTask.fromJson,
+      );
 
   @override
-  Future<int> count() => runDbRead(
-    db,
-    sql: 'SELECT COUNT(*) AS c FROM "DownloadTask"',
-    decode: countFromRows,
-  );
+  Future<int> count() => rust.dbDownloadTasksCount(handle: db.activeHandle);
 
   /// 未完成任务数（`isCompleted = 0`），下载队列长度用。
   @override
-  Future<int> countIncomplete() => runDbRead(
-    db,
-    sql: 'SELECT COUNT(*) AS c FROM "DownloadTask" WHERE "isCompleted" = 0',
-    decode: countFromRows,
-  );
+  Future<int> countIncomplete() =>
+      rust.dbDownloadTasksCountIncomplete(handle: db.activeHandle);
 
   @override
   Future<int> put(DownloadTask value) async {
-    if (value.id > 0) {
-      await db.execute(_taskUpsert, _params(value, includeId: true));
-      return value.id;
-    }
-    final result = await db.execute(
-      _taskInsert,
-      _params(value, includeId: false),
+    final id = await rust.dbDownloadTasksPut(
+      handle: db.activeHandle,
+      recordJson: jsonEncode(value.toJson()),
     );
-    value.id = result.lastInsertId;
-    return value.id;
+    value.id = id;
+    return id;
   }
 
   @override
   Future<List<int>> putMany(List<DownloadTask> values) async {
     if (values.isEmpty) return const <int>[];
-    return db.transaction((tx) async {
-      final ids = <int>[];
-      for (final value in values) {
-        ids.add(await _putInTx(tx, value));
-      }
-      return ids;
-    });
+    final ids = await rust.dbDownloadTasksPutMany(
+      handle: db.activeHandle,
+      recordsJson: jsonEncode([for (final value in values) value.toJson()]),
+    );
+    for (var index = 0; index < values.length; index++) {
+      values[index].id = ids[index].toInt();
+    }
+    return <int>[for (final id in ids) id.toInt()];
   }
 
   @override
-  Future<int> removeById(int id) async {
-    final result = await db.execute(
-      'DELETE FROM "DownloadTask" WHERE "id" = ?',
-      <Object?>[id],
-    );
-    return result.changes;
-  }
+  Future<int> removeById(int id) =>
+      rust.dbDownloadTasksRemoveById(handle: db.activeHandle, id: id);
 
   @override
   Future<int> removeByIds(List<int> ids) async {
     if (ids.isEmpty) return 0;
-    final marks = List.filled(ids.length, '?').join(',');
-    final result = await db.execute(
-      'DELETE FROM "DownloadTask" WHERE "id" IN ($marks)',
-      ids,
+    return rust.dbDownloadTasksRemoveByIds(
+      handle: db.activeHandle,
+      ids: Int64List.fromList(ids),
     );
-    return result.changes;
   }
 
   @override
-  Future<int> removeAll() async {
-    final result = await db.execute('DELETE FROM "DownloadTask"');
-    return result.changes;
-  }
+  Future<int> removeAll() =>
+      rust.dbDownloadTasksRemoveAll(handle: db.activeHandle);
 
   /// 下载记录 + 根目录下载链接同事务提交。
   ///
   /// 下载完成时两者必须原子落库：记录写成功但链接缺失会让书架看不到这本
-  /// 下载，链接写成功但记录缺失则是悬空链接。旧实现靠同一个 ObjectBox
-  /// 事务保证，这里用 [BreezeDatabase.transaction] 等价替换。
+  /// 下载，链接写成功但记录缺失则是悬空链接（事务在 Rust 侧）。
   /// 链接已存在且未软删除时不动它（与 `ComicLinkService.addComic` 一致）。
   @override
   Future<int> saveDownloadRecordWithRootLink({
@@ -237,62 +150,15 @@ class SqliteDownloadTaskRepository implements DownloadTaskRepository {
     required String linkComicKey,
     required String deviceId,
   }) async {
-    return db.transaction((tx) async {
-      final int recordId;
-      if (record.id > 0) {
-        await tx.execute(
-          _downloadUpsert,
-          _downloadParams(record, includeId: true),
-        );
-        recordId = record.id;
-      } else {
-        final result = await tx.execute(
-          _downloadInsert,
-          _downloadParams(record, includeId: false),
-        );
-        record.id = result.lastInsertId;
-        recordId = record.id;
-      }
-
-      final nowMs = record.updatedAt.millisecondsSinceEpoch;
-      final rows = await tx.query(
-        'SELECT * FROM "ComicLink" WHERE "uniqueKey" = ? LIMIT 1',
-        <Object?>[linkUniqueKey],
-      );
-      if (rows.isEmpty) {
-        await tx.execute(_linkInsert, <Object?>[
-          linkUniqueKey,
-          ComicFolderType.download.name,
-          versionVectorToField(<String, int>{deviceId: 1}),
-          null,
-          nowMs,
-          nowMs,
-          linkComicKey,
-          null,
-        ]);
-      } else {
-        final link = ComicLink.fromJson(withDefaultId(rows.first));
-        if (link.deletedAt != null) {
-          link
-            ..deletedAt = null
-            ..createdAt = nowMs
-            ..updatedAt = nowMs
-            ..versionVector = bumpVersionVector(link.versionVector, deviceId);
-          await tx.execute(_linkUpsert, <Object?>[
-            link.id,
-            link.uniqueKey,
-            link.typeData,
-            versionVectorToField(link.versionVector),
-            link.deletedAt,
-            link.createdAt,
-            link.updatedAt,
-            link.comicUniqueKey,
-            link.folderSyncId,
-          ]);
-        }
-      }
-      return recordId;
-    });
+    final id = await rust.dbDownloadTasksSaveDownloadRecordWithRootLink(
+      handle: db.activeHandle,
+      recordJson: jsonEncode(record.toJson()),
+      linkUniqueKey: linkUniqueKey,
+      linkComicKey: linkComicKey,
+      deviceId: deviceId,
+    );
+    record.id = id;
+    return id;
   }
 
   @override
@@ -310,81 +176,4 @@ class SqliteDownloadTaskRepository implements DownloadTaskRepository {
         .where((tables) => tables.contains(table))
         .asyncMap((_) => listCompleted());
   }
-
-  Future<int> _putInTx(DbTransaction tx, DownloadTask value) async {
-    if (value.id > 0) {
-      await tx.execute(_taskUpsert, _params(value, includeId: true));
-      return value.id;
-    }
-    final result = await tx.execute(
-      _taskInsert,
-      _params(value, includeId: false),
-    );
-    value.id = result.lastInsertId;
-    return value.id;
-  }
-
-  List<Object?> _params(DownloadTask v, {required bool includeId}) {
-    return <Object?>[
-      if (includeId) v.id,
-      boolToDb(v.isDownloading),
-      v.comicId,
-      v.comicName,
-      boolToDb(v.isCompleted),
-      v.status,
-      downloadTaskInfoToField(v.taskInfo),
-    ];
-  }
-
-  List<Object?> _downloadParams(
-    UnifiedComicDownload v, {
-    required bool includeId,
-  }) {
-    return <Object?>[
-      if (includeId) v.id,
-      v.uniqueKey,
-      v.source,
-      v.comicId,
-      v.title,
-      v.description,
-      v.storageRoot,
-      dateToDb(v.createdAt),
-      dateToDb(v.updatedAt),
-      dateToDb(v.downloadedAt),
-      boolToDb(v.deleted),
-      v.schemaVersion,
-      v.totalViews,
-      v.totalLikes,
-      v.totalComments,
-      boolToDb(v.isFavourite),
-      boolToDb(v.isLiked),
-      boolToDb(v.allowComment),
-      boolToDb(v.allowLike),
-      boolToDb(v.allowFavorite),
-      boolToDb(v.allowDownload),
-      comicImageToField(v.cover),
-      creatorToField(v.creator),
-      comicTitleMetaToField(v.titleMeta),
-      comicMetadataToField(v.metadata),
-      v.chapters,
-      v.detailJson,
-      v.titleOverride,
-      comicImageOrNullToField(v.coverOverride),
-    ];
-  }
-
-  static DownloadTask _decodeRow(Map<String, dynamic> row) {
-    return DownloadTask.fromJson(
-      normalizeRow(
-        withDefaultId(row),
-        bools: const <String>{'isDownloading', 'isCompleted'},
-      ),
-    );
-  }
-
-  static List<DownloadTask> _decodeAll(List<Map<String, dynamic>> rows) =>
-      rows.map(_decodeRow).toList();
-
-  static DownloadTask? _decodeFirst(List<Map<String, dynamic>> rows) =>
-      rows.isEmpty ? null : _decodeRow(rows.first);
 }

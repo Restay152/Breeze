@@ -268,6 +268,14 @@ impl DbHandle {
         })
     }
 
+    /// 句柄是否是一个显式事务连接。
+    ///
+    /// 仓库层的"原子多语句"要走 [`in_transaction`]：事务句柄内不能再开事务，
+    /// 需要先判断，否则 `BEGIN` 会直接失败。
+    pub fn is_transaction(&self) -> bool {
+        matches!(&self.kind, HandleKind::Tx { .. })
+    }
+
     pub fn query_json(&self, sql: &str, params_json: &str) -> Result<String> {
         let params = parse_params(params_json)?;
         self.with_conn(|conn| query_json_streamed(conn, sql, &params))
@@ -744,7 +752,11 @@ fn parse_params(params_json: &str) -> Result<Vec<rusqlite::types::Value>> {
     values.into_iter().map(json_to_sql).collect()
 }
 
-fn json_to_sql(value: Value) -> Result<rusqlite::types::Value> {
+/// JSON 值 → SQLite 绑定值。
+///
+/// 供仓库层在显式事务里直接 `rusqlite` 执行语句时复用，参数转换规则与
+/// [`DbHandle::execute`] 完全一致。
+pub fn json_to_sql(value: Value) -> Result<rusqlite::types::Value> {
     use rusqlite::types::Value as SqlValue;
     Ok(match value {
         Value::Null => SqlValue::Null,
@@ -820,6 +832,61 @@ pub fn with_conn_read<T>(handle: i64, f: impl FnOnce(&Connection) -> Result<T>) 
 /// 在指定句柄上做可写 `rusqlite` 访问。
 pub fn with_conn_write<T>(handle: i64, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
     get(handle)?.with_conn_write(f)
+}
+
+/// 在指定句柄上执行一个原子块。
+///
+/// 句柄本身已经是事务连接时直接执行（调用方已经在事务里，比如 Dart 的
+/// `SqlDatabase.transaction` 回调），否则用 `BEGIN IMMEDIATE` 包起来，
+/// 提交后照常通过 `update_hook` 广播受影响的表名。
+pub fn in_transaction<T>(handle: i64, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    let db = get(handle)?;
+    if db.is_transaction() {
+        return db.with_conn_read(f);
+    }
+    db.with_conn_write(|conn| {
+        conn.execute_batch("BEGIN IMMEDIATE")
+            .context("begin immediate SQLite transaction")?;
+        match f(conn) {
+            Ok(value) => match conn.execute_batch("COMMIT") {
+                Ok(()) => Ok(value),
+                Err(error) => {
+                    let _ = conn.execute_batch("ROLLBACK");
+                    Err(error).context("commit SQLite transaction")
+                }
+            },
+            Err(error) => {
+                let _ = conn.execute_batch("ROLLBACK");
+                Err(error)
+            }
+        }
+    })
+}
+
+/// 在指定句柄上执行一个只读快照块（多表导出一致性读取）。
+///
+/// 句柄本身是事务连接时直接执行（调用方已经在事务里），否则用 `BEGIN`
+/// 打开 WAL 读快照，保证跨表读取看到同一时刻的数据。
+pub fn in_read_snapshot<T>(handle: i64, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+    let db = get(handle)?;
+    if db.is_transaction() {
+        return db.with_conn_read(f);
+    }
+    db.with_conn_write(|conn| {
+        conn.execute_batch("BEGIN")
+            .context("begin SQLite read snapshot")?;
+        match f(conn) {
+            Ok(value) => {
+                conn.execute_batch("COMMIT")
+                    .context("commit SQLite read snapshot")?;
+                Ok(value)
+            }
+            Err(error) => {
+                let _ = conn.execute_batch("ROLLBACK");
+                Err(error)
+            }
+        }
+    })
 }
 
 pub fn commit(handle: i64) -> Result<()> {
