@@ -760,6 +760,7 @@ Future<void> _stageNcnn(
         .where(
           (entry) =>
               entry.isFile &&
+              entry.name.contains('/$abi/lib/') &&
               p.basename(entry.name).startsWith('libncnn.so'),
         )
         .toList();
