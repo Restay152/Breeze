@@ -37,13 +37,55 @@ SET "deleted" = 1, "updatedAt" = ?,
 WHERE "uniqueKey" IN (%KEYS%) AND "deleted" = 0
 ''';
 
-class UnifiedComicFavoriteRepository {
-  final BreezeDatabase db;
-
-  const UnifiedComicFavoriteRepository(this.db);
-
+/// 统一收藏仓库（软删除即同步墓碑）。
+abstract interface class UnifiedComicFavoriteRepository {
+  /// 数据表名（表变更流按它过滤）。
   static const String table = 'UnifiedComicFavorite';
 
+  Future<UnifiedComicFavorite?> getById(int id);
+
+  Future<UnifiedComicFavorite?> getByKey(String uniqueKey);
+
+  /// 批量按 uniqueKey 取行（`IN` 分块，避免 SQLite 变量上限）。
+  Future<List<UnifiedComicFavorite>> getByKeys(List<String> uniqueKeys);
+
+  Future<List<UnifiedComicFavorite>> getAll();
+
+  /// 按来源取 uniqueKey（删除插件清理用，只读键不解码整行）。
+  Future<List<String>> listKeysBySource(String source);
+
+  Future<List<UnifiedComicFavorite>> listActive();
+
+  Future<List<String>> listActiveKeys();
+
+  Future<int> count();
+
+  Future<int> put(UnifiedComicFavorite value);
+
+  Future<List<int>> putMany(List<UnifiedComicFavorite> values);
+
+  Future<int> markDeletedByKey(String uniqueKey);
+
+  Future<int> markDeletedByKeys(Iterable<String> uniqueKeys);
+
+  Future<int> removeById(int id);
+
+  Future<int> removeAll();
+
+  Stream<List<UnifiedComicFavorite>> watchActive();
+
+  Stream<Set<String>> watchActiveKeys();
+}
+
+class SqliteUnifiedComicFavoriteRepository
+    implements UnifiedComicFavoriteRepository {
+  final BreezeDatabase db;
+
+  const SqliteUnifiedComicFavoriteRepository(this.db);
+
+  static const String table = UnifiedComicFavoriteRepository.table;
+
+  @override
   Future<UnifiedComicFavorite?> getById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicFavorite" WHERE "id" = ? LIMIT 1',
@@ -51,6 +93,7 @@ class UnifiedComicFavoriteRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<UnifiedComicFavorite?> getByKey(String uniqueKey) => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicFavorite" WHERE "uniqueKey" = ? LIMIT 1',
@@ -59,6 +102,7 @@ class UnifiedComicFavoriteRepository {
   );
 
   /// 批量按 uniqueKey 取行（`IN` 分块，避免 SQLite 变量上限）。
+  @override
   Future<List<UnifiedComicFavorite>> getByKeys(List<String> uniqueKeys) async {
     if (uniqueKeys.isEmpty) return const <UnifiedComicFavorite>[];
     final rows = <UnifiedComicFavorite>[];
@@ -78,6 +122,7 @@ class UnifiedComicFavoriteRepository {
     return rows;
   }
 
+  @override
   Future<List<UnifiedComicFavorite>> getAll() => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicFavorite" ORDER BY "id"',
@@ -85,6 +130,7 @@ class UnifiedComicFavoriteRepository {
   );
 
   /// 按来源取 uniqueKey（删除插件清理用，只读键不解码整行）。
+  @override
   Future<List<String>> listKeysBySource(String source) => runDbRead(
     db,
     sql: 'SELECT "uniqueKey" FROM "UnifiedComicFavorite" WHERE "source" = ?',
@@ -92,6 +138,7 @@ class UnifiedComicFavoriteRepository {
     decode: uniqueKeysFromRows,
   );
 
+  @override
   Future<List<UnifiedComicFavorite>> listActive() => runDbRead(
     db,
     sql:
@@ -103,18 +150,21 @@ class UnifiedComicFavoriteRepository {
   /// 只取未删除收藏的唯一键，供全局收藏标记使用。
   ///
   /// 不解码整行，避免每次收藏变化都解析 cover/creator/metadata JSON。
+  @override
   Future<List<String>> listActiveKeys() => runDbRead(
     db,
     sql: 'SELECT "uniqueKey" FROM "UnifiedComicFavorite" WHERE "deleted" = 0',
     decode: uniqueKeysFromRows,
   );
 
+  @override
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "UnifiedComicFavorite"',
     decode: countFromRows,
   );
 
+  @override
   Future<int> put(UnifiedComicFavorite value) async {
     if (value.id > 0) {
       await db.execute(_favoriteUpsert, _params(value, includeId: true));
@@ -128,6 +178,7 @@ class UnifiedComicFavoriteRepository {
     return value.id;
   }
 
+  @override
   Future<List<int>> putMany(List<UnifiedComicFavorite> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -140,12 +191,14 @@ class UnifiedComicFavoriteRepository {
   }
 
   /// 软删除（同步墓碑）：单条入口，复用 [markDeletedByKeys] 的同一份 SQL。
+  @override
   Future<int> markDeletedByKey(String uniqueKey) =>
       markDeletedByKeys([uniqueKey]);
 
   /// 批量软删除收藏，按 SQLite 变量上限分块，整个批次在一个事务内完成。
   ///
   /// 删除统一刷新 updatedAt，并清空不再需要的展示字段；复活时会重新写入。
+  @override
   Future<int> markDeletedByKeys(Iterable<String> uniqueKeys) async {
     final keys = uniqueKeys.toList(growable: false);
     if (keys.isEmpty) return 0;
@@ -164,6 +217,7 @@ class UnifiedComicFavoriteRepository {
     return changes;
   }
 
+  @override
   Future<int> removeById(int id) async {
     final result = await db.execute(
       'DELETE FROM "UnifiedComicFavorite" WHERE "id" = ?',
@@ -172,11 +226,13 @@ class UnifiedComicFavoriteRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeAll() async {
     final result = await db.execute('DELETE FROM "UnifiedComicFavorite"');
     return result.changes;
   }
 
+  @override
   Stream<List<UnifiedComicFavorite>> watchActive() async* {
     yield await listActive();
     yield* db.changes
@@ -185,6 +241,7 @@ class UnifiedComicFavoriteRepository {
   }
 
   /// 订阅未删除收藏的键集合：先发当前快照，之后每次表变更重新查询。
+  @override
   Stream<Set<String>> watchActiveKeys() async* {
     yield (await listActiveKeys()).toSet();
     yield* db.changes
@@ -278,13 +335,61 @@ SET "deleted" = 1, "updatedAt" = ?, "lastReadAt" = ?,
 WHERE "uniqueKey" IN (%KEYS%) AND "deleted" = 0
 ''';
 
-class UnifiedComicHistoryRepository {
-  final BreezeDatabase db;
-
-  const UnifiedComicHistoryRepository(this.db);
-
+/// 统一阅读历史仓库（软删除即同步墓碑）。
+abstract interface class UnifiedComicHistoryRepository {
+  /// 数据表名（表变更流按它过滤）。
   static const String table = 'UnifiedComicHistory';
 
+  Future<UnifiedComicHistory?> getById(int id);
+
+  Future<UnifiedComicHistory?> getByKey(String uniqueKey);
+
+  /// 批量按 uniqueKey 取行（`IN` 分块，避免 SQLite 变量上限）。
+  Future<List<UnifiedComicHistory>> getByKeys(List<String> uniqueKeys);
+
+  Future<List<UnifiedComicHistory>> getAll();
+
+  /// 按来源取 uniqueKey（删除插件清理用，只读键不解码整行）。
+  Future<List<String>> listKeysBySource(String source);
+
+  Future<List<UnifiedComicHistory>> listActive({
+    bool ascending = false,
+    int? limit,
+    int? offset,
+  });
+
+  /// 追更页加载用：整表历史改在后台 isolate 查询并解码。
+  Future<List<UnifiedComicHistory>> listActiveInWorker();
+
+  Future<int> count();
+
+  Future<int> put(UnifiedComicHistory value);
+
+  /// 阅读器周期保存专用：把单条 upsert 放进 worker 池执行。
+  Future<int> putInWorker(UnifiedComicHistory value);
+
+  Future<List<int>> putMany(List<UnifiedComicHistory> values);
+
+  Future<int> markDeletedByKey(String uniqueKey);
+
+  Future<int> markDeletedByKeys(Iterable<String> uniqueKeys);
+
+  Future<int> removeById(int id);
+
+  Future<int> removeAll();
+
+  Stream<List<UnifiedComicHistory>> watchActive({bool ascending = false});
+}
+
+class SqliteUnifiedComicHistoryRepository
+    implements UnifiedComicHistoryRepository {
+  final BreezeDatabase db;
+
+  const SqliteUnifiedComicHistoryRepository(this.db);
+
+  static const String table = UnifiedComicHistoryRepository.table;
+
+  @override
   Future<UnifiedComicHistory?> getById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicHistory" WHERE "id" = ? LIMIT 1',
@@ -292,6 +397,7 @@ class UnifiedComicHistoryRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<UnifiedComicHistory?> getByKey(String uniqueKey) => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicHistory" WHERE "uniqueKey" = ? LIMIT 1',
@@ -300,6 +406,7 @@ class UnifiedComicHistoryRepository {
   );
 
   /// 批量按 uniqueKey 取行（`IN` 分块，避免 SQLite 变量上限）。
+  @override
   Future<List<UnifiedComicHistory>> getByKeys(List<String> uniqueKeys) async {
     if (uniqueKeys.isEmpty) return const <UnifiedComicHistory>[];
     final rows = <UnifiedComicHistory>[];
@@ -319,6 +426,7 @@ class UnifiedComicHistoryRepository {
     return rows;
   }
 
+  @override
   Future<List<UnifiedComicHistory>> getAll() => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicHistory" ORDER BY "id"',
@@ -326,6 +434,7 @@ class UnifiedComicHistoryRepository {
   );
 
   /// 按来源取 uniqueKey（删除插件清理用，只读键不解码整行）。
+  @override
   Future<List<String>> listKeysBySource(String source) => runDbRead(
     db,
     sql: 'SELECT "uniqueKey" FROM "UnifiedComicHistory" WHERE "source" = ?',
@@ -339,6 +448,7 @@ class UnifiedComicHistoryRepository {
         'ORDER BY "updatedAt" $direction, "id" $direction';
   }
 
+  @override
   Future<List<UnifiedComicHistory>> listActive({
     bool ascending = false,
     int? limit,
@@ -356,15 +466,18 @@ class UnifiedComicHistoryRepository {
   ///
   /// 历史表可能有上千行、每行数 KB JSON；[listActive] 在调用方 isolate 解码，
   /// 进入追更页时会卡帧。SQL 与解码完全复用，只把执行位置移到后台。
+  @override
   Future<List<UnifiedComicHistory>> listActiveInWorker() =>
       runDbReadInWorker(db, sql: listActiveSql(), decode: _decodeAll);
 
+  @override
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "UnifiedComicHistory"',
     decode: countFromRows,
   );
 
+  @override
   Future<int> put(UnifiedComicHistory value) async {
     if (value.id > 0) {
       await db.execute(_historyUpsert, _params(value, includeId: true));
@@ -384,11 +497,13 @@ class UnifiedComicHistoryRepository {
   /// 一次，放到池里后编码与执行都不占 UI isolate。结果只有自增 id，零拷贝
   /// 没有收益，保留常驻池避免每 500ms spawn。新行插入时 worker 内的
   /// id 回写不会传回调用方对象，因此把 id 返回给调用方自行赋值。
+  @override
   Future<int> putInWorker(UnifiedComicHistory value) {
     final handle = db.activeHandle;
     return runInWorker(() => _putHistoryInWorker(handle, value));
   }
 
+  @override
   Future<List<int>> putMany(List<UnifiedComicHistory> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -401,6 +516,7 @@ class UnifiedComicHistoryRepository {
   }
 
   /// 软删除（同步墓碑）：单条入口，复用 [markDeletedByKeys] 的同一份 SQL。
+  @override
   Future<int> markDeletedByKey(String uniqueKey) =>
       markDeletedByKeys([uniqueKey]);
 
@@ -408,6 +524,7 @@ class UnifiedComicHistoryRepository {
   ///
   /// 删除统一刷新 updatedAt/lastReadAt。章节定位字段（chapterId/chapterOrder）
   /// 保留，避免删除后仍从旧入口打开阅读器时行为变化。
+  @override
   Future<int> markDeletedByKeys(Iterable<String> uniqueKeys) async {
     final keys = uniqueKeys.toList(growable: false);
     if (keys.isEmpty) return 0;
@@ -426,6 +543,7 @@ class UnifiedComicHistoryRepository {
     return changes;
   }
 
+  @override
   Future<int> removeById(int id) async {
     final result = await db.execute(
       'DELETE FROM "UnifiedComicHistory" WHERE "id" = ?',
@@ -434,11 +552,13 @@ class UnifiedComicHistoryRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeAll() async {
     final result = await db.execute('DELETE FROM "UnifiedComicHistory"');
     return result.changes;
   }
 
+  @override
   Stream<List<UnifiedComicHistory>> watchActive({
     bool ascending = false,
   }) async* {
@@ -536,13 +656,64 @@ const _downloadUpsert =
     '"chapters"=excluded."chapters","detailJson"=excluded."detailJson",'
     '"titleOverride"=excluded."titleOverride","coverOverride"=excluded."coverOverride"';
 
-class UnifiedComicDownloadRepository {
-  final BreezeDatabase db;
-
-  const UnifiedComicDownloadRepository(this.db);
-
+/// 统一下载记录仓库（下载入口/阅读器/备份共用）。
+abstract interface class UnifiedComicDownloadRepository {
+  /// 数据表名（表变更流按它过滤）。
   static const String table = 'UnifiedComicDownload';
 
+  Future<UnifiedComicDownload?> getById(int id);
+
+  Future<UnifiedComicDownload?> getByKey(String uniqueKey);
+
+  /// 批量按 uniqueKey 取行（`IN` 分块，避免 SQLite 变量上限）。
+  Future<List<UnifiedComicDownload>> getByKeys(List<String> uniqueKeys);
+
+  /// 只取 `chapters`（阅读器 worker 用；大字段分开取可少一半 JSON 往返）。
+  Future<String?> getChaptersJson(String uniqueKey);
+
+  /// 只取 `detailJson`（chapters 无图片时兜底，或历史页解析 ComicInfo）。
+  Future<String?> getDetailJson(String uniqueKey);
+
+  /// 章节角标用：一次取回 `chapters`/`detailJson` 两个大字段。
+  ///
+  /// worker 里只需要 id 集合时用它，避免把整条记录搬回调用方 isolate。
+  Future<({String chapters, String detailJson})?> getChapterPayload(
+    String uniqueKey,
+  );
+
+  /// 书架用轻量行：不读 `chapters`/`detailJson`（章节含全部图片信息，量很大）。
+  Future<List<UnifiedComicDownload>> getShelfByKeys(List<String> uniqueKeys);
+
+  /// 按 comicId 取第一条下载记录（用于来源不一致时的兜底查找）。
+  Future<UnifiedComicDownload?> getFirstByComicId(String comicId);
+
+  Future<List<UnifiedComicDownload>> getAll();
+
+  /// 按来源取 uniqueKey（删除插件清理用，只读键不解码整行）。
+  Future<List<String>> listKeysBySource(String source);
+
+  Future<List<UnifiedComicDownload>> listActive();
+
+  Future<int> count();
+
+  Future<int> put(UnifiedComicDownload value);
+
+  Future<List<int>> putMany(List<UnifiedComicDownload> values);
+
+  Future<int> removeById(int id);
+
+  Future<int> removeAll();
+}
+
+class SqliteUnifiedComicDownloadRepository
+    implements UnifiedComicDownloadRepository {
+  final BreezeDatabase db;
+
+  const SqliteUnifiedComicDownloadRepository(this.db);
+
+  static const String table = UnifiedComicDownloadRepository.table;
+
+  @override
   Future<UnifiedComicDownload?> getById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicDownload" WHERE "id" = ? LIMIT 1',
@@ -550,6 +721,7 @@ class UnifiedComicDownloadRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<UnifiedComicDownload?> getByKey(String uniqueKey) => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicDownload" WHERE "uniqueKey" = ? LIMIT 1',
@@ -558,6 +730,7 @@ class UnifiedComicDownloadRepository {
   );
 
   /// 批量按 uniqueKey 取行（`IN` 分块，避免 SQLite 变量上限）。
+  @override
   Future<List<UnifiedComicDownload>> getByKeys(List<String> uniqueKeys) async {
     if (uniqueKeys.isEmpty) return const <UnifiedComicDownload>[];
     final rows = <UnifiedComicDownload>[];
@@ -578,6 +751,7 @@ class UnifiedComicDownloadRepository {
   }
 
   /// 只取 `chapters`（阅读器 worker 用；大字段分开取可少一半 JSON 往返）。
+  @override
   Future<String?> getChaptersJson(String uniqueKey) => runDbRead(
     db,
     sql:
@@ -588,6 +762,7 @@ class UnifiedComicDownloadRepository {
   );
 
   /// 只取 `detailJson`（chapters 无图片时兜底，或历史页解析 ComicInfo）。
+  @override
   Future<String?> getDetailJson(String uniqueKey) => runDbRead(
     db,
     sql:
@@ -595,6 +770,28 @@ class UnifiedComicDownloadRepository {
         'WHERE "uniqueKey" = ? LIMIT 1',
     params: <Object?>[uniqueKey],
     decode: _decodeFirstString('detailJson'),
+  );
+
+  /// 章节角标用：一次取回 `chapters`/`detailJson` 两个大字段。
+  ///
+  /// worker 里只需要 id 集合时用它，避免把整条记录搬回调用方 isolate。
+  @override
+  Future<({String chapters, String detailJson})?> getChapterPayload(
+    String uniqueKey,
+  ) => runDbRead(
+    db,
+    sql:
+        'SELECT "chapters","detailJson" FROM "UnifiedComicDownload" '
+        'WHERE "uniqueKey" = ? LIMIT 1',
+    params: <Object?>[uniqueKey],
+    decode: (rows) {
+      if (rows.isEmpty) return null;
+      final row = rows.first;
+      return (
+        chapters: row['chapters']?.toString() ?? '',
+        detailJson: row['detailJson']?.toString() ?? '',
+      );
+    },
   );
 
   static String? Function(List<Map<String, dynamic>>) _decodeFirstString(
@@ -605,6 +802,7 @@ class UnifiedComicDownloadRepository {
   };
 
   /// 书架用轻量行：不读 `chapters`/`detailJson`（章节含全部图片信息，量很大）。
+  @override
   Future<List<UnifiedComicDownload>> getShelfByKeys(
     List<String> uniqueKeys,
   ) async {
@@ -631,6 +829,7 @@ class UnifiedComicDownloadRepository {
   }
 
   /// 按 comicId 取第一条下载记录（用于来源不一致时的兜底查找）。
+  @override
   Future<UnifiedComicDownload?> getFirstByComicId(String comicId) => runDbRead(
     db,
     sql:
@@ -640,6 +839,7 @@ class UnifiedComicDownloadRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<List<UnifiedComicDownload>> getAll() => runDbRead(
     db,
     sql: 'SELECT * FROM "UnifiedComicDownload" ORDER BY "id"',
@@ -647,6 +847,7 @@ class UnifiedComicDownloadRepository {
   );
 
   /// 按来源取 uniqueKey（删除插件清理用，只读键不解码整行）。
+  @override
   Future<List<String>> listKeysBySource(String source) => runDbRead(
     db,
     sql: 'SELECT "uniqueKey" FROM "UnifiedComicDownload" WHERE "source" = ?',
@@ -654,6 +855,7 @@ class UnifiedComicDownloadRepository {
     decode: uniqueKeysFromRows,
   );
 
+  @override
   Future<List<UnifiedComicDownload>> listActive() => runDbRead(
     db,
     sql:
@@ -662,12 +864,14 @@ class UnifiedComicDownloadRepository {
     decode: _decodeAll,
   );
 
+  @override
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "UnifiedComicDownload"',
     decode: countFromRows,
   );
 
+  @override
   Future<int> put(UnifiedComicDownload value) async {
     if (value.id > 0) {
       await db.execute(_downloadUpsert, _params(value, includeId: true));
@@ -681,6 +885,7 @@ class UnifiedComicDownloadRepository {
     return value.id;
   }
 
+  @override
   Future<List<int>> putMany(List<UnifiedComicDownload> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -692,6 +897,7 @@ class UnifiedComicDownloadRepository {
     });
   }
 
+  @override
   Future<int> removeById(int id) async {
     final result = await db.execute(
       'DELETE FROM "UnifiedComicDownload" WHERE "id" = ?',
@@ -700,6 +906,7 @@ class UnifiedComicDownloadRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeAll() async {
     final result = await db.execute('DELETE FROM "UnifiedComicDownload"');
     return result.changes;
@@ -781,6 +988,6 @@ class UnifiedComicDownloadRepository {
 /// worker 池内执行历史 upsert；新建行时返回自增 id。
 Future<int> _putHistoryInWorker(int handle, UnifiedComicHistory value) async {
   await initRustLib();
-  return UnifiedComicHistoryRepository(BreezeDatabase.fromHandle(handle))
+  return SqliteUnifiedComicHistoryRepository(BreezeDatabase.fromHandle(handle))
       .put(value);
 }

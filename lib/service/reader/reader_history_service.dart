@@ -5,8 +5,6 @@ import 'package:zephyr/database/database.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/model/comic_info_meta.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/util/async/worker_pool.dart';
-import 'package:zephyr/util/rust/rust_loader.dart';
 import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart'
     as normal;
 import 'package:zephyr/page/comic_info/method/get_plugin_detail.dart';
@@ -255,10 +253,9 @@ class ReaderHistoryService {
     required dynamic comicInfo,
   }) async {
     if (comicInfo is UnifiedComicDownload) {
-      final handle = database.db.handle;
-      final info = await runInIsolate(
-        _resolveDownloadComicInfoInWorker,
-        _HistoryDetailTask(handle: handle, downloadKey: '$source:$comicId'),
+      final task = _HistoryDetailTask(downloadKey: '$source:$comicId');
+      final info = await database.runInIsolateWithDb(
+        (db) => _resolveDownloadComicInfoInWorker(db, task),
       );
       if (info == null) {
         throw StateError('本地下载信息不存在: $source:$comicId');
@@ -309,19 +306,17 @@ class ReaderHistoryService {
 }
 
 class _HistoryDetailTask {
-  const _HistoryDetailTask({required this.handle, required this.downloadKey});
+  const _HistoryDetailTask({required this.downloadKey});
 
-  final int handle;
   final String downloadKey;
 }
 
 /// 只读 detailJson 并解析：阅读页打开时那次 2ms 的同步解析移到这里。
 Future<normal.ComicInfo?> _resolveDownloadComicInfoInWorker(
+  Database db,
   _HistoryDetailTask task,
 ) async {
-  await initRustLib();
-  final detailJson = await Database.fromHandle(task.handle).downloads
-      .getDetailJson(task.downloadKey);
+  final detailJson = await db.downloads.getDetailJson(task.downloadKey);
   if (detailJson == null || detailJson.isEmpty) return null;
   final detail = jsonDecode(detailJson) as Map<String, dynamic>;
   return normal.NormalComicAllInfo.fromJson(detail).comicInfo;

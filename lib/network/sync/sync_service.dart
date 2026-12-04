@@ -15,8 +15,6 @@ import 'package:zephyr/network/sync/plugin_sync_merge.dart';
 import 'package:zephyr/network/sync/s3_sync_service.dart';
 import 'package:zephyr/network/sync/settings_sync_payload.dart';
 import 'package:zephyr/network/sync/webdav_sync_service.dart';
-import 'package:zephyr/util/async/worker_pool.dart';
-import 'package:zephyr/util/rust/rust_loader.dart';
 
 const String _settingsSyncSchemaVersion = 'v3';
 const String _settingsBlockMetaPrefsKey = 'sync.settings.block.meta.v3';
@@ -860,14 +858,11 @@ Map<String, Map<String, dynamic>> _extractSyncableSettingsBlocks(
 }
 
 Future<Map<String, dynamic>> _buildPluginBlockData() {
-  final handle = database.db.handle;
-  return runInIsolate(buildPluginBlockDataInWorker, handle);
+  return database.runInIsolateWithDb(buildPluginBlockDataInWorker);
 }
 
 /// 后台 isolate 内组装插件同步块：`with-scripts` 查询与逐条 `toJson` 都不占 UI。
-Future<Map<String, dynamic>> buildPluginBlockDataInWorker(int handle) async {
-  await initRustLib();
-  final db = Database.fromHandle(handle);
+Future<Map<String, dynamic>> buildPluginBlockDataInWorker(Database db) async {
   // 同步负载必须带脚本，只有这条路径使用 with-scripts 查询。
   final infos = await db.plugins.listInfosWithScripts();
   final configs = await db.plugins.listConfigs();
@@ -994,29 +989,15 @@ Future<void> _applyPluginBlockData(Map<String, dynamic> pluginBlockData) async {
 
 /// 通过 worker 池应用云端插件块。
 ///
-/// [runInWorker] 的闭包在 worker isolate 执行；worker 里没有 `main.dart`
-/// 的全局 [database]（`_database` 为 null），因此 handle 必须在调用方
-/// isolate 取好再作为纯数据带进去。
+/// 数据库门面由 `Database.runInWorkerWithDb` 在 worker isolate 内重建；
+/// 入参只剩可以跨 isolate 发送的纯 JSON 数据。
 @visibleForTesting
 Future<PluginBlockApplyResult> applyPluginBlockDataViaWorker(
   Map<String, dynamic> pluginBlockData,
 ) {
-  final handle = database.db.handle;
-  return runInWorker(
-    () => applyPluginBlockDataInWorker(
-      PluginBlockApplyTask(handle: handle, pluginBlockData: pluginBlockData),
-    ),
+  return database.runInWorkerWithDb(
+    (db) => applyPluginBlockDataInWorker(db, pluginBlockData),
   );
-}
-
-class PluginBlockApplyTask {
-  const PluginBlockApplyTask({
-    required this.handle,
-    required this.pluginBlockData,
-  });
-
-  final int handle;
-  final Map<String, dynamic> pluginBlockData;
 }
 
 /// worker 池内应用到数据库后的统计；UI 侧只负责日志与注册表 reconcile。
@@ -1045,11 +1026,9 @@ class PluginBlockApplyResult {
 }
 
 Future<PluginBlockApplyResult> applyPluginBlockDataInWorker(
-  PluginBlockApplyTask task,
+  Database db,
+  Map<String, dynamic> pluginBlockData,
 ) async {
-  await initRustLib();
-  final db = Database.fromHandle(task.handle);
-  final pluginBlockData = task.pluginBlockData;
   final pluginConfigJsonList = _toJsonMapList(pluginBlockData['pluginConfigs']);
   final pluginInfoJsonList = _toJsonMapList(pluginBlockData['pluginInfos']);
   final warnings = <String>[];

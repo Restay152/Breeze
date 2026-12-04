@@ -11,7 +11,6 @@ import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart'
 import 'package:zephyr/service/download/download_chapter_isolate.dart';
 import 'package:zephyr/service/reader/comic_read_chapter_repository.dart';
 import 'package:zephyr/type/enum.dart';
-import 'package:zephyr/util/async/worker_pool.dart';
 import 'package:zephyr/util/error/error_filter.dart';
 
 export 'package:zephyr/page/comic_info/bloc/get_comic_info_event.dart';
@@ -93,15 +92,12 @@ class GetComicInfoBloc extends Bloc<GetComicInfoBlocEvent, GetComicInfoState> {
       normal.NormalComicAllInfo? downloadedInfo;
 
       if (event.type == ComicEntryType.download) {
-        // 记录读取、detailJson 解析与目录排序都在后台 isolate 内完成；
-        // 任务对象在 UI isolate 构造（后台 isolate 里没有全局 database）。
+        // 记录读取、detailJson 解析与目录排序都在后台 isolate 内完成。
         final task = DownloadComicInfoTask(
-          handle: database.db.handle,
           downloadKey: '${event.from}:$inputComicId',
         );
-        final downloaded = await runInIsolate(
-          readDownloadedComicInfoInWorker,
-          task,
+        final downloaded = await database.runInIsolateWithDb(
+          (db) => readDownloadedComicInfoInWorker(db, task),
         );
         comicInfo = downloaded.record;
         downloadedInfo = downloaded.info;

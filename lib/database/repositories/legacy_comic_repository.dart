@@ -5,59 +5,102 @@ import 'package:zephyr/database/row_codec.dart';
 import 'package:zephyr/object_box/model.dart';
 
 /// 旧 Bika/Jm 表只用于 v1→v2 迁移和数据备份恢复，不再参与新业务。
-class LegacyComicRepository {
+abstract interface class LegacyComicRepository {
+  Future<List<BikaComicHistory>> listBikaHistories();
+
+  Future<List<BikaComicDownload>> listBikaDownloads();
+
+  Future<List<JmFavorite>> listJmFavorites();
+
+  Future<List<JmHistory>> listJmHistories();
+
+  Future<List<JmDownload>> listJmDownloads();
+
+  Future<int> clearBikaHistories();
+
+  Future<int> clearBikaDownloads();
+
+  Future<int> clearJmFavorites();
+
+  Future<int> clearJmHistories();
+
+  Future<int> clearJmDownloads();
+
+  Future<int> restoreBikaHistories(List<Map<String, dynamic>> rows);
+
+  Future<int> restoreBikaDownloads(List<Map<String, dynamic>> rows);
+
+  Future<int> restoreJmFavorites(List<Map<String, dynamic>> rows);
+
+  Future<int> restoreJmHistories(List<Map<String, dynamic>> rows);
+
+  Future<int> restoreJmDownloads(List<Map<String, dynamic>> rows);
+}
+
+class SqliteLegacyComicRepository implements LegacyComicRepository {
   final BreezeDatabase db;
 
-  const LegacyComicRepository(this.db);
+  const SqliteLegacyComicRepository(this.db);
 
+  @override
   Future<List<BikaComicHistory>> listBikaHistories() => runDbRead(
     db,
     sql: 'SELECT * FROM "BikaComicHistory" ORDER BY "id"',
     decode: _decodeBikaHistories,
   );
 
+  @override
   Future<List<BikaComicDownload>> listBikaDownloads() => runDbRead(
     db,
     sql: 'SELECT * FROM "BikaComicDownload" ORDER BY "id"',
     decode: _decodeBikaDownloads,
   );
 
+  @override
   Future<List<JmFavorite>> listJmFavorites() => runDbRead(
     db,
     sql: 'SELECT * FROM "JmFavorite" ORDER BY "id"',
     decode: _decodeJmFavorites,
   );
 
+  @override
   Future<List<JmHistory>> listJmHistories() => runDbRead(
     db,
     sql: 'SELECT * FROM "JmHistory" ORDER BY "id"',
     decode: _decodeJmHistories,
   );
 
+  @override
   Future<List<JmDownload>> listJmDownloads() => runDbRead(
     db,
     sql: 'SELECT * FROM "JmDownload" ORDER BY "id"',
     decode: _decodeJmDownloads,
   );
 
+  @override
   Future<int> clearBikaHistories() async =>
       (await db.execute('DELETE FROM "BikaComicHistory"')).changes;
 
+  @override
   Future<int> clearBikaDownloads() async =>
       (await db.execute('DELETE FROM "BikaComicDownload"')).changes;
 
+  @override
   Future<int> clearJmFavorites() async =>
       (await db.execute('DELETE FROM "JmFavorite"')).changes;
 
+  @override
   Future<int> clearJmHistories() async =>
       (await db.execute('DELETE FROM "JmHistory"')).changes;
 
+  @override
   Future<int> clearJmDownloads() async =>
       (await db.execute('DELETE FROM "JmDownload"')).changes;
 
   // ==================== 备份恢复（旧 Bika/Jm 表） ====================
 
   /// 从备份 JSON 恢复旧 Bika 历史表，返回写入行数。
+  @override
   Future<int> restoreBikaHistories(List<Map<String, dynamic>> rows) {
     return _insertLegacyRows(
       'BikaComicHistory',
@@ -76,6 +119,7 @@ class LegacyComicRepository {
     );
   }
 
+  @override
   Future<int> restoreBikaDownloads(List<Map<String, dynamic>> rows) {
     return _insertLegacyRows(
       'BikaComicDownload',
@@ -98,6 +142,7 @@ class LegacyComicRepository {
     );
   }
 
+  @override
   Future<int> restoreJmFavorites(List<Map<String, dynamic>> rows) {
     return _insertLegacyRows(
       'JmFavorite',
@@ -108,6 +153,7 @@ class LegacyComicRepository {
     );
   }
 
+  @override
   Future<int> restoreJmHistories(List<Map<String, dynamic>> rows) {
     return _insertLegacyRows(
       'JmHistory',
@@ -118,6 +164,7 @@ class LegacyComicRepository {
     );
   }
 
+  @override
   Future<int> restoreJmDownloads(List<Map<String, dynamic>> rows) {
     return _insertLegacyRows(
       'JmDownload',

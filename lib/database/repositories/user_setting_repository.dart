@@ -4,11 +4,24 @@ import 'package:zephyr/database/db.dart';
 import 'package:zephyr/database/db_read.dart';
 import 'package:zephyr/object_box/model.dart';
 
-class UserSettingRepository {
+/// 全局设置仓库：`UserSetting` 恒为单行（id = 1）。
+abstract interface class UserSettingRepository {
+  Future<UserSetting?> get();
+
+  Future<UserSetting> getOrCreate();
+
+  Future<void> put(UserSetting setting);
+
+  Future<String?> getGlobalSettingData();
+
+  Future<void> putGlobalSettingData(String data);
+}
+
+class SqliteUserSettingRepository implements UserSettingRepository {
   final BreezeDatabase db;
   Future<void> _writeChain = Future<void>.value();
 
-  UserSettingRepository(this.db);
+  SqliteUserSettingRepository(this.db);
 
   Future<T> _enqueueWrite<T>(Future<T> Function() action) {
     final next = _writeChain.then((_) => action());
@@ -16,12 +29,14 @@ class UserSettingRepository {
     return next;
   }
 
+  @override
   Future<UserSetting?> get() => runDbRead(
     db,
     sql: 'SELECT * FROM "UserSetting" WHERE "id" = 1 LIMIT 1',
     decode: _decodeFirst,
   );
 
+  @override
   Future<UserSetting> getOrCreate() async {
     final existing = await get();
     if (existing != null) return existing;
@@ -30,6 +45,7 @@ class UserSettingRepository {
     return setting;
   }
 
+  @override
   Future<void> put(UserSetting setting) {
     if (db.inTransaction) return _doPut(setting);
     return _enqueueWrite(() => _doPut(setting));
@@ -54,12 +70,14 @@ class UserSettingRepository {
     );
   }
 
+  @override
   Future<String?> getGlobalSettingData() => runDbRead(
     db,
     sql: 'SELECT "globalSettingData" FROM "UserSetting" WHERE "id" = 1',
     decode: _decodeGlobalSettingData,
   );
 
+  @override
   Future<void> putGlobalSettingData(String data) {
     if (db.inTransaction) return _doPutGlobalSettingData(data);
     return _enqueueWrite(() => _doPutGlobalSettingData(data));

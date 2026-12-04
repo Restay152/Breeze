@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as p;
-import 'package:zephyr/page/setting/data_backup/backup_restore.dart';
+import 'package:zephyr/network/sync/sync_device_id.dart';
 import 'package:zephyr/service/update/check_update.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -206,12 +206,11 @@ Future<void> applyBreezeBackupImport(BackupConfig config) async {
     // 已下载文件变成“孤儿文件”。整段读写放在 worker 池：备份 JSON 的
     // 解码与逐表 fromJson/写入都不占 UI isolate。
     final objectBoxFile = File(p.join(config.extractDir, 'objectbox.json'));
-    final task = RestoreBackupTask(
-      handle: database.db.handle,
+    final restoredGlobal = await database.restoreBackupData(
       dataJsonPath: await objectBoxFile.exists() ? objectBoxFile.path : null,
       includeDownloads: includeDownloads,
+      deviceId: syncDeviceId,
     );
-    final restoredGlobal = await importBackupData(task);
     if (restoredGlobal != null) {
       _applyRestoredGlobalSetting(restoredGlobal);
     }

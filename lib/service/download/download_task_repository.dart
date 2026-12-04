@@ -4,7 +4,6 @@ import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/download/models/download_chapter.dart';
 import 'package:zephyr/service/download/download_chapter_isolate.dart';
 import 'package:zephyr/service/download/models/download_task_json.dart';
-import 'package:zephyr/util/async/worker_pool.dart';
 
 /// DownloadTask 的唯一读写入口。
 ///
@@ -141,17 +140,15 @@ class DownloadTaskRepository {
     bool fallbackFirst = false,
     bool includeRecord = false,
   }) {
-    final handle = database.db.handle;
-    return runInIsolate(
-      lookupDownloadedChapterInIsolate,
-      DownloadChapterLookupTask(
-        handle: handle,
-        downloadKey: buildDownloadTaskKey(from, comicId),
-        chapterKeys: chapterKeys,
-        order: order,
-        fallbackFirst: fallbackFirst,
-        includeRecord: includeRecord,
-      ),
+    final task = DownloadChapterLookupTask(
+      downloadKey: buildDownloadTaskKey(from, comicId),
+      chapterKeys: chapterKeys,
+      order: order,
+      fallbackFirst: fallbackFirst,
+      includeRecord: includeRecord,
+    );
+    return database.runInIsolateWithDb(
+      (db) => lookupDownloadedChapterInIsolate(db, task),
     );
   }
 
@@ -164,14 +161,11 @@ class DownloadTaskRepository {
     required String from,
     required String comicId,
   }) {
-    final handle = database.db.handle;
-    return runInWorker(
-      () => readDownloadedChapterIdsInWorker(
-        DownloadChapterIdsTask(
-          handle: handle,
-          downloadKey: buildDownloadTaskKey(from, comicId),
-        ),
-      ),
+    final task = DownloadChapterIdsTask(
+      downloadKey: buildDownloadTaskKey(from, comicId),
+    );
+    return database.runInWorkerWithDb(
+      (db) => readDownloadedChapterIdsInWorker(db, task),
     );
   }
 
@@ -181,7 +175,7 @@ class DownloadTaskRepository {
     required String comicId,
   }) async* {
     yield await downloadedChapterIds(from: from, comicId: comicId);
-    yield* database.db.changes
+    yield* database.changes
         .where(
           (tables) => tables.contains(UnifiedComicDownloadRepository.table),
         )

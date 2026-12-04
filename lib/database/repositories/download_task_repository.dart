@@ -71,13 +71,56 @@ const _linkUpsert =
     '"comicUniqueKey"=excluded."comicUniqueKey",'
     '"folderSyncId"=excluded."folderSyncId"';
 
-class DownloadTaskRepository {
-  final BreezeDatabase db;
-
-  const DownloadTaskRepository(this.db);
-
+/// 下载任务仓库。
+abstract interface class DownloadTaskRepository {
+  /// 数据表名（表变更流按它过滤）。
   static const String table = 'DownloadTask';
 
+  Future<DownloadTask?> getById(int id);
+
+  Future<List<DownloadTask>> getAll();
+
+  Future<List<DownloadTask>> listIncomplete();
+
+  Future<List<DownloadTask>> listCompleted();
+
+  Future<List<DownloadTask>> listByComicId(String comicId);
+
+  Future<int> count();
+
+  Future<int> countIncomplete();
+
+  Future<int> put(DownloadTask value);
+
+  Future<List<int>> putMany(List<DownloadTask> values);
+
+  Future<int> removeById(int id);
+
+  Future<int> removeByIds(List<int> ids);
+
+  Future<int> removeAll();
+
+  /// 单事务：写下载记录 + 下载书架根链接。
+  Future<int> saveDownloadRecordWithRootLink({
+    required UnifiedComicDownload record,
+    required String linkUniqueKey,
+    required String linkComicKey,
+    required String deviceId,
+  });
+
+  Stream<List<DownloadTask>> watchIncomplete();
+
+  Stream<List<DownloadTask>> watchCompleted();
+}
+
+class SqliteDownloadTaskRepository implements DownloadTaskRepository {
+  final BreezeDatabase db;
+
+  const SqliteDownloadTaskRepository(this.db);
+
+  static const String table = DownloadTaskRepository.table;
+
+  @override
   Future<DownloadTask?> getById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "DownloadTask" WHERE "id" = ? LIMIT 1',
@@ -85,24 +128,28 @@ class DownloadTaskRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<List<DownloadTask>> getAll() => runDbRead(
     db,
     sql: 'SELECT * FROM "DownloadTask" ORDER BY "id"',
     decode: _decodeAll,
   );
 
+  @override
   Future<List<DownloadTask>> listIncomplete() => runDbRead(
     db,
     sql: 'SELECT * FROM "DownloadTask" WHERE "isCompleted" = 0 ORDER BY "id"',
     decode: _decodeAll,
   );
 
+  @override
   Future<List<DownloadTask>> listCompleted() => runDbRead(
     db,
     sql: 'SELECT * FROM "DownloadTask" WHERE "isCompleted" = 1 ORDER BY "id"',
     decode: _decodeAll,
   );
 
+  @override
   Future<List<DownloadTask>> listByComicId(String comicId) => runDbRead(
     db,
     sql: 'SELECT * FROM "DownloadTask" WHERE "comicId" = ? ORDER BY "id"',
@@ -110,6 +157,7 @@ class DownloadTaskRepository {
     decode: _decodeAll,
   );
 
+  @override
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "DownloadTask"',
@@ -117,12 +165,14 @@ class DownloadTaskRepository {
   );
 
   /// 未完成任务数（`isCompleted = 0`），下载队列长度用。
+  @override
   Future<int> countIncomplete() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "DownloadTask" WHERE "isCompleted" = 0',
     decode: countFromRows,
   );
 
+  @override
   Future<int> put(DownloadTask value) async {
     if (value.id > 0) {
       await db.execute(_taskUpsert, _params(value, includeId: true));
@@ -136,6 +186,7 @@ class DownloadTaskRepository {
     return value.id;
   }
 
+  @override
   Future<List<int>> putMany(List<DownloadTask> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -147,6 +198,7 @@ class DownloadTaskRepository {
     });
   }
 
+  @override
   Future<int> removeById(int id) async {
     final result = await db.execute(
       'DELETE FROM "DownloadTask" WHERE "id" = ?',
@@ -155,6 +207,7 @@ class DownloadTaskRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeByIds(List<int> ids) async {
     if (ids.isEmpty) return 0;
     final marks = List.filled(ids.length, '?').join(',');
@@ -165,6 +218,7 @@ class DownloadTaskRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeAll() async {
     final result = await db.execute('DELETE FROM "DownloadTask"');
     return result.changes;
@@ -176,6 +230,7 @@ class DownloadTaskRepository {
   /// 下载，链接写成功但记录缺失则是悬空链接。旧实现靠同一个 ObjectBox
   /// 事务保证，这里用 [BreezeDatabase.transaction] 等价替换。
   /// 链接已存在且未软删除时不动它（与 `ComicLinkService.addComic` 一致）。
+  @override
   Future<int> saveDownloadRecordWithRootLink({
     required UnifiedComicDownload record,
     required String linkUniqueKey,
@@ -240,6 +295,7 @@ class DownloadTaskRepository {
     });
   }
 
+  @override
   Stream<List<DownloadTask>> watchIncomplete() async* {
     yield await listIncomplete();
     yield* db.changes
@@ -247,6 +303,7 @@ class DownloadTaskRepository {
         .asyncMap((_) => listIncomplete());
   }
 
+  @override
   Stream<List<DownloadTask>> watchCompleted() async* {
     yield await listCompleted();
     yield* db.changes

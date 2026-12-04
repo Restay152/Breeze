@@ -32,13 +32,36 @@ const _followUpsert =
     '"schemaVersion"=excluded."schemaVersion",'
     '"detectedChapterTitle"=excluded."detectedChapterTitle"';
 
-class ComicFollowRepository {
-  final BreezeDatabase db;
-
-  const ComicFollowRepository(this.db);
-
+/// 追更仓库。
+abstract interface class ComicFollowRepository {
+  /// 数据表名（表变更流按它过滤）。
   static const String table = 'ComicFollow';
 
+  Future<ComicFollow?> getById(int id);
+
+  Future<ComicFollow?> getByKey(String uniqueKey);
+
+  Future<List<ComicFollow>> getAll();
+
+  Future<List<ComicFollow>> listActive();
+
+  Future<int> count();
+
+  Future<int> put(ComicFollow value);
+
+  Future<List<int>> putMany(List<ComicFollow> values);
+
+  Future<int> removeAll();
+}
+
+class SqliteComicFollowRepository implements ComicFollowRepository {
+  final BreezeDatabase db;
+
+  const SqliteComicFollowRepository(this.db);
+
+  static const String table = ComicFollowRepository.table;
+
+  @override
   Future<ComicFollow?> getById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicFollow" WHERE "id" = ? LIMIT 1',
@@ -46,6 +69,7 @@ class ComicFollowRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<ComicFollow?> getByKey(String uniqueKey) => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicFollow" WHERE "uniqueKey" = ? LIMIT 1',
@@ -53,12 +77,14 @@ class ComicFollowRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<List<ComicFollow>> getAll() => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicFollow" ORDER BY "id"',
     decode: _decodeAll,
   );
 
+  @override
   Future<List<ComicFollow>> listActive() => runDbRead(
     db,
     sql:
@@ -67,12 +93,14 @@ class ComicFollowRepository {
     decode: _decodeAll,
   );
 
+  @override
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "ComicFollow"',
     decode: countFromRows,
   );
 
+  @override
   Future<int> put(ComicFollow value) async {
     if (value.id > 0) {
       await db.execute(_followUpsert, _params(value, includeId: true));
@@ -86,6 +114,7 @@ class ComicFollowRepository {
     return value.id;
   }
 
+  @override
   Future<List<int>> putMany(List<ComicFollow> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -97,6 +126,7 @@ class ComicFollowRepository {
     });
   }
 
+  @override
   Future<int> removeAll() async {
     final result = await db.execute('DELETE FROM "ComicFollow"');
     return result.changes;

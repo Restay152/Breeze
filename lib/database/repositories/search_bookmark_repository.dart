@@ -24,13 +24,34 @@ const _bookmarkUpsert =
     '"anchorPage"=excluded."anchorPage","createdAt"=excluded."createdAt",'
     '"updatedAt"=excluded."updatedAt","anchorIndex"=excluded."anchorIndex"';
 
-class SearchBookmarkRepository {
-  final BreezeDatabase db;
-
-  const SearchBookmarkRepository(this.db);
-
+/// 搜索书签仓库。
+abstract interface class SearchBookmarkRepository {
+  /// 数据表名（表变更流按它过滤）。
   static const String table = 'SearchBookmark';
 
+  Future<SearchBookmark?> getById(int id);
+
+  Future<SearchBookmark?> getByKey(String uniqueKey);
+
+  Future<List<SearchBookmark>> getAll();
+
+  Future<int> count();
+
+  Future<int> put(SearchBookmark value);
+
+  Future<int> removeById(int id);
+
+  Future<int> removeAll();
+}
+
+class SqliteSearchBookmarkRepository implements SearchBookmarkRepository {
+  final BreezeDatabase db;
+
+  const SqliteSearchBookmarkRepository(this.db);
+
+  static const String table = SearchBookmarkRepository.table;
+
+  @override
   Future<SearchBookmark?> getById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "SearchBookmark" WHERE "id" = ? LIMIT 1',
@@ -38,6 +59,7 @@ class SearchBookmarkRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<SearchBookmark?> getByKey(String uniqueKey) => runDbRead(
     db,
     sql: 'SELECT * FROM "SearchBookmark" WHERE "uniqueKey" = ? LIMIT 1',
@@ -45,6 +67,7 @@ class SearchBookmarkRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<List<SearchBookmark>> getAll() => runDbRead(
     db,
     sql:
@@ -53,12 +76,14 @@ class SearchBookmarkRepository {
     decode: _decodeAll,
   );
 
+  @override
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "SearchBookmark"',
     decode: countFromRows,
   );
 
+  @override
   Future<int> put(SearchBookmark value) async {
     if (value.id > 0) {
       await db.execute(_bookmarkUpsert, _params(value, includeId: true));
@@ -72,6 +97,7 @@ class SearchBookmarkRepository {
     return value.id;
   }
 
+  @override
   Future<int> removeById(int id) async {
     final result = await db.execute(
       'DELETE FROM "SearchBookmark" WHERE "id" = ?',
@@ -80,6 +106,7 @@ class SearchBookmarkRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeAll() async {
     final result = await db.execute('DELETE FROM "SearchBookmark"');
     return result.changes;

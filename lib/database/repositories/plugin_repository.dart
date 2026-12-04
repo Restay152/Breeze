@@ -57,15 +57,75 @@ const _pluginConfigUpsert =
     'ON CONFLICT("id") DO UPDATE SET '
     '"name"=excluded."name","config"=excluded."config"';
 
-class PluginRepository {
-  final BreezeDatabase db;
-
-  const PluginRepository(this.db);
-
+/// 插件元数据与配置仓库。
+abstract interface class PluginRepository {
+  /// 插件元数据表名（表变更流按它过滤）。
   static const String infoTable = 'PluginInfo';
+
+  /// 插件配置表名（表变更流按它过滤）。
   static const String configTable = 'PluginConfig';
 
+  Future<List<PluginInfo>> listInfos();
+
+  Future<List<PluginInfo>> listInfosWithScripts();
+
+  Future<PluginInfo?> getInfoById(int id);
+
+  Future<PluginInfo?> getInfoByUuid(String uuid);
+
+  Future<PluginInfo?> getInfoWithScriptByUuid(String uuid);
+
+  Future<String> getScriptByUuid(String uuid);
+
+  Future<String> getScriptRevisionByUuid(String uuid);
+
+  Future<List<PluginInfo>> listDeletedInfos();
+
+  Future<int> putInfo(PluginInfo value);
+
+  Future<int> putInfoWithScript(PluginInfo value);
+
+  Future<List<int>> putInfos(List<PluginInfo> values);
+
+  Future<List<int>> putInfosWithScripts(List<PluginInfo> values);
+
+  Future<int> putScript(String uuid, String originScript);
+
+  Future<int> removeScriptByUuid(String uuid);
+
+  Future<int> removeInfoById(int id);
+
+  Future<int> removeInfosByIds(List<int> ids);
+
+  Future<int> removeAllInfos();
+
+  Future<List<PluginConfig>> listConfigs();
+
+  Future<PluginConfig?> getConfigById(int id);
+
+  Future<PluginConfig?> getConfigByName(String name);
+
+  Future<int> putConfig(PluginConfig value);
+
+  Future<List<int>> putConfigs(List<PluginConfig> values);
+
+  Future<int> removeConfigByIds(List<int> ids);
+
+  Future<int> removeConfigByName(String name);
+
+  Future<int> removeAllConfigs();
+}
+
+class SqlitePluginRepository implements PluginRepository {
+  final BreezeDatabase db;
+
+  const SqlitePluginRepository(this.db);
+
+  static const String infoTable = PluginRepository.infoTable;
+  static const String configTable = PluginRepository.configTable;
+
   /// 只读元数据，不 JOIN 脚本表。列表、排序、启用状态等 UI 查询走这里。
+  @override
   Future<List<PluginInfo>> listInfos() => runDbRead(
     db,
     sql: 'SELECT $_pluginInfoColumns FROM "PluginInfo" ORDER BY "id"',
@@ -76,12 +136,14 @@ class PluginRepository {
   ///
   /// 脚本是大字段（单个可达数百 KB），整条查询放进后台 isolate，
   /// 行解码不占 UI isolate；已在后台 isolate 内时直接执行。
+  @override
   Future<List<PluginInfo>> listInfosWithScripts() => runDbReadInWorker(
     db,
     sql: '$_pluginInfoWithScriptSelect ORDER BY i."id"',
     decode: _decodeInfos,
   );
 
+  @override
   Future<PluginInfo?> getInfoById(int id) => runDbRead(
     db,
     sql: 'SELECT $_pluginInfoColumns FROM "PluginInfo" WHERE "id" = ? LIMIT 1',
@@ -89,6 +151,7 @@ class PluginRepository {
     decode: _decodeInfoFirst,
   );
 
+  @override
   Future<PluginInfo?> getInfoByUuid(String uuid) => runDbRead(
     db,
     sql:
@@ -99,6 +162,7 @@ class PluginRepository {
   );
 
   /// 元数据 + 脚本；仅在需要执行/比较脚本时使用。
+  @override
   Future<PluginInfo?> getInfoWithScriptByUuid(String uuid) => runDbReadInWorker(
     db,
     sql: '$_pluginInfoWithScriptSelect WHERE i."uuid" = ? LIMIT 1',
@@ -109,6 +173,7 @@ class PluginRepository {
   /// 按 uuid 读取脚本；不存在或为空时返回空串。
   ///
   /// 脚本是大字段，读取与行解码放进后台 isolate。
+  @override
   Future<String> getScriptByUuid(String uuid) => runDbReadInWorker(
     db,
     sql: 'SELECT "originScript" FROM "PluginScript" WHERE "uuid" = ? LIMIT 1',
@@ -117,6 +182,7 @@ class PluginRepository {
   );
 
   /// 当前脚本 revision；字节码缓存按它命名，脚本一变 revision 就变。
+  @override
   Future<String> getScriptRevisionByUuid(String uuid) => runDbRead(
     db,
     sql: 'SELECT "revision" FROM "PluginScript" WHERE "uuid" = ? LIMIT 1',
@@ -124,6 +190,7 @@ class PluginRepository {
     decode: _decodeRevision,
   );
 
+  @override
   Future<List<PluginInfo>> listDeletedInfos() => runDbRead(
     db,
     sql:
@@ -133,6 +200,7 @@ class PluginRepository {
   );
 
   /// 只写元数据，不触碰 [PluginScript]；用于启用状态、getInfo 缓存等更新。
+  @override
   Future<int> putInfo(PluginInfo value) async {
     if (value.id > 0) {
       await db.execute(_pluginInfoUpsert, _infoParams(value, includeId: true));
@@ -147,6 +215,7 @@ class PluginRepository {
   }
 
   /// 元数据 + 脚本一起写；安装、更新、恢复等场景使用。
+  @override
   Future<int> putInfoWithScript(PluginInfo value) {
     return db.transaction((tx) async {
       final id = await _putInfoInTx(tx, value);
@@ -161,6 +230,7 @@ class PluginRepository {
   }
 
   /// 只写元数据；脚本保持不变。
+  @override
   Future<List<int>> putInfos(List<PluginInfo> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -173,6 +243,7 @@ class PluginRepository {
   }
 
   /// 元数据 + 脚本一起写；同步、备份恢复等场景使用。
+  @override
   Future<List<int>> putInfosWithScripts(List<PluginInfo> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -190,6 +261,7 @@ class PluginRepository {
     });
   }
 
+  @override
   Future<int> putScript(String uuid, String originScript) async {
     if (originScript.trim().isEmpty) {
       return removeScriptByUuid(uuid);
@@ -203,11 +275,13 @@ class PluginRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeScriptByUuid(String uuid) async {
     final result = await db.execute(_pluginScriptDelete, <Object?>[uuid]);
     return result.changes;
   }
 
+  @override
   Future<int> removeInfoById(int id) async {
     return db.transaction((tx) async {
       await tx.execute(
@@ -223,6 +297,7 @@ class PluginRepository {
     });
   }
 
+  @override
   Future<int> removeInfosByIds(List<int> ids) async {
     if (ids.isEmpty) return 0;
     final marks = List.filled(ids.length, '?').join(',');
@@ -240,6 +315,7 @@ class PluginRepository {
     });
   }
 
+  @override
   Future<int> removeAllInfos() async {
     return db.transaction((tx) async {
       await tx.execute('DELETE FROM "PluginScript"');
@@ -248,12 +324,14 @@ class PluginRepository {
     });
   }
 
+  @override
   Future<List<PluginConfig>> listConfigs() => runDbRead(
     db,
     sql: 'SELECT * FROM "PluginConfig" ORDER BY "id"',
     decode: _decodeConfigs,
   );
 
+  @override
   Future<PluginConfig?> getConfigById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "PluginConfig" WHERE "id" = ? LIMIT 1',
@@ -261,6 +339,7 @@ class PluginRepository {
     decode: _decodeConfigFirst,
   );
 
+  @override
   Future<PluginConfig?> getConfigByName(String name) => runDbRead(
     db,
     sql: 'SELECT * FROM "PluginConfig" WHERE "name" = ? LIMIT 1',
@@ -268,6 +347,7 @@ class PluginRepository {
     decode: _decodeConfigFirst,
   );
 
+  @override
   Future<int> putConfig(PluginConfig value) async {
     if (value.id > 0) {
       await db.execute(_pluginConfigUpsert, <Object?>[
@@ -285,6 +365,7 @@ class PluginRepository {
     return value.id;
   }
 
+  @override
   Future<List<int>> putConfigs(List<PluginConfig> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -296,6 +377,7 @@ class PluginRepository {
     });
   }
 
+  @override
   Future<int> removeConfigByIds(List<int> ids) async {
     if (ids.isEmpty) return 0;
     final marks = List.filled(ids.length, '?').join(',');
@@ -306,6 +388,7 @@ class PluginRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeConfigByName(String name) async {
     final result = await db.execute(
       'DELETE FROM "PluginConfig" WHERE "name" = ?',
@@ -314,6 +397,7 @@ class PluginRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeAllConfigs() async {
     final result = await db.execute('DELETE FROM "PluginConfig"');
     return result.changes;

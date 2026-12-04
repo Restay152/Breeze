@@ -5,7 +5,6 @@ import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/bookshelf/method/shelf_load_isolate.dart';
 import 'package:zephyr/page/bookshelf/models/shelf_page_mode.dart';
-import 'package:zephyr/util/async/worker_pool.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_info.dart';
 import 'package:zephyr/page/bookshelf/service/comic_folder_service.dart';
 import 'package:zephyr/page/bookshelf/service/comic_link_service.dart';
@@ -69,7 +68,6 @@ class FolderShelfBloc extends Bloc<FolderShelfEvent, FolderShelfState> {
       final search = event.search ?? state.search;
       // 任务对象必须在 UI isolate 构造：worker 里没有全局 database。
       final task = ShelfLoadTask(
-        handle: database.db.handle,
         mode: state.mode.name,
         currentPath: currentPath,
         hideFolders: hideFolders,
@@ -78,7 +76,9 @@ class FolderShelfBloc extends Bloc<FolderShelfEvent, FolderShelfState> {
         sources: search?.sources ?? const <String>[],
         limit: shelfPageSize(state.mode),
       );
-      final result = await runInIsolate(loadShelfInIsolate, task);
+      final result = await database.runInIsolateWithDb(
+        (db) => loadShelfInIsolate(db, task),
+      );
       emit(
         state.copyWith(
           folders: result.folders,
@@ -123,7 +123,6 @@ class FolderShelfBloc extends Bloc<FolderShelfEvent, FolderShelfState> {
     try {
       // 任务对象必须在 UI isolate 构造：worker 里没有全局 database。
       final task = ShelfLoadTask(
-        handle: database.db.handle,
         mode: mode.name,
         currentPath: currentPath,
         hideFolders: hideFolders,
@@ -133,7 +132,9 @@ class FolderShelfBloc extends Bloc<FolderShelfEvent, FolderShelfState> {
         offset: offset,
         limit: shelfPageSize(mode),
       );
-      final result = await runInIsolate(loadShelfInIsolate, task);
+      final result = await database.runInIsolateWithDb(
+        (db) => loadShelfInIsolate(db, task),
+      );
       if (isClosed) return;
       // 加载期间发生了刷新/切目录/换排序/切平铺：丢弃这一页。
       if (state.nextOffset != offset ||

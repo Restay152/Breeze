@@ -2,60 +2,35 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/database/database.dart';
-import 'package:zephyr/network/sync/sync_device_id.dart';
+import 'package:zephyr/database/sqlite_database.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/object_box/model_json_codec.dart';
-import 'package:zephyr/util/async/worker_pool.dart';
-import 'package:zephyr/util/rust/rust_loader.dart';
 
-/// 备份导入任务：只带可跨 isolate 传递的参数。
-class RestoreBackupTask {
-  const RestoreBackupTask({
-    required this.handle,
-    required this.dataJsonPath,
-    required this.includeDownloads,
-  });
-
-  final int handle;
-
-  /// 备份内的 objectbox.json（历史文件名）路径；备份没有该文件时为 null。
-  final String? dataJsonPath;
-
-  /// 备份是否包含下载文件；不包含时保留下载记录。
-  final bool includeDownloads;
-}
-
-/// 恢复备份数据：读 JSON、清库、恢复全部表，整体在 worker 池内完成。
+/// 在当前 isolate 内执行备份导入：单事务内清库并恢复全部表，失败回滚保留导入前数据。
 ///
-/// 全库 JSON 解码与逐表 fromJson/写入都很重，放 UI isolate 会明显卡顿；
-/// 已在 worker 内时直接执行，不重复入池。
-Future<GlobalSettingState?> importBackupData(RestoreBackupTask task) {
-  return runInWorker(() => _importBackupDataInWorker(task));
-}
-
-/// 单事务：读备份 JSON → 清库 → 恢复全部表，失败回滚保留导入前数据。
-Future<GlobalSettingState?> _importBackupDataInWorker(
-  RestoreBackupTask task,
-) async {
-  await initRustLib();
-  final db = Database.fromHandle(task.handle);
-  final path = task.dataJsonPath;
-  final json = path == null
+/// 供 [SqliteDatabase.restoreBackupData] 在 worker 池内调用。
+Future<GlobalSettingState?> restoreBackupDataInTransaction(
+  SqlDatabase db, {
+  required String? dataJsonPath,
+  required bool includeDownloads,
+  required String deviceId,
+}) async {
+  final json = dataJsonPath == null
       ? null
       : Map<String, dynamic>.from(
-          jsonDecode(File(path).readAsStringSync()) as Map,
+          jsonDecode(File(dataJsonPath).readAsStringSync()) as Map,
         );
 
   GlobalSettingState? restoredGlobal;
   await db.transaction((_) async {
-    final preserveDownloads = !task.includeDownloads;
+    final preserveDownloads = !includeDownloads;
     await _clearAllData(db, preserveDownloads: preserveDownloads);
     if (json != null) {
       restoredGlobal = await _restoreAllData(
         db,
         json,
         preserveDownloads: preserveDownloads,
+        deviceId: deviceId,
       );
     }
   });
@@ -69,7 +44,7 @@ Future<GlobalSettingState?> _importBackupDataInWorker(
 ///
 /// 下载任务在任何情况下都不会被导入，因此下载任务表总是被清空。
 Future<void> _clearAllData(
-  Database db, {
+  SqlDatabase db, {
   bool preserveDownloads = false,
 }) async {
   await db.legacy.clearBikaHistories();
@@ -119,14 +94,14 @@ Map<String, dynamic> _withDefaultId(Map<String, dynamic> json) {
 /// 旧 Bika/Jm 表通过 [LegacyComicRepository] 的显式插入方法恢复（备份 JSON
 /// 是模型形态：日期为 ISO 字符串、列表为数组、布尔为 bool）。
 ///
-/// 对于 ComicFolder / ComicLink，还会用当前设备的 syncDeviceId 对
+/// 对于 ComicFolder / ComicLink，还会用当前设备的 [deviceId] 对
 /// 导入后同步前给版本向量做一次 bump，避免不同设备的计数冲突。
 Future<GlobalSettingState?> _restoreAllData(
-  Database db,
+  SqlDatabase db,
   Map<String, dynamic> json, {
   required bool preserveDownloads,
+  required String deviceId,
 }) async {
-  final currentDeviceId = syncDeviceId;
   GlobalSettingState? restoredGlobal;
 
   List<Map<String, dynamic>> rowsOf(String key) {
@@ -193,10 +168,7 @@ Future<GlobalSettingState?> _restoreAllData(
     'comicFolder',
     (j) {
       final folder = ComicFolder.fromJson(j);
-      folder.versionVector = bumpVersionVector(
-        folder.versionVector,
-        currentDeviceId,
-      );
+      folder.versionVector = bumpVersionVector(folder.versionVector, deviceId);
       return folder;
     },
     db.folders.putMany,
@@ -208,10 +180,7 @@ Future<GlobalSettingState?> _restoreAllData(
     'comicLink',
     (j) {
       final link = ComicLink.fromJson(j);
-      link.versionVector = bumpVersionVector(
-        link.versionVector,
-        currentDeviceId,
-      );
+      link.versionVector = bumpVersionVector(link.versionVector, deviceId);
       return link;
     },
     db.links.putMany,
@@ -246,7 +215,7 @@ Future<GlobalSettingState?> _restoreAllData(
 /// 导入是整包覆盖：备份里的全局设置原样写回，不与当前设备做任何合并，
 /// 也不修改备份里的设置项修改时间。
 Future<GlobalSettingState?> _restoreUserSetting(
-  Database db,
+  SqlDatabase db,
   List<dynamic>? list,
 ) async {
   if (list == null || list.isEmpty) return null;

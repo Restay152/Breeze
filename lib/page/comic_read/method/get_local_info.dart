@@ -1,7 +1,6 @@
 import 'package:zephyr/main.dart';
 import 'package:zephyr/page/comic_read/model/normal_comic_ep_info.dart';
 import 'package:zephyr/service/download/download_chapter_isolate.dart';
-import 'package:zephyr/util/async/worker_pool.dart';
 
 /// 读取本地（已下载）章节的图片列表。
 ///
@@ -12,14 +11,12 @@ Future<NormalComicEpInfo> getPluginInfoFromLocal(
   String comicId,
   int epsId,
 ) {
-  final handle = database.db.handle;
-  return runInIsolate(
-    readLocalChapterInIsolate,
-    LocalChapterReadTask(
-      handle: handle,
-      pluginId: pluginId,
-      comicId: comicId,
-      epsId: epsId,
-    ),
+  final task = LocalChapterReadTask(
+    pluginId: pluginId,
+    comicId: comicId,
+    epsId: epsId,
+  );
+  return database.runInIsolateWithDb(
+    (db) => readLocalChapterInIsolate(db, task),
   );
 }

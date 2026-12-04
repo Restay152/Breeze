@@ -137,11 +137,9 @@ class ComicSyncCore {
   }
 
   static Future<List<int>> buildCompressedPayload({String passphrase = ''}) {
-    final handle = database.db.handle;
-    return runInIsolate(_buildCompressedPayloadInWorker, (
-      handle: handle,
-      passphrase: passphrase,
-    ));
+    return database.runInIsolateWithDb(
+      (db) => _buildCompressedPayload(db, passphrase: passphrase),
+    );
   }
 
   static Future<List<int>> _buildCompressedPayload(
@@ -299,12 +297,21 @@ class ComicSyncCore {
     Database database,
     Map<String, dynamic> data,
   ) {
-    final task = _SyncMergeTask(
-      handle: database.db.handle,
-      data: data,
-      deviceId: syncDeviceId,
+    final deviceId = syncDeviceId;
+    return database.runInWorkerWithDb(
+      (db) => _mergeUnifiedDataInWorker(db, data, deviceId),
     );
-    return runInWorker(() => _mergeUnifiedDataInWorker(task));
+  }
+
+  static Future<int> _mergeUnifiedDataInWorker(
+    Database db,
+    Map<String, dynamic> data,
+    String deviceId,
+  ) {
+    // 合并冲突会按设备 ID 提升版本向量；worker isolate 没有主 isolate 的
+    // Dart 侧缓存，这里显式继承任务携带的值，避免退化成 device_default。
+    syncDeviceId = deviceId;
+    return _mergeUnifiedData(db, data);
   }
 
   static Future<int> _mergeUnifiedData(
@@ -475,37 +482,15 @@ class ComicSyncCore {
       item.id = 0;
     }
 
-    await database.transaction((_) async {
-      await database.favorites.removeAll();
-      await database.histories.removeAll();
-      await database.follows.removeAll();
-      await database.folders.removeAll();
-      await database.links.removeAll();
-      await database.readPreferences.removeAll();
-      await database.readChapters.removeAll();
-
-      if (mergedFavorites.isNotEmpty) {
-        await database.favorites.putMany(mergedFavorites);
-      }
-      if (mergedHistories.isNotEmpty) {
-        await database.histories.putMany(mergedHistories);
-      }
-      if (mergedFollows.isNotEmpty) {
-        await database.follows.putMany(mergedFollows);
-      }
-      if (mergedReadPreferences.isNotEmpty) {
-        await database.readPreferences.putMany(mergedReadPreferences);
-      }
-      if (mergedReadChapters.isNotEmpty) {
-        await database.readChapters.putMany(mergedReadChapters);
-      }
-      if (mergedFolders.isNotEmpty) {
-        await database.folders.putMany(mergedFolders);
-      }
-      if (mergedLinks.isNotEmpty) {
-        await database.links.putMany(mergedLinks);
-      }
-    });
+    await database.replaceSyncedComicData(
+      favorites: mergedFavorites,
+      histories: mergedHistories,
+      follows: mergedFollows,
+      readPreferences: mergedReadPreferences,
+      readChapters: mergedReadChapters,
+      folders: mergedFolders,
+      links: mergedLinks,
+    );
 
     return mergedFavorites.length +
         mergedHistories.length +
@@ -1475,39 +1460,6 @@ class _RemoteFileData {
 
   final String path;
   final List<int> bytes;
-}
-
-class _SyncMergeTask {
-  const _SyncMergeTask({
-    required this.handle,
-    required this.data,
-    required this.deviceId,
-  });
-
-  final int handle;
-  final Map<String, dynamic> data;
-  final String deviceId;
-}
-
-Future<List<int>> _buildCompressedPayloadInWorker(
-  ({int handle, String passphrase}) task,
-) async {
-  await initRustLib();
-  return ComicSyncCore._buildCompressedPayload(
-    Database.fromHandle(task.handle),
-    passphrase: task.passphrase,
-  );
-}
-
-Future<int> _mergeUnifiedDataInWorker(_SyncMergeTask task) async {
-  await initRustLib();
-  // 合并冲突会按设备 ID 提升版本向量；worker isolate 没有主 isolate 的
-  // Dart 侧缓存，这里显式继承任务携带的值，避免退化成 device_default。
-  syncDeviceId = task.deviceId;
-  return ComicSyncCore._mergeUnifiedData(
-    Database.fromHandle(task.handle),
-    task.data,
-  );
 }
 
 Future<Map<String, dynamic>> _decodeCompressedPayloadInWorker(

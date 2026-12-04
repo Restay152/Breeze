@@ -23,6 +23,9 @@ class DbWriteResult {
 }
 
 /// 打开一个 SQLite 文件。调用方负责执行 schema 与数据迁移 SQL。
+///
+/// 仅数据库层内部使用：业务代码通过 `Database` 网关与各领域仓库接口访问，
+/// 不会拿到连接句柄。
 class BreezeDatabase {
   final int handle;
 

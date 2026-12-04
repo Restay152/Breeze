@@ -24,13 +24,66 @@ const _folderUpsert =
     '"parentSyncId"=excluded."parentSyncId",'
     '"coverComicUniqueKey"=excluded."coverComicUniqueKey"';
 
-class ComicFolderRepository {
-  final BreezeDatabase db;
-
-  const ComicFolderRepository(this.db);
-
+/// 漫画文件夹仓库（收藏/历史/下载三套目录树共用一张表）。
+abstract interface class ComicFolderRepository {
+  /// 数据表名（表变更流按它过滤）。
   static const String table = 'ComicFolder';
 
+  Future<ComicFolder?> getById(int id);
+
+  Future<ComicFolder?> getByUniqueKey(String uniqueKey);
+
+  Future<ComicFolder?> getBySyncId(String syncId);
+
+  Future<List<ComicFolder>> getAll();
+
+  Future<List<ComicFolder>> listByType(
+    String typeData, {
+    bool ascending = true,
+  });
+
+  Future<List<ComicFolder>> listChildren(
+    String? parentSyncId,
+    String typeData, {
+    bool ascending = true,
+  });
+
+  /// 某类型下所有未软删除的文件夹，按 createdAt 排序。
+  Future<List<ComicFolder>> listActiveByType(
+    String typeData, {
+    bool ascending = false,
+  });
+
+  /// 某路径下未软删除的直接子文件夹，按 createdAt 排序。
+  Future<List<ComicFolder>> listActiveChildren(
+    String? parentSyncId,
+    String typeData, {
+    bool ascending = false,
+  });
+
+  Future<List<ComicFolder>> listBySyncIds(List<String> syncIds);
+
+  Future<int> count();
+
+  Future<int> put(ComicFolder value);
+
+  Future<List<int>> putMany(List<ComicFolder> values);
+
+  Future<int> removeById(int id);
+
+  Future<int> removeByType(String typeData);
+
+  Future<int> removeAll();
+}
+
+class SqliteComicFolderRepository implements ComicFolderRepository {
+  final BreezeDatabase db;
+
+  const SqliteComicFolderRepository(this.db);
+
+  static const String table = ComicFolderRepository.table;
+
+  @override
   Future<ComicFolder?> getById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicFolder" WHERE "id" = ? LIMIT 1',
@@ -38,6 +91,7 @@ class ComicFolderRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<ComicFolder?> getByUniqueKey(String uniqueKey) => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicFolder" WHERE "uniqueKey" = ? LIMIT 1',
@@ -45,6 +99,7 @@ class ComicFolderRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<ComicFolder?> getBySyncId(String syncId) => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicFolder" WHERE "syncId" = ? LIMIT 1',
@@ -52,12 +107,14 @@ class ComicFolderRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<List<ComicFolder>> getAll() => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicFolder" ORDER BY "id"',
     decode: _decodeAll,
   );
 
+  @override
   Future<List<ComicFolder>> listByType(
     String typeData, {
     bool ascending = true,
@@ -73,6 +130,7 @@ class ComicFolderRepository {
     );
   }
 
+  @override
   Future<List<ComicFolder>> listChildren(
     String? parentSyncId,
     String typeData, {
@@ -97,6 +155,7 @@ class ComicFolderRepository {
   }
 
   /// 某类型下所有未软删除的文件夹，按 createdAt 排序。
+  @override
   Future<List<ComicFolder>> listActiveByType(
     String typeData, {
     bool ascending = false,
@@ -114,6 +173,7 @@ class ComicFolderRepository {
   }
 
   /// 某路径下未软删除的直接子文件夹，按 createdAt 排序。
+  @override
   Future<List<ComicFolder>> listActiveChildren(
     String? parentSyncId,
     String typeData, {
@@ -138,6 +198,7 @@ class ComicFolderRepository {
     );
   }
 
+  @override
   Future<List<ComicFolder>> listBySyncIds(List<String> syncIds) async {
     if (syncIds.isEmpty) return const <ComicFolder>[];
     final marks = List.filled(syncIds.length, '?').join(',');
@@ -149,12 +210,14 @@ class ComicFolderRepository {
     );
   }
 
+  @override
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "ComicFolder"',
     decode: countFromRows,
   );
 
+  @override
   Future<int> put(ComicFolder value) async {
     if (value.id > 0) {
       await db.execute(_folderUpsert, _params(value, includeId: true));
@@ -168,6 +231,7 @@ class ComicFolderRepository {
     return value.id;
   }
 
+  @override
   Future<List<int>> putMany(List<ComicFolder> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -179,6 +243,7 @@ class ComicFolderRepository {
     });
   }
 
+  @override
   Future<int> removeById(int id) async {
     final result = await db.execute(
       'DELETE FROM "ComicFolder" WHERE "id" = ?',
@@ -187,6 +252,7 @@ class ComicFolderRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeByType(String typeData) async {
     final result = await db.execute(
       'DELETE FROM "ComicFolder" WHERE "typeData" = ?',
@@ -195,6 +261,7 @@ class ComicFolderRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeAll() async {
     final result = await db.execute('DELETE FROM "ComicFolder"');
     return result.changes;
@@ -257,13 +324,97 @@ const _linkUpsert =
     '"comicUniqueKey"=excluded."comicUniqueKey",'
     '"folderSyncId"=excluded."folderSyncId"';
 
-class ComicLinkRepository {
-  final BreezeDatabase db;
-
-  const ComicLinkRepository(this.db);
-
+/// 漫画链接仓库：把漫画挂进收藏/历史/下载文件夹。
+abstract interface class ComicLinkRepository {
+  /// 数据表名（表变更流按它过滤）。
   static const String table = 'ComicLink';
 
+  Future<ComicLink?> getById(int id);
+
+  Future<ComicLink?> getByUniqueKey(String uniqueKey);
+
+  Future<List<ComicLink>> getAll();
+
+  Future<List<ComicLink>> listByType(String typeData, {bool ascending = true});
+
+  Future<List<ComicLink>> listByFolder(
+    String? folderSyncId,
+    String typeData, {
+    bool ascending = true,
+  });
+
+  /// 某类型下全部未软删除的链接，按 createdAt 排序。
+  Future<List<ComicLink>> listActiveByType(
+    String typeData, {
+    bool ascending = false,
+  });
+
+  /// 某路径下未软删除的链接，按 createdAt 排序。
+  Future<List<ComicLink>> listActiveByFolder(
+    String? folderSyncId,
+    String typeData, {
+    bool ascending = false,
+  });
+
+  /// 书架分页查询：按目录与排序取一页未软删除的链接。
+  Future<List<ComicLink>> listShelfLinks({
+    required String typeData,
+    String? folderSyncId,
+    bool allFolders = false,
+    String sort = 'dd',
+    int offset = 0,
+    int limit = 200,
+  });
+
+  /// 各文件夹下未软删除链接数，键为文件夹 syncId（空串表示根目录）。
+  Future<Map<String, int>> countActiveByFolder(
+    String typeData, {
+    List<String> sources = const <String>[],
+  });
+
+  /// 每个文件夹下最新加入的未删除漫画链接，用于文件夹自动封面。
+  Future<Map<String, String>> latestComicKeyByFolder(
+    String typeData, {
+    List<String> sources = const <String>[],
+  });
+
+  /// 漫画在某类型下未软删除的全部链接（含根目录）。
+  Future<List<ComicLink>> listActiveByComic(
+    String comicUniqueKey,
+    String typeData,
+  );
+
+  Future<List<ComicLink>> listByComic(
+    String comicUniqueKey, {
+    String? typeData,
+  });
+
+  Future<List<ComicLink>> listByFolderSyncIds(
+    List<String> syncIds, {
+    String? typeData,
+  });
+
+  Future<int> count();
+
+  Future<int> put(ComicLink value);
+
+  Future<List<int>> putMany(List<ComicLink> values);
+
+  Future<int> removeById(int id);
+
+  Future<int> removeByType(String typeData);
+
+  Future<int> removeAll();
+}
+
+class SqliteComicLinkRepository implements ComicLinkRepository {
+  final BreezeDatabase db;
+
+  const SqliteComicLinkRepository(this.db);
+
+  static const String table = ComicLinkRepository.table;
+
+  @override
   Future<ComicLink?> getById(int id) => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicLink" WHERE "id" = ? LIMIT 1',
@@ -271,6 +422,7 @@ class ComicLinkRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<ComicLink?> getByUniqueKey(String uniqueKey) => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicLink" WHERE "uniqueKey" = ? LIMIT 1',
@@ -278,12 +430,14 @@ class ComicLinkRepository {
     decode: _decodeFirst,
   );
 
+  @override
   Future<List<ComicLink>> getAll() => runDbRead(
     db,
     sql: 'SELECT * FROM "ComicLink" ORDER BY "id"',
     decode: _decodeAll,
   );
 
+  @override
   Future<List<ComicLink>> listByType(String typeData, {bool ascending = true}) {
     final direction = ascending ? 'ASC' : 'DESC';
     return runDbRead(
@@ -296,6 +450,7 @@ class ComicLinkRepository {
     );
   }
 
+  @override
   Future<List<ComicLink>> listByFolder(
     String? folderSyncId,
     String typeData, {
@@ -320,6 +475,7 @@ class ComicLinkRepository {
   }
 
   /// 某类型下全部未软删除的链接，按 createdAt 排序。
+  @override
   Future<List<ComicLink>> listActiveByType(
     String typeData, {
     bool ascending = false,
@@ -337,6 +493,7 @@ class ComicLinkRepository {
   }
 
   /// 某路径下未软删除的链接，按 createdAt 排序。
+  @override
   Future<List<ComicLink>> listActiveByFolder(
     String? folderSyncId,
     String typeData, {
@@ -366,6 +523,7 @@ class ComicLinkRepository {
   /// [allFolders] 为 true 时不限制目录（搜索）；否则 [folderSyncId] 为空
   /// 表示根目录。`vd`/`va` 按观看时间排序（LEFT JOIN 历史表，未观看的
   /// 条目恒在已观看之后），其余按 createdAt。
+  @override
   Future<List<ComicLink>> listShelfLinks({
     required String typeData,
     String? folderSyncId,
@@ -429,6 +587,7 @@ class ComicLinkRepository {
   /// [sources] 非空时只统计这些来源的漫画，与书架列表的来源筛选保持一致。
   /// 计数同时关联漫画本体表并跳过已软删除的记录，避免详情模式的「N 本」
   /// 把列表里看不到的条目也算进去。
+  @override
   Future<Map<String, int>> countActiveByFolder(
     String typeData, {
     List<String> sources = const <String>[],
@@ -481,6 +640,7 @@ class ComicLinkRepository {
   ///
   /// 返回 `folderSyncId -> comicUniqueKey`。排序与书架默认排序一致：
   /// `createdAt DESC, id DESC`，保证同时间写入时结果稳定。
+  @override
   Future<Map<String, String>> latestComicKeyByFolder(
     String typeData, {
     List<String> sources = const <String>[],
@@ -537,6 +697,7 @@ class ComicLinkRepository {
   }
 
   /// 漫画在某类型下未软删除的全部链接（含根目录）。
+  @override
   Future<List<ComicLink>> listActiveByComic(
     String comicUniqueKey,
     String typeData,
@@ -550,6 +711,7 @@ class ComicLinkRepository {
     decode: _decodeAll,
   );
 
+  @override
   Future<List<ComicLink>> listByComic(
     String comicUniqueKey, {
     String? typeData,
@@ -568,6 +730,7 @@ class ComicLinkRepository {
     );
   }
 
+  @override
   Future<List<ComicLink>> listByFolderSyncIds(
     List<String> syncIds, {
     String? typeData,
@@ -586,12 +749,14 @@ class ComicLinkRepository {
     );
   }
 
+  @override
   Future<int> count() => runDbRead(
     db,
     sql: 'SELECT COUNT(*) AS c FROM "ComicLink"',
     decode: countFromRows,
   );
 
+  @override
   Future<int> put(ComicLink value) async {
     if (value.id > 0) {
       await db.execute(_linkUpsert, _params(value, includeId: true));
@@ -605,6 +770,7 @@ class ComicLinkRepository {
     return value.id;
   }
 
+  @override
   Future<List<int>> putMany(List<ComicLink> values) async {
     if (values.isEmpty) return const <int>[];
     return db.transaction((tx) async {
@@ -616,6 +782,7 @@ class ComicLinkRepository {
     });
   }
 
+  @override
   Future<int> removeById(int id) async {
     final result = await db.execute(
       'DELETE FROM "ComicLink" WHERE "id" = ?',
@@ -624,6 +791,7 @@ class ComicLinkRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeByType(String typeData) async {
     final result = await db.execute(
       'DELETE FROM "ComicLink" WHERE "typeData" = ?',
@@ -632,6 +800,7 @@ class ComicLinkRepository {
     return result.changes;
   }
 
+  @override
   Future<int> removeAll() async {
     final result = await db.execute('DELETE FROM "ComicLink"');
     return result.changes;

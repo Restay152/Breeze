@@ -4,7 +4,6 @@ import 'package:zephyr/page/bookshelf/method/comic_search_text.dart';
 import 'package:zephyr/page/bookshelf/method/comic_shelf_resolver.dart';
 import 'package:zephyr/page/bookshelf/models/shelf_page_mode.dart';
 import 'package:zephyr/page/bookshelf/service/comic_folder_service.dart';
-import 'package:zephyr/util/rust/rust_loader.dart';
 import 'package:zephyr/widgets/comic_entry/models/models.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_info.dart';
 
@@ -18,7 +17,6 @@ const int _maxSparsePages = 5;
 /// 书架加载任务：只携带可跨 isolate 传递的简单参数。
 class ShelfLoadTask {
   const ShelfLoadTask({
-    required this.handle,
     required this.mode,
     required this.currentPath,
     required this.keyword,
@@ -29,7 +27,6 @@ class ShelfLoadTask {
     this.limit = 2000,
   });
 
-  final int handle;
   final String mode;
   final String currentPath;
   final String keyword;
@@ -78,11 +75,12 @@ class ShelfLoadResult {
 /// 分页按原始行（ComicLink / UnifiedComicHistory）计数；单页解不出漫画时
 /// （链接失效、搜索不匹配）会在同一个 isolate 内最多续翻 5 页。
 ///
-/// 注意：不能引用 UI 全局状态（`database`、`globalSetting`、`BuildContext`）；
-/// RustLib 需要在本 isolate 内初始化。
-Future<ShelfLoadResult> loadShelfInIsolate(ShelfLoadTask task) async {
-  await initRustLib();
-  final db = Database.fromHandle(task.handle);
+/// [db] 由 `Database.runInIsolateWithDb` 在目标 isolate 内重建，因此这里
+/// 不能引用 UI 全局状态（`globalSetting`、`BuildContext`）。
+Future<ShelfLoadResult> loadShelfInIsolate(
+  Database db,
+  ShelfLoadTask task,
+) async {
   final mode = ShelfPageMode.values.byName(task.mode);
   final folderType = comicFolderTypeOf(mode);
   final keyword = task.keyword;
