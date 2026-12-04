@@ -8,9 +8,9 @@ import 'package:zephyr/page/comic_info/cubit/episode_download_status_cubit.dart'
 import 'package:zephyr/page/comic_info/cubit/episode_selection_cubit.dart';
 import 'package:zephyr/page/download/adapters/download_chapter_adapter.dart';
 import 'package:zephyr/page/download/models/download_chapter.dart';
-import 'package:zephyr/service/download/download_delete_service.dart';
-import 'package:zephyr/service/download/download_queue_manager.dart';
-import 'package:zephyr/service/download/download_task_repository.dart';
+import 'package:zephyr/service/download/download_delete_service.dart'
+    show DeleteDownloadedChapterResult;
+import 'package:zephyr/service/download/download_service_manager.dart';
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -41,6 +41,7 @@ class EpisodeDownloadController {
 
   StreamSubscription? _recordSubscription;
   StreamSubscription? _taskSubscription;
+  StreamSubscription? _serverTaskSubscription;
 
   /// 已下载章节 id（DownloadChapter.id 形式），只读 [statusCubit] 的状态。
   Set<String> get downloadedIds => statusCubit.state.downloadedIds;
@@ -83,13 +84,13 @@ class EpisodeDownloadController {
     statusCubit.update(downloadedIds: downloadedIds, taskSnaps: taskSnaps);
   }
 
-  static const _downloadTaskRepository = DownloadTaskRepository();
-
   void _resubscribe() {
     unawaited(_recordSubscription?.cancel());
     unawaited(_taskSubscription?.cancel());
+    unawaited(_serverTaskSubscription?.cancel());
     _recordSubscription = null;
     _taskSubscription = null;
+    _serverTaskSubscription = null;
     if (!downloadUiEnabled) return;
 
     final recordKey = _recordKey;
@@ -97,7 +98,7 @@ class EpisodeDownloadController {
     final from = _from;
     // 只订阅已下载章节 id：整条记录（含 chapters/detailJson）留在 worker 侧，
     // 图片信息多的漫画不会在 UI isolate 解析大 JSON。
-    _recordSubscription = _downloadTaskRepository
+    _recordSubscription = DownloadServiceManager.instance
         .watchDownloadedChapterIds(from: from, comicId: comicId)
         .listen((ids) {
           if (recordKey != _recordKey) return;
@@ -110,16 +111,23 @@ class EpisodeDownloadController {
       if (comicId != _comicId) return;
       _updateStatus(taskSnaps: _buildTaskSnaps(_tasksOfComic(tasks, comicId)));
     });
+
+    // 服务端任务（下载到服务器模式）同样映射成章节快照，进度实时来自 WebSocket。
+    _serverTaskSubscription = DownloadServiceManager.instance.serverTaskStream
+        ?.listen((tasks) {
+          if (comicId != _comicId) return;
+          _updateStatus(
+            taskSnaps: _buildTaskSnaps(_tasksOfComic(tasks, comicId)),
+          );
+        });
   }
 
   Future<void> _loadInitial() async {
     final recordKey = _recordKey;
     final comicId = _comicId;
     final from = _from;
-    final downloadedIds = await _downloadTaskRepository.downloadedChapterIds(
-      from: from,
-      comicId: comicId,
-    );
+    final downloadedIds = await DownloadServiceManager.instance
+        .downloadedChapterIds(from: from, comicId: comicId);
     final tasks = await database.downloadTasks.listByComicId(comicId);
     if (recordKey != _recordKey || comicId != _comicId) return;
     _updateStatus(
@@ -273,6 +281,7 @@ class EpisodeDownloadController {
       if (context.mounted) showInfoToast(t.download.taskStarted);
     } catch (e) {
       logger.e('单章下载启动失败', error: e);
+      if (context.mounted) showErrorToast(e.toString());
     }
   }
 
@@ -292,6 +301,7 @@ class EpisodeDownloadController {
       }
     } catch (e) {
       logger.e('多选下载启动失败', error: e);
+      if (context.mounted) showErrorToast(e.toString());
     }
   }
 
@@ -305,7 +315,7 @@ class EpisodeDownloadController {
       t.download.cancelTaskConfirm(comicName: _chapterLabel(chapter)),
     );
     if (!confirmed) return;
-    await DownloadQueueManager.instance.cancelChapterTask(
+    await DownloadServiceManager.instance.cancelChapter(
       from: _from,
       comicId: _comicId,
       chapterKey: chapter.id,
@@ -334,11 +344,12 @@ class EpisodeDownloadController {
       );
       if (!confirmedWhole) return false;
     }
-    final result = await deleteDownloadedChapter(
-      from: _from,
-      comicId: _comicId,
-      chapterKey: chapter.id,
-    );
+    final result = await DownloadServiceManager.instance
+        .deleteDownloadedChapter(
+          from: _from,
+          comicId: _comicId,
+          chapterKey: chapter.id,
+        );
     return result == DeleteDownloadedChapterResult.wholeComicDeleted;
   }
 
@@ -364,12 +375,15 @@ class EpisodeDownloadController {
     );
     if (!confirmed) return false;
     if (isWhole) {
-      await deleteWholeComicDownload(from: _from, comicId: _comicId);
+      await DownloadServiceManager.instance.deleteWholeComicDownload(
+        from: _from,
+        comicId: _comicId,
+      );
       return true;
     }
     for (final chapter in targets) {
       try {
-        await deleteDownloadedChapter(
+        await DownloadServiceManager.instance.deleteDownloadedChapter(
           from: _from,
           comicId: _comicId,
           chapterKey: chapter.id,
@@ -452,6 +466,7 @@ class EpisodeDownloadController {
   void dispose() {
     unawaited(_recordSubscription?.cancel());
     unawaited(_taskSubscription?.cancel());
+    unawaited(_serverTaskSubscription?.cancel());
     unawaited(selectionCubit.close());
     unawaited(statusCubit.close());
   }

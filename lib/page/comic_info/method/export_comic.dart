@@ -5,6 +5,8 @@ import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
 import 'package:zephyr/config/global/global.dart';
 import 'package:zephyr/network/http/picture/picture.dart';
+import 'package:zephyr/service/download/remote_export.dart';
+import 'package:zephyr/service/download/download_service_manager.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/download/models/download_chapter.dart';
 import 'package:zephyr/page/download/models/unified_comic_download.dart';
@@ -134,7 +136,30 @@ Future<String> exportComic(
   ExportType type,
   String from, {
   String? path,
-}) {
+}) async {
+  // 本机没有下载记录、但服务端有时，直接走服务端流式导出：
+  // ZIP 直接把字节流写到目标文件，文件夹模式先落临时 ZIP 再解压，
+  // 都不再逐张图片回源。
+  final manager = DownloadServiceManager.instance;
+  if (!await manager.isLocalComic(from: from, comicId: comicId)) {
+    final client = manager.serverClient;
+    if (client != null &&
+        await manager.isServerComic(from: from, comicId: comicId)) {
+      final result = await exportServerComic(
+        client: client,
+        source: from,
+        comicId: comicId,
+        type: type,
+        exportPath: path,
+      );
+      if (type == ExportType.folder) {
+        showSuccessToast(t.comicInfo.exportFolderComplete(title: result.title));
+      } else {
+        showSuccessToast(t.comicInfo.exportZipComplete(title: result.title));
+      }
+      return result.path;
+    }
+  }
   if (type == ExportType.folder) {
     return _exportComicAsFolder(comicId, from: from, exportPath: path);
   }

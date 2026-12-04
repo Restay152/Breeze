@@ -673,34 +673,3 @@ Future<bool> _isTaskGoneOrCompleted(String taskKey) async {
 
   return task.isCompleted || !task.isDownloading;
 }
-
-/// 启动一个单章节下载任务。
-///
-/// 所有平台都会把任务写入数据库，由 [DownloadQueueManager] 统一调度。
-/// Android 端会确保前台服务在跑（若保活已开启则复用），前台服务本身不管理下载逻辑。
-Future<void> startDownloadTask(DownloadTaskJson task) async {
-  logger.d(
-    'startDownloadTask: comicId=${task.comicId}, chapter=${task.chapterKey}',
-  );
-
-  await DownloadQueueManager.instance.addTask(task);
-
-  if (Platform.isAndroid) {
-    await ForegroundTaskService.instance.start();
-  }
-}
-
-/// 批量启动单章节下载任务（多选下载）。
-Future<void> startDownloadTasks(List<DownloadTaskJson> tasks) async {
-  for (final task in tasks) {
-    logger.d(
-      'startDownloadTasks: comicId=${task.comicId}, chapter=${task.chapterKey}',
-    );
-  }
-
-  await DownloadQueueManager.instance.addTasks(tasks);
-
-  if (tasks.isNotEmpty && Platform.isAndroid) {
-    await ForegroundTaskService.instance.start();
-  }
-}

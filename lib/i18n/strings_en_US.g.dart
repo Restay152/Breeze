@@ -221,6 +221,7 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get sectionDisplayAndReading => 'Display & Reading';
 	@override String get sectionGeneralAndNetwork => 'General & Network';
 	@override String get sectionDataAndStorage => 'Data & Storage';
+	@override String get sectionRemoteDownload => 'Remote downloads';
 	@override String get sectionAdvanced => 'Advanced';
 	@override String get appearance => 'Appearance';
 	@override String get theme => 'Theme mode';
@@ -294,6 +295,20 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get updateAccelerateSubtitle => 'Use proxy to accelerate GitHub update links';
 	@override String get retryDownloadUntilSuccess => 'Keep retrying failed downloads';
 	@override String get retryDownloadUntilSuccessSubtitle => 'Retry failed downloads until they succeed; stop on 404 or empty data';
+	@override String get serverUrl => 'Server URL';
+	@override String get serverUrlSubtitle => 'HTTP address of breeze-server; leave empty to disable remote downloads';
+	@override String get serverUrlHint => 'http://192.168.1.10:8080';
+	@override String get serverUrlInvalid => 'Invalid address; use an IP address or hostname';
+	@override String get serverUrlTest => 'Test connection';
+	@override String get serverUrlTesting => 'Connecting to the server…';
+	@override String serverUrlTestSuccess({required Object version, required Object schemaVersion}) => 'Connected: v${version} (schema ${schemaVersion})';
+	@override String serverUrlTestFailed({required Object error}) => 'Connection failed: ${error}';
+	@override String get serverUrlEmpty => 'Enter the server URL first';
+	@override String get downloadTarget => 'Download target';
+	@override String get downloadTargetSubtitle => 'Local downloads on this device; server downloads require a server URL';
+	@override String get downloadTargetLocal => 'Download locally';
+	@override String get downloadTargetServer => 'Download to server';
+	@override String get downloadTargetNeedServer => 'Configure a server URL before choosing server downloads';
 	@override String get sync => 'Sync';
 	@override String get syncConfig => 'Sync config';
 	@override String get syncConfigSubtitle => 'Enter page to configure address and auth';
@@ -757,6 +772,7 @@ class _Translations$comicInfo$en_US extends Translations$comicInfo$zh_CN {
 	@override String exportFolderComplete({required Object title}) => 'Exported "${title}" as folder';
 	@override String exportZipComplete({required Object title}) => 'Exported "${title}" as zip';
 	@override String exportComicNotFound({required Object comicId}) => 'No downloadable comic found for export: ${comicId}';
+	@override String get exportZipWriteFailed => 'The server export returned no data';
 	@override String get pluginInvalidFavorited => 'Plugin did not return a valid favorited status';
 	@override String get pluginInvalidLiked => 'Plugin did not return a valid liked status';
 	@override String get addToCustomFolder => 'Add to custom folder';
@@ -1889,6 +1905,7 @@ extension on TranslationsEnUs {
 			'settings.sectionDisplayAndReading' => 'Display & Reading',
 			'settings.sectionGeneralAndNetwork' => 'General & Network',
 			'settings.sectionDataAndStorage' => 'Data & Storage',
+			'settings.sectionRemoteDownload' => 'Remote downloads',
 			'settings.sectionAdvanced' => 'Advanced',
 			'settings.appearance' => 'Appearance',
 			'settings.theme' => 'Theme mode',
@@ -1962,6 +1979,20 @@ extension on TranslationsEnUs {
 			'settings.updateAccelerateSubtitle' => 'Use proxy to accelerate GitHub update links',
 			'settings.retryDownloadUntilSuccess' => 'Keep retrying failed downloads',
 			'settings.retryDownloadUntilSuccessSubtitle' => 'Retry failed downloads until they succeed; stop on 404 or empty data',
+			'settings.serverUrl' => 'Server URL',
+			'settings.serverUrlSubtitle' => 'HTTP address of breeze-server; leave empty to disable remote downloads',
+			'settings.serverUrlHint' => 'http://192.168.1.10:8080',
+			'settings.serverUrlInvalid' => 'Invalid address; use an IP address or hostname',
+			'settings.serverUrlTest' => 'Test connection',
+			'settings.serverUrlTesting' => 'Connecting to the server…',
+			'settings.serverUrlTestSuccess' => ({required Object version, required Object schemaVersion}) => 'Connected: v${version} (schema ${schemaVersion})',
+			'settings.serverUrlTestFailed' => ({required Object error}) => 'Connection failed: ${error}',
+			'settings.serverUrlEmpty' => 'Enter the server URL first',
+			'settings.downloadTarget' => 'Download target',
+			'settings.downloadTargetSubtitle' => 'Local downloads on this device; server downloads require a server URL',
+			'settings.downloadTargetLocal' => 'Download locally',
+			'settings.downloadTargetServer' => 'Download to server',
+			'settings.downloadTargetNeedServer' => 'Configure a server URL before choosing server downloads',
 			'settings.sync' => 'Sync',
 			'settings.syncConfig' => 'Sync config',
 			'settings.syncConfigSubtitle' => 'Enter page to configure address and auth',
@@ -2286,6 +2317,8 @@ extension on TranslationsEnUs {
 			'comicEdit.chooseCoverImage' => 'Choose cover page',
 			'comicEdit.saveTitle' => 'Save title',
 			'comicEdit.titleEmpty' => 'Title cannot be empty',
+			_ => null,
+		} ?? switch (path) {
 			'comicEdit.chapterName' => 'Chapter name',
 			'comicEdit.chapterNameHint' => 'Enter a chapter name',
 			'comicEdit.chapterNameEmpty' => 'Chapter name cannot be empty',
@@ -2301,8 +2334,6 @@ extension on TranslationsEnUs {
 			'comicEdit.movedCount' => ({required Object count}) => 'Moved ${count} pages',
 			'comicEdit.deleteImagesTitle' => 'Delete pages',
 			'comicEdit.deleteImagesMessage' => ({required Object count}) => 'Delete the selected ${count} pages?',
-			_ => null,
-		} ?? switch (path) {
 			'comicEdit.deletedCount' => ({required Object count}) => 'Deleted ${count} pages',
 			'comicEdit.selectAll' => 'Select all',
 			'comicEdit.clearSelection' => 'Clear selection',
@@ -2400,6 +2431,7 @@ extension on TranslationsEnUs {
 			'comicInfo.exportFolderComplete' => ({required Object title}) => 'Exported "${title}" as folder',
 			'comicInfo.exportZipComplete' => ({required Object title}) => 'Exported "${title}" as zip',
 			'comicInfo.exportComicNotFound' => ({required Object comicId}) => 'No downloadable comic found for export: ${comicId}',
+			'comicInfo.exportZipWriteFailed' => 'The server export returned no data',
 			'comicInfo.pluginInvalidFavorited' => 'Plugin did not return a valid favorited status',
 			'comicInfo.pluginInvalidLiked' => 'Plugin did not return a valid liked status',
 			'comicInfo.addToCustomFolder' => 'Add to custom folder',
@@ -2799,6 +2831,8 @@ extension on TranslationsEnUs {
 			'realSr.modelReady' => 'Model ready',
 			'realSr.redownload' => 'Redownload',
 			'realSr.deleteModel' => 'Delete Model',
+			_ => null,
+		} ?? switch (path) {
 			'realSr.deleteModelConfirm' => 'Delete the downloaded super-resolution model? You will need to download it again before use.',
 			'realSr.modelDeleted' => 'Model deleted',
 			'realSr.modelDeleteFailed' => 'Failed to delete model',
@@ -2815,8 +2849,6 @@ extension on TranslationsEnUs {
 			'realSr.modelImportSuccess' => 'Model imported',
 			'realSr.modelImportFailed' => 'Model import failed',
 			'realSr.modeEfficiency' => 'Efficiency priority',
-			_ => null,
-		} ?? switch (path) {
 			'realSr.modeQuality' => 'Quality priority',
 			'realSr.noiseConservative' => 'Conservative',
 			'realSr.noise0' => 'No denoise',

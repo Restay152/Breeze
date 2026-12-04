@@ -79,7 +79,15 @@ Future<String> getFilePath() async {
 }
 
 /// 获取缓存路径
+/// 测试用：覆盖缓存根目录，与 [debugDownloadRootPath] 同款。
+String? debugCacheRootPath;
+
 Future<String> getCachePath() async {
+  final override = debugCacheRootPath?.trim() ?? '';
+  if (override.isNotEmpty) {
+    await _ensureDirExists(override);
+    return override;
+  }
   if (_isPortableStrategy) {
     final appDir = await getAppDirectory();
     final path = p.join(appDir, '..', 'cache');

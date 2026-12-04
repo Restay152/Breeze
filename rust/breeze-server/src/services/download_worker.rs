@@ -147,9 +147,18 @@ impl DownloadService {
 
         let key = task_key(&source, &comic_id);
         let mut tasks = self.inner.tasks.lock().await;
-        if let Some(existing) = tasks.get(&key) {
+        if let Some(existing) = tasks.get_mut(&key) {
             if existing.view.status.is_active() {
-                return Ok(existing.view.clone());
+                // 仍在排队时 worker 还没读 `view.chapters`，可以把新章节并进去；
+                // 已经在跑就不能再改集合（worker 已按旧集合开始执行）。
+                let merged = existing.view.status == TaskStatus::Queued
+                    && merge_requested_chapters(&mut existing.view, &request.chapters);
+                let view = existing.view.clone();
+                drop(tasks);
+                if merged {
+                    self.inner.events.publish("download.task", json!(view));
+                }
+                return Ok(view);
             }
         }
         let view = TaskView {
@@ -256,6 +265,28 @@ impl DownloadService {
         tasks.remove(key);
         Ok(true)
     }
+}
+
+/// 把新请求的章节并进**排队中**的任务。
+///
+/// 只在双方都给出具体章节时合并：任一侧为空表示「整本」，整本天然覆盖
+/// 新请求，既不需要裁剪也不会被裁剪。返回是否真的改动了集合。
+fn merge_requested_chapters(view: &mut TaskView, requested: &[String]) -> bool {
+    if requested.is_empty() || view.chapters.is_empty() {
+        return false;
+    }
+    let mut changed = false;
+    for chapter in requested {
+        let chapter = chapter.trim();
+        if chapter.is_empty() {
+            continue;
+        }
+        if !view.chapters.iter().any(|existing| existing == chapter) {
+            view.chapters.push(chapter.to_string());
+            changed = true;
+        }
+    }
+    changed
 }
 
 /// 任务 key：`{source}:{comicId}`，只保留路径安全字符。
@@ -684,6 +715,47 @@ fn relative_asset_path(root: &Path, path: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn queued_view(chapters: &[&str]) -> TaskView {
+        TaskView {
+            key: "breeze:c1".to_string(),
+            source: "breeze".to_string(),
+            comic_id: "c1".to_string(),
+            title: "测试漫画".to_string(),
+            chapters: chapters.iter().map(|s| s.to_string()).collect(),
+            status: TaskStatus::Queued,
+            done_chapters: 0,
+            total_chapters: 0,
+            pages_done: 0,
+            error: None,
+            created_at: 0,
+            started_at: None,
+            finished_at: None,
+        }
+    }
+
+    #[test]
+    fn merges_new_chapters_into_queued_task() {
+        let mut view = queued_view(&["ep1"]);
+        assert!(merge_requested_chapters(&mut view, &["ep2".to_string()]));
+        assert_eq!(view.chapters, vec!["ep1".to_string(), "ep2".to_string()]);
+        // 重复请求不再改动
+        assert!(!merge_requested_chapters(&mut view, &["ep2".to_string()]));
+        assert_eq!(view.chapters.len(), 2);
+    }
+
+    #[test]
+    fn whole_comic_requests_are_never_trimmed_or_merged() {
+        // 任务是「整本」：新请求的章节被整本覆盖，不追加。
+        let mut whole = queued_view(&[]);
+        assert!(!merge_requested_chapters(&mut whole, &["ep1".to_string()]));
+        assert!(whole.chapters.is_empty());
+
+        // 新请求是「整本」：不能把已有集合当成更具体的集合。
+        let mut explicit = queued_view(&["ep1"]);
+        assert!(!merge_requested_chapters(&mut explicit, &[]));
+        assert_eq!(explicit.chapters, vec!["ep1".to_string()]);
+    }
 
     #[test]
     fn task_key_is_route_safe() {

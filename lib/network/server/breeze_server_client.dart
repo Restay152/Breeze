@@ -1,0 +1,798 @@
+/// `breeze-server` 的 HTTP 客户端。
+///
+/// 只依赖 `package:http`，不引入 `dart:io`，因此 Phase 4 的 Web（WASM）
+/// 客户端可以直接复用同一个实现。
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+import 'package:zephyr/network/server/server_endpoint.dart';
+
+/// 服务端返回的统一错误结构：`{"error": {"code": 404, "message": "..."}}`。
+class BreezeServerException implements Exception {
+  const BreezeServerException(this.message, {this.statusCode, this.code});
+
+  final String message;
+  final int? statusCode;
+  final int? code;
+
+  /// 资源不存在（服务端 404），调用方可以据此走本地兜底。
+  bool get isNotFound => statusCode == 404 || code == 404;
+
+  @override
+  String toString() {
+    final status = statusCode == null ? '' : ' [$statusCode]';
+    return 'breeze-server$status: $message';
+  }
+}
+
+/// `GET /api/v1/health`
+class BreezeServerHealth {
+  const BreezeServerHealth({
+    required this.status,
+    required this.version,
+    required this.schemaVersion,
+    required this.uptimeSecs,
+    required this.dataDir,
+    required this.downloadsRoot,
+  });
+
+  final String status;
+  final String version;
+  final int schemaVersion;
+  final int uptimeSecs;
+  final String dataDir;
+  final String downloadsRoot;
+
+  bool get isOk => status == 'ok';
+
+  factory BreezeServerHealth.fromJson(Map<String, dynamic> json) {
+    return BreezeServerHealth(
+      status: _string(json['status']),
+      version: _string(json['version']),
+      schemaVersion: _int(json['schemaVersion']),
+      uptimeSecs: _int(json['uptimeSecs']),
+      dataDir: _string(json['dataDir']),
+      downloadsRoot: _string(json['downloadsRoot']),
+    );
+  }
+}
+
+/// 服务端下载库里的章节摘要。
+class ServerDownloadedChapterSummary {
+  const ServerDownloadedChapterSummary({
+    required this.key,
+    required this.title,
+    required this.order,
+    required this.pageCount,
+  });
+
+  final String key;
+  final String title;
+  final int order;
+  final int pageCount;
+
+  factory ServerDownloadedChapterSummary.fromJson(Map<String, dynamic> json) {
+    return ServerDownloadedChapterSummary(
+      key: _string(json['key']),
+      title: _string(json['title']),
+      order: _int(json['order']),
+      pageCount: _int(json['pageCount']),
+    );
+  }
+}
+
+/// 服务端下载库里的一本漫画（`GET /api/v1/downloads/comics/{source}/{comicId}`）。
+class ServerDownloadedComic {
+  const ServerDownloadedComic({
+    required this.source,
+    required this.comicId,
+    required this.title,
+    required this.description,
+    required this.cover,
+    required this.creator,
+    required this.titleMeta,
+    required this.metadata,
+    required this.totalViews,
+    required this.totalLikes,
+    required this.totalComments,
+    required this.isFavourite,
+    required this.isLiked,
+    required this.allowComment,
+    required this.allowLike,
+    required this.allowFavorite,
+    required this.allowDownload,
+    required this.storageRoot,
+    required this.createdAtMs,
+    required this.updatedAtMs,
+    required this.downloadedAtMs,
+    required this.chapterCount,
+    required this.pageCount,
+    required this.chapters,
+  });
+
+  final String source;
+  final String comicId;
+  final String title;
+  final String description;
+  final Object? cover;
+  final Object? creator;
+  final Object? titleMeta;
+  final Object? metadata;
+  final int totalViews;
+  final int totalLikes;
+  final int totalComments;
+  final bool isFavourite;
+  final bool isLiked;
+  final bool allowComment;
+  final bool allowLike;
+  final bool allowFavorite;
+  final bool allowDownload;
+  final String storageRoot;
+  final int createdAtMs;
+  final int updatedAtMs;
+  final int downloadedAtMs;
+  final int chapterCount;
+  final int pageCount;
+  final List<ServerDownloadedChapterSummary> chapters;
+
+  String get uniqueKey => '$source:$comicId';
+
+  /// 按章节逻辑 key 找摘要。
+  ServerDownloadedChapterSummary? findChapter(String chapterKey) {
+    final wanted = chapterKey.trim();
+    if (wanted.isEmpty) return null;
+    for (final chapter in chapters) {
+      if (chapter.key == wanted) return chapter;
+    }
+    return null;
+  }
+
+  /// 按 order 找摘要（阅读入口只拿得到 order）。
+  ServerDownloadedChapterSummary? findChapterByOrder(int order) {
+    for (final chapter in chapters) {
+      if (chapter.order == order) return chapter;
+    }
+    return null;
+  }
+
+  factory ServerDownloadedComic.fromJson(Map<String, dynamic> json) {
+    final rawChapters = (json['chapters'] as List?) ?? const [];
+    return ServerDownloadedComic(
+      source: _string(json['source']),
+      comicId: _string(json['comicId']),
+      title: _string(json['title']),
+      description: _string(json['description']),
+      cover: json['cover'],
+      creator: json['creator'],
+      titleMeta: json['titleMeta'],
+      metadata: json['metadata'],
+      totalViews: _int(json['totalViews']),
+      totalLikes: _int(json['totalLikes']),
+      totalComments: _int(json['totalComments']),
+      isFavourite: _bool(json['isFavourite']),
+      isLiked: _bool(json['isLiked']),
+      allowComment: _bool(json['allowComment']),
+      allowLike: _bool(json['allowLike']),
+      allowFavorite: _bool(json['allowFavorite']),
+      allowDownload: _bool(json['allowDownload']),
+      storageRoot: _string(json['storageRoot']),
+      createdAtMs: _int(json['createdAt']),
+      updatedAtMs: _int(json['updatedAt']),
+      downloadedAtMs: _int(json['downloadedAt']),
+      chapterCount: _int(json['chapterCount']),
+      pageCount: _int(json['pageCount']),
+      chapters: rawChapters
+          .whereType<Map>()
+          .map(
+            (entry) => ServerDownloadedChapterSummary.fromJson(
+              Map<String, dynamic>.from(entry),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+/// 服务端章节里的一页：`assetUrl` 是已经带好查询参数的相对地址。
+class ServerDownloadPage {
+  const ServerDownloadPage({
+    required this.index,
+    required this.url,
+    required this.path,
+    required this.assetUrl,
+  });
+
+  final int index;
+  final String url;
+  final String path;
+  final String assetUrl;
+
+  /// `assetUrl` 里的 `path` 参数就是服务端的资产 key（可能与 [path] 不同，
+  /// 同章重名时服务端会加页序号前缀），取它才能正确命中磁盘文件。
+  String get assetKey =>
+      Uri.tryParse(assetUrl)?.queryParameters['path']?.trim() ?? path;
+
+  /// `assetUrl` 里的 `chapterId` 参数（服务端章节 key）。
+  String get assetChapterId =>
+      Uri.tryParse(assetUrl)?.queryParameters['chapterId']?.trim() ?? '';
+
+  factory ServerDownloadPage.fromJson(Map<String, dynamic> json) {
+    return ServerDownloadPage(
+      index: _int(json['index']),
+      url: _string(json['url']),
+      path: _string(json['path']),
+      assetUrl: _string(json['assetUrl']),
+    );
+  }
+}
+
+/// `GET /api/v1/downloads/comics/{source}/{comicId}/chapters/{chapterKey}`
+class ServerDownloadedChapter {
+  const ServerDownloadedChapter({
+    required this.source,
+    required this.comicId,
+    required this.comicTitle,
+    required this.key,
+    required this.title,
+    required this.order,
+    required this.pageCount,
+    required this.pages,
+  });
+
+  final String source;
+  final String comicId;
+  final String comicTitle;
+  final String key;
+  final String title;
+  final int order;
+  final int pageCount;
+  final List<ServerDownloadPage> pages;
+
+  /// 按资源 path 找页；`path` 是插件返回的原始图片路径。
+  ServerDownloadPage? findPage(String path) {
+    final wanted = path.trim();
+    if (wanted.isEmpty) return null;
+    for (final page in pages) {
+      if (page.path == wanted) return page;
+    }
+    for (final page in pages) {
+      if (page.path.trim() == wanted) return page;
+    }
+    return null;
+  }
+
+  factory ServerDownloadedChapter.fromJson(Map<String, dynamic> json) {
+    final chapter = Map<String, dynamic>.from(
+      (json['chapter'] as Map?) ?? const <String, dynamic>{},
+    );
+    final rawPages = (chapter['pages'] as List?) ?? const [];
+    return ServerDownloadedChapter(
+      source: _string(json['source']),
+      comicId: _string(json['comicId']),
+      comicTitle: _string(json['comicTitle']),
+      key: _string(chapter['key']),
+      title: _string(chapter['title']),
+      order: _int(chapter['order']),
+      pageCount: _int(chapter['pageCount']),
+      pages: rawPages
+          .whereType<Map>()
+          .map(
+            (entry) =>
+                ServerDownloadPage.fromJson(Map<String, dynamic>.from(entry)),
+          )
+          .toList(),
+    );
+  }
+}
+
+/// 资产请求结果；命中 `304` 时 [notModified] 为 true 且 [bytes] 为空。
+class DownloadAssetResponse {
+  const DownloadAssetResponse({
+    required this.bytes,
+    required this.etag,
+    required this.notModified,
+    required this.statusCode,
+  });
+
+  final Uint8List bytes;
+  final String etag;
+  final bool notModified;
+  final int statusCode;
+
+  bool get isEmpty => bytes.isEmpty;
+}
+
+/// 服务端下载任务（`GET /api/v1/downloads/tasks` 的 `TaskView`）。
+class ServerDownloadTaskView {
+  const ServerDownloadTaskView({
+    required this.key,
+    required this.source,
+    required this.comicId,
+    required this.title,
+    required this.chapters,
+    required this.status,
+    required this.doneChapters,
+    required this.totalChapters,
+    required this.pagesDone,
+    required this.error,
+    required this.createdAtMs,
+    required this.startedAtMs,
+    required this.finishedAtMs,
+  });
+
+  final String key;
+  final String source;
+  final String comicId;
+  final String title;
+  final List<String> chapters;
+
+  /// `queued` / `running` / `completed` / `failed` / `cancelled`。
+  final String status;
+  final int doneChapters;
+  final int totalChapters;
+  final int pagesDone;
+  final String? error;
+  final int createdAtMs;
+  final int? startedAtMs;
+  final int? finishedAtMs;
+
+  bool get isActive => status == 'queued' || status == 'running';
+
+  bool get isRunning => status == 'running';
+
+  bool get isFailed => status == 'failed';
+
+  bool get isCancelled => status == 'cancelled';
+
+  bool get isCompleted => status == 'completed';
+
+  /// 章节级进度比例；未拿到总章节数时返回 null。
+  double? get chapterProgress {
+    if (totalChapters <= 0) return null;
+    return (doneChapters / totalChapters).clamp(0.0, 1.0).toDouble();
+  }
+
+  DateTime? get createdAt => createdAtMs <= 0
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(createdAtMs);
+
+  factory ServerDownloadTaskView.fromJson(Map<String, dynamic> json) {
+    final rawChapters = (json['chapters'] as List?) ?? const [];
+    return ServerDownloadTaskView(
+      key: _string(json['key']),
+      source: _string(json['source']),
+      comicId: _string(json['comicId']),
+      title: _string(json['title']),
+      chapters: rawChapters.map((entry) => entry?.toString() ?? '').toList(),
+      status: _string(json['status']).toLowerCase(),
+      doneChapters: _int(json['doneChapters']),
+      totalChapters: _int(json['totalChapters']),
+      pagesDone: _int(json['pagesDone']),
+      error: json['error']?.toString(),
+      createdAtMs: _int(json['createdAt']),
+      startedAtMs: _intOrNull(json['startedAt']),
+      finishedAtMs: _intOrNull(json['finishedAt']),
+    );
+  }
+}
+
+/// `breeze-server` HTTP 客户端。
+///
+/// [httpClient] 可注入，测试里替换成 `MockClient` 即可完全离线验证。
+class BreezeServerClient {
+  BreezeServerClient({
+    required this.baseUrl,
+    http.Client? httpClient,
+    this.requestTimeout = const Duration(seconds: 20),
+  }) : _http = httpClient ?? http.Client(),
+       _ownsClient = httpClient == null;
+
+  /// 用户配置的服务器地址（已规范化）。
+  final String baseUrl;
+  final Duration requestTimeout;
+
+  final http.Client _http;
+  final bool _ownsClient;
+
+  bool get isConfigured => baseUrl.trim().isNotEmpty;
+
+  void close() {
+    if (_ownsClient) _http.close();
+  }
+
+  // ---------------- 健康检查 ----------------
+
+  /// `GET /api/v1/health`
+  Future<BreezeServerHealth> health() async {
+    final json = await _getJson('$breezeServerApiPrefix/health');
+    return BreezeServerHealth.fromJson(json);
+  }
+
+  // ---------------- 下载库 ----------------
+
+  /// `GET /api/v1/downloads/comics`
+  Future<List<ServerDownloadedComic>> listDownloadedComics({
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    final json = await _getJson('$breezeServerApiPrefix/downloads/comics', {
+      'limit': '$limit',
+      'offset': '$offset',
+    });
+    final items = (json['items'] as List?) ?? const [];
+    return items
+        .whereType<Map>()
+        .map(
+          (entry) =>
+              ServerDownloadedComic.fromJson(Map<String, dynamic>.from(entry)),
+        )
+        .toList();
+  }
+
+  /// `GET /api/v1/downloads/comics/{source}/{comicId}`；不存在返回 null。
+  Future<ServerDownloadedComic?> getDownloadedComic(
+    String source,
+    String comicId,
+  ) async {
+    try {
+      final json = await _getJson(
+        '$breezeServerApiPrefix/downloads/comics/'
+        '${_seg(source)}/${_seg(comicId)}',
+      );
+      final comic = json['comic'];
+      if (comic is! Map) return null;
+      return ServerDownloadedComic.fromJson(Map<String, dynamic>.from(comic));
+    } on BreezeServerException catch (error) {
+      if (error.isNotFound) return null;
+      rethrow;
+    }
+  }
+
+  /// `GET /api/v1/downloads/comics/{source}/{comicId}/chapters/{chapterKey}`
+  Future<ServerDownloadedChapter?> getDownloadedChapter(
+    String source,
+    String comicId,
+    String chapterKey,
+  ) async {
+    try {
+      final json = await _getJson(
+        '$breezeServerApiPrefix/downloads/comics/'
+        '${_seg(source)}/${_seg(comicId)}/chapters/${_seg(chapterKey)}',
+      );
+      return ServerDownloadedChapter.fromJson(json);
+    } on BreezeServerException catch (error) {
+      if (error.isNotFound) return null;
+      rethrow;
+    }
+  }
+
+  /// `DELETE /api/v1/downloads/comics/{source}/{comicId}`
+  Future<bool> deleteDownloadedComic(String source, String comicId) async {
+    return _delete(
+      '$breezeServerApiPrefix/downloads/comics/'
+      '${_seg(source)}/${_seg(comicId)}',
+    );
+  }
+
+  /// `DELETE /api/v1/downloads/comics/{source}/{comicId}/chapters/{chapterKey}`
+  Future<bool> deleteDownloadedChapter(
+    String source,
+    String comicId,
+    String chapterKey,
+  ) async {
+    return _delete(
+      '$breezeServerApiPrefix/downloads/comics/'
+      '${_seg(source)}/${_seg(comicId)}/chapters/${_seg(chapterKey)}',
+    );
+  }
+
+  // ---------------- 资产 ----------------
+
+  /// 组装 `GET /api/v1/downloads/assets` 的完整地址。
+  ///
+  /// 返回空串表示 [baseUrl] 不可用。
+  String buildAssetUrl({
+    required String source,
+    required String comicId,
+    required String chapterId,
+    required String path,
+    String? etag,
+  }) {
+    final assetEtag = (etag ?? '').trim();
+    final uri = buildServerApiUri(
+      baseUrl,
+      '$breezeServerApiPrefix/downloads/assets',
+      <String, String?>{
+        'source': source.trim(),
+        'comicId': comicId.trim(),
+        'chapterId': chapterId.trim(),
+        'path': path.trim(),
+        if (assetEtag.isNotEmpty) 'etag': assetEtag,
+      },
+    );
+    return uri?.toString() ?? '';
+  }
+
+  /// `GET /api/v1/downloads/assets?source=&comicId=&chapterId=&path=`
+  ///
+  /// 命中 `304` 时返回 [DownloadAssetResponse.notModified] 为 true 的结果，
+  /// 调用方直接复用本地缓存即可。
+  Future<DownloadAssetResponse> fetchDownloadAsset({
+    required String source,
+    required String comicId,
+    required String chapterId,
+    required String path,
+    String? etag,
+  }) async {
+    final uri = _requireUri('$breezeServerApiPrefix/downloads/assets', {
+      'source': source.trim(),
+      'comicId': comicId.trim(),
+      'chapterId': chapterId.trim(),
+      'path': path.trim(),
+    });
+    final request = http.Request('GET', uri);
+    final trimmedEtag = (etag ?? '').trim();
+    if (trimmedEtag.isNotEmpty) {
+      request.headers['If-None-Match'] = trimmedEtag;
+    }
+    final response = await _http.send(request).timeout(requestTimeout);
+    final bytes = await response.stream.toBytes().timeout(requestTimeout);
+    if (response.statusCode == 304) {
+      return DownloadAssetResponse(
+        bytes: Uint8List(0),
+        etag: trimmedEtag,
+        notModified: true,
+        statusCode: response.statusCode,
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw BreezeServerException(
+        _describeFailure(response.statusCode, bytes),
+        statusCode: response.statusCode,
+      );
+    }
+    if (bytes.isEmpty) {
+      throw const BreezeServerException('asset response is empty');
+    }
+    return DownloadAssetResponse(
+      bytes: bytes,
+      etag: (response.headers['etag'] ?? '').trim(),
+      notModified: false,
+      statusCode: response.statusCode,
+    );
+  }
+
+  // ---------------- 流式导出 ----------------
+
+  /// `GET /api/v1/downloads/comics/{source}/{comicId}/export?format=zip|cbz`
+  ///
+  /// 返回 `StreamedResponse` 以便直接把字节流写到目标文件，不做整包缓存。
+  Future<http.StreamedResponse> openExportStream({
+    required String source,
+    required String comicId,
+    String format = 'zip',
+    List<String> chapters = const [],
+  }) async {
+    final selected = chapters
+        .map((chapter) => chapter.trim())
+        .where((chapter) => chapter.isNotEmpty)
+        .toList();
+    final uri = _requireUri(
+      '$breezeServerApiPrefix/downloads/comics/'
+      '${_seg(source)}/${_seg(comicId)}/export',
+      {
+        'format': format.trim().isEmpty ? 'zip' : format.trim(),
+        if (selected.isNotEmpty) 'chapters': selected.join(','),
+      },
+    );
+    final request = http.Request('GET', uri);
+    final response = await _http.send(request).timeout(requestTimeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final body = await response.stream.toBytes().timeout(requestTimeout);
+      throw BreezeServerException(
+        _describeFailure(response.statusCode, body),
+        statusCode: response.statusCode,
+      );
+    }
+    return response;
+  }
+
+  // ---------------- 下载队列 ----------------
+
+  /// `GET /api/v1/downloads/tasks`
+  Future<List<ServerDownloadTaskView>> listDownloadTasks() async {
+    final json = await _getJson('$breezeServerApiPrefix/downloads/tasks');
+    final items = (json['items'] as List?) ?? const [];
+    return items
+        .whereType<Map>()
+        .map(
+          (entry) =>
+              ServerDownloadTaskView.fromJson(Map<String, dynamic>.from(entry)),
+        )
+        .toList();
+  }
+
+  /// `POST /api/v1/downloads/tasks`
+  ///
+  /// 服务端对同一本漫画只有一个任务；已在队列 / 运行中时返回既有任务，
+  /// 此时 [ServerDownloadTaskView.chapters] 是**服务端当前**的章节集合，
+  /// 调用方需要自己判断是否要追加（见 `RemoteDownloadBackend.enqueue`）。
+  Future<ServerDownloadTaskView> enqueueDownloadTask({
+    required String source,
+    required String comicId,
+    String? title,
+    List<String> chapters = const [],
+    bool? deobfuscate,
+    int? imageTimeoutMs,
+  }) async {
+    final wantedTitle = (title ?? '').trim();
+    final body = <String, dynamic>{
+      'source': source.trim(),
+      'comicId': comicId.trim(),
+      'chapters': chapters
+          .map((chapter) => chapter.trim())
+          .where((chapter) => chapter.isNotEmpty)
+          .toList(),
+    };
+    if (wantedTitle.isNotEmpty) body['title'] = wantedTitle;
+    if (deobfuscate != null) body['deobfuscate'] = deobfuscate;
+    if (imageTimeoutMs != null) body['imageTimeoutMs'] = imageTimeoutMs;
+    final json = await _postJson(
+      '$breezeServerApiPrefix/downloads/tasks',
+      body,
+    );
+    final task = json['task'];
+    if (task is! Map) {
+      throw const BreezeServerException('enqueue response missing task');
+    }
+    return ServerDownloadTaskView.fromJson(Map<String, dynamic>.from(task));
+  }
+
+  /// `POST /api/v1/downloads/tasks/{taskKey}/cancel`
+  Future<ServerDownloadTaskView> cancelDownloadTask(String taskKey) async {
+    final json = await _postJson(
+      '$breezeServerApiPrefix/downloads/tasks/${_seg(taskKey)}/cancel',
+      const <String, dynamic>{},
+    );
+    final task = json['task'];
+    if (task is! Map) {
+      throw const BreezeServerException('cancel response missing task');
+    }
+    return ServerDownloadTaskView.fromJson(Map<String, dynamic>.from(task));
+  }
+
+  /// `POST /api/v1/downloads/tasks/{taskKey}/retry`
+  Future<ServerDownloadTaskView> retryDownloadTask(String taskKey) async {
+    final json = await _postJson(
+      '$breezeServerApiPrefix/downloads/tasks/${_seg(taskKey)}/retry',
+      const <String, dynamic>{},
+    );
+    final task = json['task'];
+    if (task is! Map) {
+      throw const BreezeServerException('retry response missing task');
+    }
+    return ServerDownloadTaskView.fromJson(Map<String, dynamic>.from(task));
+  }
+
+  /// `DELETE /api/v1/downloads/tasks/{taskKey}`
+  Future<bool> deleteDownloadTask(String taskKey) async {
+    return _delete('$breezeServerApiPrefix/downloads/tasks/${_seg(taskKey)}');
+  }
+
+  // ---------------- 内部 ----------------
+
+  Uri _requireUri(String path, [Map<String, String?>? query]) {
+    final uri = buildServerApiUri(baseUrl, path, query);
+    if (uri == null) {
+      throw const BreezeServerException('server url is not configured');
+    }
+    return uri;
+  }
+
+  Future<Map<String, dynamic>> _getJson(
+    String path, [
+    Map<String, String?>? query,
+  ]) async {
+    final uri = _requireUri(path, query);
+    final response = await _http.get(uri).timeout(requestTimeout);
+    return _decodeJsonObject(response);
+  }
+
+  Future<Map<String, dynamic>> _postJson(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final uri = _requireUri(path);
+    final response = await _http
+        .post(
+          uri,
+          headers: const <String, String>{
+            'content-type': 'application/json; charset=utf-8',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(requestTimeout);
+    return _decodeJsonObject(response);
+  }
+
+  Future<bool> _delete(String path) async {
+    final uri = _requireUri(path);
+    final response = await _http.delete(uri).timeout(requestTimeout);
+    if (response.statusCode == 404) return false;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw BreezeServerException(
+        _describeFailure(response.statusCode, response.bodyBytes),
+        statusCode: response.statusCode,
+      );
+    }
+    return true;
+  }
+
+  Map<String, dynamic> _decodeJsonObject(http.Response response) {
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw BreezeServerException(
+        _describeFailure(response.statusCode, response.bodyBytes),
+        statusCode: response.statusCode,
+        code: _errorCode(response.bodyBytes),
+      );
+    }
+    if (response.bodyBytes.isEmpty) return const <String, dynamic>{};
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    if (decoded is! Map) {
+      throw const BreezeServerException('unexpected response payload');
+    }
+    return Map<String, dynamic>.from(decoded);
+  }
+
+  static int? _errorCode(Uint8List body) {
+    if (body.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(utf8.decode(body));
+      if (decoded is! Map) return null;
+      final error = decoded['error'];
+      if (error is Map) return _intOrNull(error['code']);
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  static String _describeFailure(int statusCode, Uint8List body) {
+    if (body.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(utf8.decode(body));
+        if (decoded is Map) {
+          final error = decoded['error'];
+          if (error is Map) {
+            final message = _string(error['message']);
+            if (message.isNotEmpty) return message;
+          }
+        }
+      } catch (_) {
+        // 非 JSON 错误体，退回通用文案。
+      }
+    }
+    return 'HTTP $statusCode';
+  }
+
+  static String _seg(String value) => Uri.encodeComponent(value.trim());
+}
+
+String _string(Object? value) => value?.toString() ?? '';
+
+int _int(Object? value) => _intOrNull(value) ?? 0;
+
+int? _intOrNull(Object? value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '');
+}
+
+bool _bool(Object? value) {
+  if (value is bool) return value;
+  final text = value?.toString().toLowerCase();
+  return text == 'true' || text == '1';
+}

@@ -5,6 +5,8 @@ import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
+import 'package:zephyr/network/server/breeze_server_client.dart';
+import 'package:zephyr/network/server/server_endpoint.dart';
 import 'package:zephyr/util/network/proxy_setting.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -348,5 +350,176 @@ class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
       ]),
     );
     _controller.clear();
+  }
+}
+
+// ---------------- 远程下载（breeze-server） ----------------
+
+/// 下载落盘目标：本地 / 下载到服务器。
+Widget downloadTargetTile(
+  BuildContext context,
+  GlobalSettingState state,
+  GlobalSettingCubit cubit,
+) {
+  final items = <DownloadTargetMode, String>{
+    DownloadTargetMode.local: t.settings.downloadTargetLocal,
+    DownloadTargetMode.server: t.settings.downloadTargetServer,
+  };
+  return CalmListTile(
+    leading: settingTileIcon(Icons.save_alt_outlined),
+    title: t.settings.downloadTarget,
+    subtitle: t.settings.downloadTargetSubtitle,
+    trailing: FluentDropdown<DownloadTargetMode>(
+      value: state.downloadTargetMode,
+      displayValue: items[state.downloadTargetMode]!,
+      items: items,
+      onChanged: (DownloadTargetMode value) {
+        if (value == state.downloadTargetMode) return;
+        // 没有服务器地址时不允许切到服务端模式，直接给提示而不是默默下到本地。
+        if (value == DownloadTargetMode.server && !state.hasServerUrl) {
+          showErrorToast(t.settings.downloadTargetNeedServer);
+          return;
+        }
+        cubit.updateDownloadTargetMode(value);
+        showSuccessToast(t.common.settingSaved);
+      },
+    ),
+  );
+}
+
+/// 服务器地址编辑行（写入前自动补协议、去尾部斜杠）。
+Widget serverUrlEdit(BuildContext context, GlobalSettingState state) {
+  final url = state.serverUrl.trim();
+  return settingActionTile(
+    icon: Icons.dns_outlined,
+    title: t.settings.serverUrl,
+    subtitle: url.isEmpty ? t.settings.serverUrlSubtitle : url,
+    onTap: () async {
+      final cubit = context.read<GlobalSettingCubit>();
+      final controller = TextEditingController(text: url);
+      final result = await showCalmDialog<String>(
+        context,
+        title: t.settings.serverUrl,
+        subtitle: t.settings.serverUrlSubtitle,
+        icon: Icons.dns_outlined,
+        bodyBuilder: (dialogContext) => CalmTextField(
+          controller: controller,
+          hintText: t.settings.serverUrlHint,
+          prefixIcon: Icons.link_rounded,
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value.trim()),
+        ),
+        actionsBuilder: (dialogContext) => [
+          CalmButton(
+            label: t.common.cancel,
+            variant: CalmButtonVariant.ghost,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+          ),
+          CalmButton(
+            label: t.common.ok,
+            variant: CalmButtonVariant.primary,
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+          ),
+        ],
+      );
+      if (!context.mounted) {
+        controller.dispose();
+        return;
+      }
+      if (result != null) {
+        final normalized = normalizeServerUrl(result);
+        if (result.isNotEmpty && normalized.isEmpty) {
+          showErrorToast(t.settings.serverUrlInvalid);
+          controller.dispose();
+          return;
+        }
+        if (normalized != url) {
+          cubit.updateServerUrl(normalized);
+          showSuccessToast(t.common.settingSaved);
+        }
+      }
+      controller.dispose();
+    },
+  );
+}
+
+/// 服务器连通性测试行：调 `GET /api/v1/health`，成功显示版本与 schema 版本。
+class ServerConnectionTestTile extends StatefulWidget {
+  const ServerConnectionTestTile({
+    super.key,
+    required this.serverUrl,
+    this.clientFactory,
+  });
+
+  final String serverUrl;
+
+  /// 可注入的客户端构造器，widget 测试用它替换成假客户端。
+  final BreezeServerClient Function(String baseUrl)? clientFactory;
+
+  @override
+  State<ServerConnectionTestTile> createState() =>
+      _ServerConnectionTestTileState();
+}
+
+class _ServerConnectionTestTileState extends State<ServerConnectionTestTile> {
+  bool _testing = false;
+  String _result = '';
+
+  Future<void> _test() async {
+    if (_testing) return;
+    final url = normalizeServerUrl(widget.serverUrl);
+    if (url.isEmpty) {
+      showErrorToast(t.settings.serverUrlEmpty);
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _result = t.settings.serverUrlTesting;
+    });
+    final client = (widget.clientFactory ?? _defaultClient)(url);
+    try {
+      final health = await client.health();
+      final message = t.settings.serverUrlTestSuccess(
+        version: health.version,
+        schemaVersion: '${health.schemaVersion}',
+      );
+      if (!mounted) return;
+      setState(() => _result = message);
+      showSuccessToast(message);
+    } catch (e) {
+      final message = t.settings.serverUrlTestFailed(error: e.toString());
+      if (!mounted) return;
+      setState(() => _result = message);
+      showErrorToast(message);
+    } finally {
+      client.close();
+      if (mounted) setState(() => _testing = false);
+    }
+  }
+
+  static BreezeServerClient _defaultClient(String baseUrl) =>
+      BreezeServerClient(
+        baseUrl: baseUrl,
+        requestTimeout: const Duration(seconds: 8),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return settingActionTile(
+      icon: Icons.wifi_tethering_outlined,
+      title: t.settings.serverUrlTest,
+      subtitle: _result.isEmpty ? t.settings.serverUrlSubtitle : _result,
+      onTap: _testing ? null : _test,
+      trailing: _testing
+          ? const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          : null,
+    );
   }
 }

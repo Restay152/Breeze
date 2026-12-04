@@ -116,7 +116,11 @@ downloads/f_<hash(source)>/f_<hash(comicId)>/f_<hash(chapterId)>/f_<hash(assetKe
 | POST | `/api/v1/downloads/tasks/{taskKey}/retry` | 重新入队 |
 | DELETE | `/api/v1/downloads/tasks/{taskKey}` | 从队列移除（仅限已结束任务） |
 
-`taskKey` = `{source}:{comicId}`（非路径安全字符替换为 `_`）。worker 串行执行：
+`taskKey` = `{source}:{comicId}`（非路径安全字符替换为 `_`）。同一本漫画只有一个任务：
+重复 `POST` 时若任务仍在**排队**，新请求的 `chapters` 会并进原任务（任一侧为空表示整本，
+不参与合并）；任务已**运行**时直接返回既有任务，客户端要追加章节需要先取消再重新入队。
+
+worker 串行执行：
 调 `getComicDetail` → `getChapter` → `fetchImageBytes` 逐页下载（禁漫插件自动反混淆）
 → 原子写盘 → 提交 `UnifiedComicDownload`。
 

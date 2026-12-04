@@ -47,6 +47,8 @@ dependencies:
   flutter_socks_proxy: ^0.0.3 # 网络: SOCKS5 代理配置
   minio: ^3.5.8 # 网络: 对象存储
   typed_data: ^1.4.0 # 类型扩展
+  http: ^1.6.0 # 网络: breeze-server HTTP 客户端（纯 Dart，Web 可复用）
+  web_socket_channel: ^3.0.3 # 网络: breeze-server 实时事件（纯 Dart，Web 可复用）
 
   # 数据模型与本地存储
   json_annotation: ^4.12.0 # 模型: JSON 注解

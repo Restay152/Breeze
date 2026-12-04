@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/donwload_task/bloc/dowload_task_bloc.dart';
 import 'package:zephyr/i18n/strings.g.dart';
-import 'package:zephyr/service/download/download_queue_manager.dart';
 import 'package:zephyr/service/download/download_task_progress.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -97,9 +96,9 @@ class _DownloadTaskView extends StatelessWidget {
                           key: ValueKey(task.id),
                           task: task,
                           onRetry: task.taskInfo?.stateCode == 'failed'
-                              ? () async {
-                                  await DownloadQueueManager.instance.retryTask(
-                                    task.id,
+                              ? () {
+                                  context.read<DowloadTaskBloc>().add(
+                                    DowloadTaskEvent.taskRetried(task.id),
                                   );
                                 }
                               : null,

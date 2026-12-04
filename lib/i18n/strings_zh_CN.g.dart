@@ -425,6 +425,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '数据与存储'
 	String get sectionDataAndStorage => '数据与存储';
 
+	/// zh-CN: '远程下载'
+	String get sectionRemoteDownload => '远程下载';
+
 	/// zh-CN: '高级选项'
 	String get sectionAdvanced => '高级选项';
 
@@ -643,6 +646,48 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '下载失败时持续重试直到成功；返回 404 或空数据时停止重试'
 	String get retryDownloadUntilSuccessSubtitle => '下载失败时持续重试直到成功；返回 404 或空数据时停止重试';
+
+	/// zh-CN: '服务器地址'
+	String get serverUrl => '服务器地址';
+
+	/// zh-CN: 'breeze-server 的 HTTP 地址，留空表示不使用远程下载'
+	String get serverUrlSubtitle => 'breeze-server 的 HTTP 地址，留空表示不使用远程下载';
+
+	/// zh-CN: 'http://192.168.1.10:8080'
+	String get serverUrlHint => 'http://192.168.1.10:8080';
+
+	/// zh-CN: '地址无效，请填写 IP 或域名'
+	String get serverUrlInvalid => '地址无效，请填写 IP 或域名';
+
+	/// zh-CN: '测试连接'
+	String get serverUrlTest => '测试连接';
+
+	/// zh-CN: '正在连接服务器…'
+	String get serverUrlTesting => '正在连接服务器…';
+
+	/// zh-CN: '连接成功：v$version（schema $schemaVersion）'
+	String serverUrlTestSuccess({required Object version, required Object schemaVersion}) => '连接成功：v${version}（schema ${schemaVersion}）';
+
+	/// zh-CN: '连接失败：$error'
+	String serverUrlTestFailed({required Object error}) => '连接失败：${error}';
+
+	/// zh-CN: '请先填写服务器地址'
+	String get serverUrlEmpty => '请先填写服务器地址';
+
+	/// zh-CN: '下载位置'
+	String get downloadTarget => '下载位置';
+
+	/// zh-CN: '本地在本机下载；下载到服务器需要先配置服务器地址'
+	String get downloadTargetSubtitle => '本地在本机下载；下载到服务器需要先配置服务器地址';
+
+	/// zh-CN: '本地下载'
+	String get downloadTargetLocal => '本地下载';
+
+	/// zh-CN: '下载到服务器'
+	String get downloadTargetServer => '下载到服务器';
+
+	/// zh-CN: '请先配置服务器地址，再选择下载到服务器'
+	String get downloadTargetNeedServer => '请先配置服务器地址，再选择下载到服务器';
 
 	/// zh-CN: '同步'
 	String get sync => '同步';
@@ -1978,6 +2023,9 @@ class Translations$comicInfo$zh_CN {
 
 	/// zh-CN: '未找到可导出的下载漫画: $comicId'
 	String exportComicNotFound({required Object comicId}) => '未找到可导出的下载漫画: ${comicId}';
+
+	/// zh-CN: '服务端导出返回空数据，写文件失败'
+	String get exportZipWriteFailed => '服务端导出返回空数据，写文件失败';
 
 	/// zh-CN: '插件未返回有效 favorited 状态'
 	String get pluginInvalidFavorited => '插件未返回有效 favorited 状态';
@@ -4635,6 +4683,7 @@ extension on Translations {
 			'settings.sectionDisplayAndReading' => '显示与阅读',
 			'settings.sectionGeneralAndNetwork' => '常规与网络',
 			'settings.sectionDataAndStorage' => '数据与存储',
+			'settings.sectionRemoteDownload' => '远程下载',
 			'settings.sectionAdvanced' => '高级选项',
 			'settings.appearance' => '外观与显示',
 			'settings.theme' => '主题模式',
@@ -4708,6 +4757,20 @@ extension on Translations {
 			'settings.updateAccelerateSubtitle' => '开启后优先使用代理加速 GitHub 更新链接',
 			'settings.retryDownloadUntilSuccess' => '下载失败后持续重试',
 			'settings.retryDownloadUntilSuccessSubtitle' => '下载失败时持续重试直到成功；返回 404 或空数据时停止重试',
+			'settings.serverUrl' => '服务器地址',
+			'settings.serverUrlSubtitle' => 'breeze-server 的 HTTP 地址，留空表示不使用远程下载',
+			'settings.serverUrlHint' => 'http://192.168.1.10:8080',
+			'settings.serverUrlInvalid' => '地址无效，请填写 IP 或域名',
+			'settings.serverUrlTest' => '测试连接',
+			'settings.serverUrlTesting' => '正在连接服务器…',
+			'settings.serverUrlTestSuccess' => ({required Object version, required Object schemaVersion}) => '连接成功：v${version}（schema ${schemaVersion}）',
+			'settings.serverUrlTestFailed' => ({required Object error}) => '连接失败：${error}',
+			'settings.serverUrlEmpty' => '请先填写服务器地址',
+			'settings.downloadTarget' => '下载位置',
+			'settings.downloadTargetSubtitle' => '本地在本机下载；下载到服务器需要先配置服务器地址',
+			'settings.downloadTargetLocal' => '本地下载',
+			'settings.downloadTargetServer' => '下载到服务器',
+			'settings.downloadTargetNeedServer' => '请先配置服务器地址，再选择下载到服务器',
 			'settings.sync' => '同步',
 			'settings.syncConfig' => '同步配置',
 			'settings.syncConfigSubtitle' => '进入页面，配置地址与鉴权信息',
@@ -5032,6 +5095,8 @@ extension on Translations {
 			'comicEdit.chooseCoverImage' => '选择封面图片',
 			'comicEdit.saveTitle' => '保存标题',
 			'comicEdit.titleEmpty' => '标题不能为空',
+			_ => null,
+		} ?? switch (path) {
 			'comicEdit.chapterName' => '章节名称',
 			'comicEdit.chapterNameHint' => '输入章节名称',
 			'comicEdit.chapterNameEmpty' => '章节名称不能为空',
@@ -5047,8 +5112,6 @@ extension on Translations {
 			'comicEdit.movedCount' => ({required Object count}) => '已移动 ${count} 张图片',
 			'comicEdit.deleteImagesTitle' => '删除图片',
 			'comicEdit.deleteImagesMessage' => ({required Object count}) => '确定删除选中的 ${count} 张图片吗？',
-			_ => null,
-		} ?? switch (path) {
 			'comicEdit.deletedCount' => ({required Object count}) => '已删除 ${count} 张图片',
 			'comicEdit.selectAll' => '全选',
 			'comicEdit.clearSelection' => '取消选择',
@@ -5146,6 +5209,7 @@ extension on Translations {
 			'comicInfo.exportFolderComplete' => ({required Object title}) => '漫画${title}导出为文件夹完成',
 			'comicInfo.exportZipComplete' => ({required Object title}) => '漫画${title}导出为 zip 完成',
 			'comicInfo.exportComicNotFound' => ({required Object comicId}) => '未找到可导出的下载漫画: ${comicId}',
+			'comicInfo.exportZipWriteFailed' => '服务端导出返回空数据，写文件失败',
 			'comicInfo.pluginInvalidFavorited' => '插件未返回有效 favorited 状态',
 			'comicInfo.pluginInvalidLiked' => '插件未返回有效 liked 状态',
 			'comicInfo.addToCustomFolder' => '添加到自定义收藏夹',
@@ -5545,6 +5609,8 @@ extension on Translations {
 			'realSr.downloadingModel' => '正在下载模型',
 			'realSr.modelReady' => '模型已就绪',
 			'realSr.redownload' => '重新下载',
+			_ => null,
+		} ?? switch (path) {
 			'realSr.deleteModel' => '删除模型',
 			'realSr.deleteModelConfirm' => '确定要删除已下载的超分模型吗？删除后需要重新下载才能使用。',
 			'realSr.modelDeleted' => '模型已删除',
@@ -5561,8 +5627,6 @@ extension on Translations {
 			'realSr.importModelAction' => '选择文件',
 			'realSr.modelImportSuccess' => '模型导入成功',
 			'realSr.modelImportFailed' => '模型导入失败',
-			_ => null,
-		} ?? switch (path) {
 			'realSr.modeEfficiency' => '效率优先',
 			'realSr.modeQuality' => '质量优先',
 			'realSr.noiseConservative' => '保守',

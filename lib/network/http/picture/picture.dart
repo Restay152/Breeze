@@ -10,6 +10,7 @@ import 'package:zephyr/network/http/plugin/qjs_image_runtime.dart';
 import 'package:zephyr/page/setting/real_sr/service/real_sr_super_resolution.dart';
 import 'package:zephyr/service/download/download_asset_store.dart';
 import 'package:zephyr/service/download/download_cancel_signal.dart';
+import 'package:zephyr/service/download/download_service_manager.dart';
 import 'package:zephyr/src/rust/api/simple.dart';
 import 'package:zephyr/src/rust/decode/decode.dart';
 import 'package:zephyr/type/enum.dart';
@@ -165,11 +166,39 @@ Future<String> getCachePicture({
     }
   }
 
+  final newCacheFilePath = await assetStore.canonicalCachePath();
+
+  // 3) 服务端已下载的资产：直接取字节写入本地 canonical 缓存。
+  //
+  // 服务端落盘前已经做过禁漫反混淆，这里不需要再走 decodeAndSaveImage，
+  // 也不依赖插件运行时（插件未安装 / 已禁用时仍可读服务端下载）。
+  final serverAssetBytes = await DownloadServiceManager.instance
+      .fetchServerAsset(
+        source: resolvedFrom,
+        comicId: cartoonId,
+        path: directPath,
+        chapterId: chapterId,
+        storageChapterId: storageChapterId,
+      );
+  if (serverAssetBytes != null && serverAssetBytes.isNotEmpty) {
+    try {
+      await saveImage(serverAssetBytes, newCacheFilePath);
+      if (pictureType == PictureType.page && applyRealSr) {
+        await RealSrSuperResolution.upscaleAndConvertToWebp(newCacheFilePath);
+      }
+      return newCacheFilePath;
+    } catch (e, s) {
+      logger.w(
+        'getCachePicture: 服务端图片写入缓存失败，回退在线下载: $newCacheFilePath',
+        error: e,
+        stackTrace: s,
+      );
+    }
+  }
+
   if (url.isEmpty) {
     throw Exception('404');
   }
-
-  final newCacheFilePath = await assetStore.canonicalCachePath();
 
   extern = {...?extern};
   extern['priority'] ??= 0;
