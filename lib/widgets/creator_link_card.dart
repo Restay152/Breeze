@@ -69,71 +69,72 @@ class _CreatorLinkCardState extends State<CreatorLinkCard> {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          child: CalmCard(
-            padding: EdgeInsets.zero,
-            radius: 16,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
-              decoration: BoxDecoration(
-                color: _hovered ? c.surfaceHover : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _hovered ? c.accentBorder : c.border),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+            decoration: BoxDecoration(
+              color: _hovered && tappable ? c.surfaceHover : c.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: _hovered && tappable
+                    ? c.accentBorder
+                    : Colors.transparent,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  _CreatorAvatarImage(
-                    pictureInfo: pictureInfo,
-                    errorAssetPath: widget.errorAssetPath,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          widget.creatorName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textHeightBehavior: kCalmTextHeightBehavior,
-                          strutStyle: calmStrut(m.bodyLarge),
-                          style: TextStyle(
-                            fontSize: m.bodyLarge,
-                            fontWeight: FontWeight.w600,
-                            color: c.text,
-                            height: 1.25,
-                            leadingDistribution: TextLeadingDistribution.even,
-                          ),
+              boxShadow: c.shadowSm,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                _CreatorAvatarImage(
+                  pictureInfo: pictureInfo,
+                  errorAssetPath: widget.errorAssetPath,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        widget.creatorName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textHeightBehavior: kCalmTextHeightBehavior,
+                        strutStyle: calmStrut(m.bodyLarge),
+                        style: TextStyle(
+                          fontSize: m.bodyLarge,
+                          fontWeight: FontWeight.w600,
+                          color: c.text,
+                          height: 1.25,
+                          leadingDistribution: TextLeadingDistribution.even,
                         ),
-                        if (widget.infoChildren.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          ...widget.infoChildren,
-                        ],
+                      ),
+                      if (widget.infoChildren.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        ...widget.infoChildren,
                       ],
+                    ],
+                  ),
+                ),
+                if (tappable) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    width: m.isMobile ? 26 : 22,
+                    height: m.isMobile ? 26 : 22,
+                    decoration: BoxDecoration(
+                      color: _hovered ? c.accentSoft : c.surface2,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: m.isMobile ? 18 : 15,
+                      color: _hovered ? c.accent : c.text3,
                     ),
                   ),
-                  if (tappable) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      width: m.isMobile ? 26 : 22,
-                      height: m.isMobile ? 26 : 22,
-                      decoration: BoxDecoration(
-                        color: _hovered ? c.accentSoft : c.surface2,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.chevron_right_rounded,
-                        size: m.isMobile ? 18 : 15,
-                        color: _hovered ? c.accent : c.text3,
-                      ),
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),

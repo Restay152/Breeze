@@ -120,6 +120,8 @@ class _ComicInfoState extends State<_ComicInfo>
   String _title = "";
   late final EpisodeDownloadController _dlController =
       EpisodeDownloadController();
+  final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<bool> _scrolledPastHero = ValueNotifier<bool>(false);
   // 已折叠的章节组（存组标题 key）。默认全展开；漫画切换时清空。
   final Set<String> _collapsedGroups = {};
   String _collapsedForComic = '';
@@ -177,10 +179,22 @@ class _ComicInfoState extends State<_ComicInfo>
         .reverseChapters;
     _readChapterSubscription = ComicReadChapterRepository.instance.changes
         .listen(_onReadChaptersChanged);
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final past = _scrollController.offset > 280;
+    if (_scrolledPastHero.value != past) {
+      _scrolledPastHero.value = past;
+    }
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _scrolledPastHero.dispose();
     _readChapterSubscription?.cancel();
     _dlController.dispose();
     super.dispose();
@@ -311,25 +325,55 @@ class _ComicInfoState extends State<_ComicInfo>
       floatingActionButton: BlocBuilder<EpisodeSelectionCubit, int>(
         bloc: _dlController.selectionCubit,
         builder: (context, _) {
-          if (_dlController.selectionMode) {
+          if (_dlController.selectionMode || !_loadingComplete) {
             return const SizedBox.shrink();
           }
-          return _loadingComplete
-              ? BlocBuilder<StringSelectCubit, String>(
-                  builder: (context, stringSelectDate) {
-                    return _ReadActionButton(
-                      hasHistory: stringSelectDate.isNotEmpty,
-                      onPressed: () => goToComicRead(
-                        context,
-                        _comicId,
-                        widget.type,
-                        comicInfoDyn,
-                        widget.from,
-                      ),
-                    );
-                  },
-                )
-              : const SizedBox.shrink();
+          final isWideDesktop = _isWideDesktop(
+            MediaQuery.sizeOf(context).width,
+          );
+          Widget buildReadFab() {
+            return BlocBuilder<StringSelectCubit, String>(
+              builder: (context, stringSelectDate) {
+                return _ReadActionButton(
+                  hasHistory: stringSelectDate.isNotEmpty,
+                  onPressed: () => goToComicRead(
+                    context,
+                    _comicId,
+                    widget.type,
+                    comicInfoDyn,
+                    widget.from,
+                  ),
+                );
+              },
+            );
+          }
+
+          if (!isWideDesktop) {
+            return buildReadFab();
+          }
+          return ValueListenableBuilder<bool>(
+            valueListenable: _scrolledPastHero,
+            builder: (context, pastHero, _) {
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, anim) => FadeTransition(
+                  opacity: anim,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.92, end: 1.0).animate(anim),
+                    child: child,
+                  ),
+                ),
+                child: pastHero
+                    ? KeyedSubtree(
+                        key: const ValueKey('read_fab'),
+                        child: buildReadFab(),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('read_fab_empty')),
+              );
+            },
+          );
         },
       ),
     );
@@ -381,8 +425,8 @@ class _ComicInfoState extends State<_ComicInfo>
                   },
                   entries: _buildMenuEntries(isFollowing),
                   child: Container(
-                    width: m.isMobile ? 40 : 32,
-                    height: m.isMobile ? 40 : 32,
+                    width: m.iconButtonSize,
+                    height: m.iconButtonSize,
                     decoration: BoxDecoration(
                       color: c.surface2,
                       shape: BoxShape.circle,
@@ -390,7 +434,7 @@ class _ComicInfoState extends State<_ComicInfo>
                     alignment: Alignment.center,
                     child: Icon(
                       Icons.more_horiz_rounded,
-                      size: m.isMobile ? 20 : 17,
+                      size: m.iconButtonIconSize,
                       color: c.text2,
                     ),
                   ),
@@ -464,10 +508,86 @@ class _ComicInfoState extends State<_ComicInfo>
     );
     final showPreview =
         _type != ComicEntryType.download && previewCapability.enabled;
+    final recommendItems = normalComicAllInfo.recommend.isEmpty
+        ? const <UnifiedComicListItem>[]
+        : _resolveRecommendItems(normalComicAllInfo.recommend);
+    final isWideDesktop = _isWideDesktop(MediaQuery.sizeOf(context).width);
+    final hasMetadataOrDescription =
+        comicInfo.metadata.isNotEmpty ||
+        comicInfo.description.trim().isNotEmpty;
+    final hasCreator =
+        comicInfo.creator.name.trim().isNotEmpty ||
+        comicInfo.creator.avatar.url.trim().isNotEmpty;
+    final detailsCard = hasMetadataOrDescription
+        ? SizedBox(
+            width: double.infinity,
+            child: CalmCard(
+              radius: 16,
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < comicInfo.metadata.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    AllChipWidget(
+                      comicId: comicInfo.id,
+                      metadata: comicInfo.metadata[i],
+                      from: widget.from,
+                    ),
+                  ],
+                  if (comicInfo.metadata.isNotEmpty &&
+                      comicInfo.description.trim().isNotEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 10),
+                      child: CalmDivider(),
+                    ),
+                  if (comicInfo.description.trim().isNotEmpty)
+                    _DescriptionSection(
+                      description: comicInfo.description.let(
+                        convertChineseForDisplay,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          )
+        : null;
+    final creatorCard = hasCreator
+        ? (isWideDesktop
+              ? CreatorInfoWidget(
+                  creator: comicInfo.creator,
+                  from: widget.from,
+                  imageKey: comicInfo.id,
+                )
+              : Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: CreatorInfoWidget(
+                      creator: comicInfo.creator,
+                      from: widget.from,
+                      imageKey: comicInfo.id,
+                    ),
+                  ),
+                ))
+        : null;
 
     return BlocSelector<StringSelectCubit, String, bool>(
       selector: (state) => state.isNotEmpty,
       builder: (context, hasHistory) {
+        void startRead() =>
+            goToComicRead(context, _comicId, _type, comicInfoDyn, widget.from);
+        final operationBar = showOperationActions
+            ? ComicOperationWidget(
+                normalInfo: normalComicAllInfo,
+                from: widget.from,
+                collectionTargetId: widget.collectionTargetId,
+                collectionTargetName: widget.collectionTargetName,
+                comicInfo: comicInfoDyn,
+                initialCollected: localCollected,
+                inline: isWideDesktop,
+              )
+            : null;
         final refreshable = RefreshIndicator(
           onRefresh: () async {
             _type = ComicEntryType.normal;
@@ -490,10 +610,11 @@ class _ComicInfoState extends State<_ComicInfo>
             });
           },
           child: CustomScrollView(
+            controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: EdgeInsets.only(top: isWideDesktop ? 14 : 8),
                 sliver: _constrainedSliver(
                   SliverToBoxAdapter(
                     child: Column(
@@ -504,78 +625,36 @@ class _ComicInfoState extends State<_ComicInfo>
                           from: widget.from,
                           type: _type,
                           onCoverTap: clickCoverToStartReading
-                              ? () => goToComicRead(
-                                  context,
-                                  _comicId,
-                                  _type,
-                                  comicInfoDyn,
-                                  widget.from,
+                              ? startRead
+                              : null,
+                          onContinueRead: hasHistory ? startRead : null,
+                          wideDesktop: isWideDesktop,
+                          desktopPrimaryAction: isWideDesktop
+                              ? _ReadActionButton(
+                                  hasHistory: hasHistory,
+                                  expand: true,
+                                  onPressed: startRead,
                                 )
                               : null,
-                          onContinueRead: hasHistory
-                              ? () => goToComicRead(
-                                  context,
-                                  _comicId,
-                                  _type,
-                                  comicInfoDyn,
-                                  widget.from,
-                                )
+                          desktopLeftExtra: isWideDesktop ? creatorCard : null,
+                          desktopInlineActions: isWideDesktop
+                              ? operationBar
                               : null,
+                          desktopDetails: isWideDesktop ? detailsCard : null,
                         ),
-                        if (showOperationActions) ...[
-                          _buildDivider(),
-                          ComicOperationWidget(
-                            normalInfo: normalComicAllInfo,
-                            from: widget.from,
-                            collectionTargetId: widget.collectionTargetId,
-                            collectionTargetName: widget.collectionTargetName,
-                            comicInfo: comicInfoDyn,
-                            initialCollected: localCollected,
-                          ),
-                        ],
-                        if (comicInfo.metadata.isNotEmpty ||
-                            comicInfo.description.trim().isNotEmpty) ...[
-                          _buildDivider(),
-                          _SectionCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (final meta in comicInfo.metadata) ...[
-                                  AllChipWidget(
-                                    comicId: comicInfo.id,
-                                    metadata: meta,
-                                    from: widget.from,
-                                  ),
-                                  const SizedBox(height: 6),
-                                ],
-                                if (comicInfo.description.trim().isNotEmpty)
-                                  _DescriptionCard(
-                                    description: comicInfo.description.let(
-                                      convertChineseForDisplay,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        if (comicInfo.creator.name.trim().isNotEmpty ||
-                            comicInfo.creator.avatar.url.trim().isNotEmpty) ...[
-                          _buildDivider(),
-                          _SectionCard(
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 460,
-                                ),
-                                child: CreatorInfoWidget(
-                                  creator: comicInfo.creator,
-                                  from: widget.from,
-                                  imageKey: comicInfo.id,
-                                ),
-                              ),
-                            ),
-                          ),
+                        if (!isWideDesktop) ...[
+                          if (operationBar != null) ...[
+                            _buildDivider(),
+                            operationBar,
+                          ],
+                          if (detailsCard != null) ...[
+                            _buildDivider(),
+                            detailsCard,
+                          ],
+                          if (creatorCard != null) ...[
+                            _buildDivider(),
+                            creatorCard,
+                          ],
                         ],
                       ],
                     ),
@@ -610,22 +689,18 @@ class _ComicInfoState extends State<_ComicInfo>
                 epsLength: normalComicAllInfo.eps.length,
                 downloadDisabledReason: normalComicAllInfo.allowDownloadReason,
               ),
-              if (normalComicAllInfo.recommend.isNotEmpty &&
-                  _resolveRecommendItems(normalComicAllInfo.recommend)
-                      .isNotEmpty)
+              if (recommendItems.isNotEmpty)
                 _constrainedSliver(
                   SliverToBoxAdapter(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildDivider(),
-                        _SectionCard(
-                          title: t.comicInfo.related,
-                          child: RecommendWidget(
-                            comicList: _resolveRecommendItems(
-                              normalComicAllInfo.recommend,
-                            ),
-                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10, bottom: 10),
+                          child: CalmSectionHeader(title: t.comicInfo.related),
                         ),
+                        RecommendWidget(comicList: recommendItems),
                       ],
                     ),
                   ),
@@ -1277,6 +1352,21 @@ class _FlatEpisodeSliver extends StatelessWidget {
       top: 12,
       bottom: 12,
     );
+    if (chapters.length == 1) {
+      final chapter = chapters.first;
+      return SliverPadding(
+        padding: padding,
+        sliver: SliverToBoxAdapter(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: rowBuilder(context, chapter, displayEps.first as Ep, 0),
+            ),
+          ),
+        ),
+      );
+    }
     if (metrics.singleColumn) {
       return SliverPadding(
         padding: padding,
@@ -1293,11 +1383,19 @@ class _FlatEpisodeSliver extends StatelessWidget {
         ),
       );
     }
+    final gridDelegate = chapters.length == 2
+        ? const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            mainAxisExtent: EpButtonWidget.fixedHeight,
+          )
+        : metrics.gridDelegate!;
     return SliverPadding(
       padding: padding,
       sliver: SliverGrid.builder(
         itemCount: chapters.length,
-        gridDelegate: metrics.gridDelegate!,
+        gridDelegate: gridDelegate,
         itemBuilder: (context, i) =>
             rowBuilder(context, chapters[i], displayEps[i] as Ep, i),
       ),
@@ -1391,47 +1489,11 @@ class _GroupEpisodeSliver extends StatelessWidget {
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.child, this.title});
-
-  final String? title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: SizedBox(
-        width: double.infinity,
-        child: CalmCard(
-          radius: 16,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (title != null) ...[
-                CalmSectionHeader(title: title!),
-                const SizedBox(height: 10),
-              ],
-              child,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DescriptionCard extends StatefulWidget {
-  const _DescriptionCard({required this.description});
+class _DescriptionSection extends StatelessWidget {
+  const _DescriptionSection({required this.description});
 
   final String description;
 
-  @override
-  State<_DescriptionCard> createState() => _DescriptionCardState();
-}
-
-class _DescriptionCardState extends State<_DescriptionCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
@@ -1439,11 +1501,10 @@ class _DescriptionCardState extends State<_DescriptionCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 4),
         CalmSectionHeader(title: t.comicInfo.description),
         const SizedBox(height: 8),
         CalmExpandableText(
-          text: widget.description,
+          text: description,
           maxLines: 5,
           expandLabel: t.comicInfo.expandFullText,
           collapseLabel: t.comicInfo.collapse,
@@ -1458,6 +1519,12 @@ class _DescriptionCardState extends State<_DescriptionCard> {
 /// 章节 sliver 自带 SliverLayoutBuilder，用它算出内容宽度后再选单列/网格。
 double _constrainedHorizontalPadding(double crossAxisExtent) =>
     ((crossAxisExtent - 1120) / 2).clamp(20.0, double.infinity).toDouble();
+
+bool _isWideDesktop(double viewportWidth) {
+  final contentWidth =
+      viewportWidth - _constrainedHorizontalPadding(viewportWidth) * 2;
+  return contentWidth >= 820;
+}
 
 /// 章节列表头：轻盈分组头 + 计数 + 倒序切换。
 class _EpisodeHeader extends StatelessWidget {
@@ -1496,7 +1563,7 @@ class _EpisodeHeader extends StatelessWidget {
 /// [SliverStickyHeader] 处理吸顶与顶替，不再手写 delegate 高度。
 /// 与章节内容区同一套居中（窄屏左右 20，宽屏与章节行对齐）。
 
-class _ChapterGroupHeaderBar extends StatelessWidget {
+class _ChapterGroupHeaderBar extends StatefulWidget {
   const _ChapterGroupHeaderBar({
     required this.title,
     required this.countLabel,
@@ -1518,6 +1585,13 @@ class _ChapterGroupHeaderBar extends StatelessWidget {
   final double horizontalPadding;
 
   @override
+  State<_ChapterGroupHeaderBar> createState() => _ChapterGroupHeaderBarState();
+}
+
+class _ChapterGroupHeaderBarState extends State<_ChapterGroupHeaderBar> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     // 与章节内容区同一套居中：全宽 Container 下 Center + 最大内容宽约束，
     // 窄屏下左右 20，宽屏下与章节行左右对齐。吸顶时整条背景不断层。
@@ -1530,7 +1604,7 @@ class _ChapterGroupHeaderBar extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: (viewportWidth - horizontalPadding * 2).clamp(
+            maxWidth: (viewportWidth - widget.horizontalPadding * 2).clamp(
               0.0,
               double.infinity,
             ),
@@ -1538,23 +1612,27 @@ class _ChapterGroupHeaderBar extends StatelessWidget {
           // 整条胶囊可点展开/折叠；下载按钮自己拦截手势，不冒泡。
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onToggle,
-              child: Container(
+              onTap: widget.onToggle,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOut,
                 constraints: BoxConstraints(
                   minHeight: m.isMobile ? m.iconButtonSize + 8 : 38,
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: c.surface2,
+                  color: _hovered ? c.surfaceHover : c.surface2,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     AnimatedRotation(
-                      turns: expanded ? 0.5 : 0,
+                      turns: widget.expanded ? 0.5 : 0,
                       duration: const Duration(milliseconds: 160),
                       curve: Curves.easeOutCubic,
                       child: Icon(
@@ -1570,7 +1648,7 @@ class _ChapterGroupHeaderBar extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              title,
+                              widget.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textHeightBehavior: kCalmTextHeightBehavior,
@@ -1587,18 +1665,18 @@ class _ChapterGroupHeaderBar extends StatelessWidget {
                           ),
                           const SizedBox(width: 7),
                           CalmBadge(
-                            label: countLabel,
+                            label: widget.countLabel,
                             tone: CalmBadgeTone.neutral,
                           ),
                         ],
                       ),
                     ),
-                    if (onDownloadGroup != null) ...[
+                    if (widget.onDownloadGroup != null) ...[
                       const SizedBox(width: 8),
                       CalmIconButton(
                         icon: Icons.download_outlined,
                         tooltip: t.comicInfo.downloadGroup,
-                        onPressed: onDownloadGroup,
+                        onPressed: widget.onDownloadGroup,
                       ),
                     ],
                   ],
@@ -1716,10 +1794,15 @@ class _SelectionActionBar extends StatelessWidget {
 }
 
 class _ReadActionButton extends StatelessWidget {
-  const _ReadActionButton({required this.hasHistory, required this.onPressed});
+  const _ReadActionButton({
+    required this.hasHistory,
+    required this.onPressed,
+    this.expand = false,
+  });
 
   final bool hasHistory;
   final VoidCallback onPressed;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
@@ -1730,6 +1813,7 @@ class _ReadActionButton extends StatelessWidget {
       icon: hasHistory ? Icons.history_rounded : Icons.menu_book_rounded,
       variant: CalmButtonVariant.primary,
       size: CalmButtonSize.md,
+      expand: expand,
       onPressed: onPressed,
     );
   }

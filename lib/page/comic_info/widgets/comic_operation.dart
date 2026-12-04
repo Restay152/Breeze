@@ -28,6 +28,9 @@ class ComicOperationWidget extends StatefulWidget {
   /// 不再由本组件异步查库，避免先显示「未收藏」再跳变。
   final bool initialCollected;
 
+  /// 桌面端宽屏内联工具条模式：左对齐、按内容自适应宽度。
+  final bool inline;
+
   const ComicOperationWidget({
     super.key,
     required this.normalInfo,
@@ -36,6 +39,7 @@ class ComicOperationWidget extends StatefulWidget {
     this.collectionTargetName,
     required this.comicInfo,
     required this.initialCollected,
+    this.inline = false,
   });
 
   @override
@@ -180,6 +184,17 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
       if (detailSetting.showCloudCollectAction) cloudCollectItem,
     ];
     if (actions.isEmpty) return const SizedBox.shrink();
+
+    if (widget.inline) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.start,
+        children: actions
+            .map((item) => _OperationCard(item: item, inline: true))
+            .toList(),
+      );
+    }
 
     return SizedBox(
       width: double.infinity,
@@ -502,58 +517,102 @@ class _OperationItemData {
   final Color? accentColor;
 }
 
-class _OperationCard extends StatelessWidget {
-  const _OperationCard({required this.item, this.compact = false});
+class _OperationCard extends StatefulWidget {
+  const _OperationCard({
+    required this.item,
+    this.compact = false,
+    this.inline = false,
+  });
 
   final _OperationItemData item;
   final bool compact;
+  final bool inline;
+
+  @override
+  State<_OperationCard> createState() => _OperationCardState();
+}
+
+class _OperationCardState extends State<_OperationCard> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
-    final iconSize = m.isMobile
-        ? (compact ? 20.0 : 22.0)
-        : (compact ? 17.0 : 19.0);
+    final item = widget.item;
+    final compact = widget.compact;
+    final inline = widget.inline;
+    final iconSize = inline
+        ? (m.isMobile ? 18.0 : 16.0)
+        : (m.isMobile ? (compact ? 20.0 : 22.0) : (compact ? 17.0 : 19.0));
     final accent = item.accentColor ?? c.accent;
+    final hovering = _hovered && item.enabled;
     final background = item.highlighted
-        ? accent.withValues(alpha: 0.12)
+        ? accent.withValues(alpha: hovering ? 0.18 : 0.12)
+        : hovering
+        ? c.surfaceHover
         : c.surface;
     final foreground = !item.enabled
         ? c.text3
         : item.highlighted
         ? accent
         : c.text;
+    final borderColor = item.highlighted
+        ? accent.withValues(alpha: hovering ? 0.45 : 0.28)
+        : hovering
+        ? c.borderStrong
+        : (inline ? c.border : Colors.transparent);
+    final fontSize = inline
+        ? m.bodyCompact
+        : (compact ? m.bodyCompact : m.bodyLarge);
 
     return MouseRegion(
       cursor: item.enabled
           ? SystemMouseCursors.click
           : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: item.onTap,
         onLongPress: item.onLongPress,
-        child: CalmCard(
-          radius: 14,
-          color: background,
-          padding: EdgeInsets.symmetric(
-            horizontal: compact ? 8 : 10,
-            vertical: compact ? 10 : 11,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(inline ? 12 : 14),
+            border: Border.all(color: borderColor),
+            boxShadow: (item.highlighted || !item.enabled)
+                ? const []
+                : c.shadowSm,
           ),
+          padding: inline
+              ? EdgeInsets.symmetric(
+                  horizontal: m.isMobile ? 14 : 12,
+                  vertical: m.isMobile ? 9 : 8,
+                )
+              : EdgeInsets.symmetric(
+                  horizontal: compact ? 8 : 10,
+                  vertical: compact ? 10 : 11,
+                ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: inline ? MainAxisSize.min : MainAxisSize.max,
+            mainAxisAlignment: inline
+                ? MainAxisAlignment.start
+                : MainAxisAlignment.center,
             children: [
               Icon(item.icon, size: iconSize, color: foreground),
-              const SizedBox(width: 7),
+              SizedBox(width: inline ? 6 : 7),
               Flexible(
                 child: Text(
                   item.text,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textHeightBehavior: kCalmTextHeightBehavior,
-                  strutStyle: calmStrut(compact ? m.bodyCompact : m.bodyLarge),
+                  strutStyle: calmStrut(fontSize),
                   style: TextStyle(
-                    fontSize: compact ? m.bodyCompact : m.bodyLarge,
+                    fontSize: fontSize,
                     color: foreground,
                     fontWeight: FontWeight.w600,
                     height: 1.2,

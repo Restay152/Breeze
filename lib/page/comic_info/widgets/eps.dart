@@ -91,83 +91,57 @@ class EpButtonWidget extends StatelessWidget {
           final selected = controller.selectedIds.contains(chapter.id);
           // 已读行整体置灰（保留可点击），但保持不透明以外的次级色阶。
           final readColor = c.text3.withValues(alpha: 0.72);
-          return MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: selectionMode ? onToggleSelect : () => _openRead(context),
-              onLongPress: onEnterSelect,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: double.infinity,
-                constraints: const BoxConstraints(minHeight: fixedHeight),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? c.accentSoft
-                      : isRead
-                      ? c.surface2
-                      : c.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: selected ? c.accentBorder : c.border,
-                    width: selected ? 1.2 : 1,
+          return _EpisodeCardSurface(
+            selected: selected,
+            isRead: isRead,
+            onTap: selectionMode ? onToggleSelect : () => _openRead(context),
+            onLongPress: onEnterSelect,
+            child: Row(
+              children: [
+                if (selectionMode)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Icon(
+                      selected
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked,
+                      color: selected ? c.accent : c.text3,
+                      size: m.isMobile ? 22 : 19,
+                    ),
                   ),
-                  boxShadow: selected ? const [] : c.shadowSm,
+                Text(
+                  episodeLabel,
+                  textHeightBehavior: kCalmTextHeightBehavior,
+                  strutStyle: calmStrut(m.bodyCompact),
+                  style: TextStyle(
+                    fontSize: m.bodyCompact,
+                    fontWeight: FontWeight.w700,
+                    color: isRead ? readColor : c.accent,
+                    height: 1.2,
+                    leadingDistribution: TextLeadingDistribution.even,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    if (selectionMode)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 10),
-                        child: Icon(
-                          selected
-                              ? Icons.check_circle_rounded
-                              : Icons.radio_button_unchecked,
-                          color: selected ? c.accent : c.text3,
-                          size: m.isMobile ? 22 : 19,
-                        ),
-                      ),
-                    Text(
-                      episodeLabel,
-                      textHeightBehavior: kCalmTextHeightBehavior,
-                      strutStyle: calmStrut(m.bodyCompact),
-                      style: TextStyle(
-                        fontSize: m.bodyCompact,
-                        fontWeight: FontWeight.w700,
-                        color: isRead ? readColor : c.accent,
-                        height: 1.2,
-                        leadingDistribution: TextLeadingDistribution.even,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: isRead ? FontWeight.w500 : FontWeight.w600,
+                      fontSize: m.isMobile ? m.bodyLarge : 15,
+                      color: isRead ? readColor : c.text,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: isRead
-                              ? FontWeight.w500
-                              : FontWeight.w600,
-                          fontSize: m.isMobile ? m.bodyLarge : 15,
-                          color: isRead ? readColor : c.text,
-                        ),
-                      ),
-                    ),
-                    _EpisodeTrailing(
-                      controller: controller,
-                      chapter: chapter,
-                      downloadAllowed: downloadAllowed,
-                      onAction: onAction,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                _EpisodeTrailing(
+                  controller: controller,
+                  chapter: chapter,
+                  downloadAllowed: downloadAllowed,
+                  onAction: onAction,
+                ),
+              ],
             ),
           );
         },
@@ -354,6 +328,74 @@ class _EpisodeTrailing extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onAction,
         child: SizedBox.square(dimension: 32, child: Center(child: child)),
+      ),
+    );
+  }
+}
+
+class _EpisodeCardSurface extends StatefulWidget {
+  const _EpisodeCardSurface({
+    required this.selected,
+    required this.isRead,
+    required this.onTap,
+    this.onLongPress,
+    required this.child,
+  });
+
+  final bool selected;
+  final bool isRead;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final Widget child;
+
+  @override
+  State<_EpisodeCardSurface> createState() => _EpisodeCardSurfaceState();
+}
+
+class _EpisodeCardSurfaceState extends State<_EpisodeCardSurface> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    final background = widget.selected
+        ? c.accentSoft
+        : _hovered
+        ? c.surfaceHover
+        : widget.isRead
+        ? c.surface2
+        : c.surface;
+    final borderColor = widget.selected || _hovered ? c.accentBorder : c.border;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          width: double.infinity,
+          constraints: const BoxConstraints(
+            minHeight: EpButtonWidget.fixedHeight,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: borderColor,
+              width: widget.selected ? 1.2 : 1,
+            ),
+            boxShadow: (widget.selected || widget.isRead)
+                ? const []
+                : c.shadowSm,
+          ),
+          child: widget.child,
+        ),
       ),
     );
   }

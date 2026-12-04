@@ -46,24 +46,21 @@ class ComicPreviewSliver extends StatelessWidget {
                 ),
               )
             else ...[
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 180,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 0.72,
+              SliverGrid(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 180,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 0.72,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => _ComicPreviewTile(
+                    key: ValueKey(_itemKey(state.items[index], index)),
+                    item: state.items[index],
+                    comicId: context.read<ComicPreviewBloc>().comicId,
+                    from: context.read<ComicPreviewBloc>().from,
                   ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) => _ComicPreviewTile(
-                      key: ValueKey(_itemKey(state.items[index], index)),
-                      item: state.items[index],
-                      comicId: context.read<ComicPreviewBloc>().comicId,
-                      from: context.read<ComicPreviewBloc>().from,
-                    ),
-                    childCount: state.items.length,
-                  ),
+                  childCount: state.items.length,
                 ),
               ),
               if (state.status == ComicPreviewStatus.loadingMore)
@@ -83,9 +80,17 @@ class ComicPreviewSliver extends StatelessWidget {
 
   SliverToBoxAdapter _header(BuildContext context) {
     return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 12),
-        child: CalmSectionHeader(title: t.comicInfo.preview),
+      child: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: CalmDivider(),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 12),
+            child: CalmSectionHeader(title: t.comicInfo.preview),
+          ),
+        ],
       ),
     );
   }
@@ -194,23 +199,10 @@ class _ComicPreviewTile extends StatelessWidget {
                 ),
               );
             case PictureLoadStatus.success:
-              return MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: GestureDetector(
-                  onTap: () => context.pushRoute(
-                    FullRouteImageRoute(imagePath: state.imagePath!),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: _tileBackground(
-                      context,
-                      Image.file(
-                        File(state.imagePath!),
-                        fit: BoxFit.contain,
-                        cacheWidth: 360,
-                      ),
-                    ),
-                  ),
+              return _HoverablePreviewImage(
+                imagePath: state.imagePath!,
+                onTap: () => context.pushRoute(
+                  FullRouteImageRoute(imagePath: state.imagePath!),
                 ),
               );
             case PictureLoadStatus.failure:
@@ -242,6 +234,53 @@ class _ComicPreviewTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Center(child: child),
+    );
+  }
+}
+
+class _HoverablePreviewImage extends StatefulWidget {
+  const _HoverablePreviewImage({required this.imagePath, required this.onTap});
+
+  final String imagePath;
+  final VoidCallback onTap;
+
+  @override
+  State<_HoverablePreviewImage> createState() => _HoverablePreviewImageState();
+}
+
+class _HoverablePreviewImageState extends State<_HoverablePreviewImage> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            color: c.surface2,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: _hovered ? c.accentBorder : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Center(
+            child: Image.file(
+              File(widget.imagePath),
+              fit: BoxFit.contain,
+              cacheWidth: 360,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

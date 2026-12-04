@@ -29,6 +29,7 @@ class CreatorInfoWidget extends StatelessWidget {
       imageKey: imageKey,
       from: from,
       infoChildren: infoChildren,
+      padding: EdgeInsets.zero,
       onTap:
           creator.onTap.isNotEmpty &&
               creator.onTap['type']?.toString() != 'openWeb'

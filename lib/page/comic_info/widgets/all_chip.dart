@@ -34,43 +34,36 @@ class _AllChipWidgetState extends State<AllChipWidget> {
   Widget build(BuildContext context) {
     final runSpacings = isDesktop ? 5.0 : 8.0;
     final processedTitle = processText(title).let(convertChineseForDisplay);
-    return Column(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(height: runSpacings),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _LabelChip(label: processedTitle),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Wrap(
-                spacing: 10,
-                runSpacing: runSpacings,
-                children: items
-                    .map(
-                      (item) => _ClickableChip(
-                        label: processText(item.name)
-                            .let(convertChineseForDisplay),
-                        onTap: () => _onTap(item),
-                        onLongPress: () {
-                          final copyText =
-                              item.onLongPress?.trim().isNotEmpty == true
-                              ? item.onLongPress!.trim()
-                              : processText(item.name);
-                          Clipboard.setData(ClipboardData(text: copyText));
-                          showSuccessToast(
-                            t.comicInfo.copiedToClipboard(
-                              name: item.name.let(convertChineseForDisplay),
-                            ),
-                          );
-                        },
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
-          ],
+        _LabelChip(label: processedTitle),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Wrap(
+            spacing: 10,
+            runSpacing: runSpacings,
+            children: items
+                .map(
+                  (item) => _ClickableChip(
+                    label: processText(item.name).let(convertChineseForDisplay),
+                    onTap: () => _onTap(item),
+                    onLongPress: () {
+                      final copyText =
+                          item.onLongPress?.trim().isNotEmpty == true
+                          ? item.onLongPress!.trim()
+                          : processText(item.name);
+                      Clipboard.setData(ClipboardData(text: copyText));
+                      showSuccessToast(
+                        t.comicInfo.copiedToClipboard(
+                          name: item.name.let(convertChineseForDisplay),
+                        ),
+                      );
+                    },
+                  ),
+                )
+                .toList(),
+          ),
         ),
       ],
     );
