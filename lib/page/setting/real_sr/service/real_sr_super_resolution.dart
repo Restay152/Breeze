@@ -528,7 +528,10 @@ class RealSrSuperResolution {
       return;
     }
 
-    if (Platform.isAndroid || isOhos || Platform.isWindows || Platform.isLinux) {
+    if (Platform.isAndroid ||
+        isOhos ||
+        Platform.isWindows ||
+        Platform.isLinux) {
       final destDir = await _modelDirectory;
       if (Directory(destDir).existsSync()) {
         await Directory(destDir).delete(recursive: true);
@@ -791,16 +794,8 @@ class RealSrSuperResolution {
             inputPath: pngInputPath,
             outputPath: out,
             tileSize: tileSize,
-            paramPath: p.join(
-              modelRoot,
-              variant.modelDir,
-              modelFiles[0],
-            ),
-            modelPath: p.join(
-              modelRoot,
-              variant.modelDir,
-              modelFiles[1],
-            ),
+            paramPath: p.join(modelRoot, variant.modelDir, modelFiles[0]),
+            modelPath: p.join(modelRoot, variant.modelDir, modelFiles[1]),
           );
         } else if (Platform.isIOS || Platform.isMacOS) {
           await _upscaleCoreML(inputPath: pngInputPath, outputPath: out);
