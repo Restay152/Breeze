@@ -25,18 +25,16 @@ class _AboutPageState extends State<AboutPage> {
   @override
   void initState() {
     super.initState();
-    _initData();
+    _loadVersion();
+    _fetchContributors();
   }
 
-  Future<void> _initData() async {
+  Future<void> _loadVersion() async {
     final version = await getAppVersion();
-    await _fetchContributors();
-
-    if (mounted) {
-      setState(() {
-        _appVersion = version;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _appVersion = version;
+    });
   }
 
   Future<void> _fetchContributors() async {
