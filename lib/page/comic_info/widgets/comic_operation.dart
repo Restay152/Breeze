@@ -144,7 +144,7 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
         .comicDetailSetting;
     final localCollectItem = _OperationItemData(
       icon: isCollected ? Icons.star_rounded : Icons.star_border_rounded,
-      text: isCollected ? t.comicInfo.collected : t.comicInfo.collect,
+      text: t.comicInfo.collect,
       highlighted: isCollected,
       accentColor: c.warning,
       enabled: true,
@@ -153,9 +153,7 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
     );
     final cloudCollectItem = _OperationItemData(
       icon: isCloudCollected ? Icons.cloud_done_outlined : Icons.cloud_outlined,
-      text: isCloudCollected
-          ? t.comicInfo.cloudCollected
-          : t.comicInfo.cloudCollect,
+      text: t.comicInfo.cloudCollect,
       highlighted: isCloudCollected,
       accentColor: c.accent,
       enabled: true,

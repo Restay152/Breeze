@@ -684,7 +684,6 @@ class _Translations$comicInfo$en_US extends Translations$comicInfo$zh_CN {
 	@override String get unfollow => 'Unfollow';
 	@override String get exportComic => 'Export comic';
 	@override String get cloudCollect => 'Cloud collect';
-	@override String get cloudCollected => 'Cloud collected';
 	@override String get cloudCollectDisabled => 'This plugin does not support this feature';
 	@override String get collectingToCloud => 'Adding to cloud collection...';
 	@override String get removingCloudCollection => 'Removing cloud collection...';
@@ -694,7 +693,6 @@ class _Translations$comicInfo$en_US extends Translations$comicInfo$zh_CN {
 	@override String get discontinued => 'This comic is discontinued';
 	@override String likes({required Object count}) => 'Likes ${count}';
 	@override String comments({required Object count}) => 'Comments ${count}';
-	@override String get collected => 'Collected';
 	@override String get collect => 'Collect';
 	@override String get download => 'Download';
 	@override String get downloadForbidden => 'This plugin does not support this feature';
@@ -2329,7 +2327,6 @@ extension on TranslationsEnUs {
 			'comicInfo.unfollow' => 'Unfollow',
 			'comicInfo.exportComic' => 'Export comic',
 			'comicInfo.cloudCollect' => 'Cloud collect',
-			'comicInfo.cloudCollected' => 'Cloud collected',
 			'comicInfo.cloudCollectDisabled' => 'This plugin does not support this feature',
 			'comicInfo.collectingToCloud' => 'Adding to cloud collection...',
 			'comicInfo.removingCloudCollection' => 'Removing cloud collection...',
@@ -2339,7 +2336,6 @@ extension on TranslationsEnUs {
 			'comicInfo.discontinued' => 'This comic is discontinued',
 			'comicInfo.likes' => ({required Object count}) => 'Likes ${count}',
 			'comicInfo.comments' => ({required Object count}) => 'Comments ${count}',
-			'comicInfo.collected' => 'Collected',
 			'comicInfo.collect' => 'Collect',
 			'comicInfo.download' => 'Download',
 			'comicInfo.downloadForbidden' => 'This plugin does not support this feature',
@@ -2817,10 +2813,10 @@ extension on TranslationsEnUs {
 			'realSr.importModelSubtitle' => 'Pick a manually downloaded 7z archive; the format and model content are validated before import',
 			'realSr.importModelAction' => 'Pick file',
 			'realSr.modelImportSuccess' => 'Model imported',
-			_ => null,
-		} ?? switch (path) {
 			'realSr.modelImportFailed' => 'Model import failed',
 			'realSr.modeEfficiency' => 'Efficiency priority',
+			_ => null,
+		} ?? switch (path) {
 			'realSr.modeQuality' => 'Quality priority',
 			'realSr.noiseConservative' => 'Conservative',
 			'realSr.noise0' => 'No denoise',

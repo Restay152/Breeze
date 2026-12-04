@@ -1760,9 +1760,6 @@ class Translations$comicInfo$zh_CN {
 	/// zh-CN: '云收藏'
 	String get cloudCollect => '云收藏';
 
-	/// zh-CN: '已云收藏'
-	String get cloudCollected => '已云收藏';
-
 	/// zh-CN: '该插件暂不支持此功能'
 	String get cloudCollectDisabled => '该插件暂不支持此功能';
 
@@ -1789,9 +1786,6 @@ class Translations$comicInfo$zh_CN {
 
 	/// zh-CN: '评论 $count'
 	String comments({required Object count}) => '评论 ${count}';
-
-	/// zh-CN: '已收藏'
-	String get collected => '已收藏';
 
 	/// zh-CN: '收藏'
 	String get collect => '收藏';
@@ -5079,7 +5073,6 @@ extension on Translations {
 			'comicInfo.unfollow' => '不再追更',
 			'comicInfo.exportComic' => '导出漫画',
 			'comicInfo.cloudCollect' => '云收藏',
-			'comicInfo.cloudCollected' => '已云收藏',
 			'comicInfo.cloudCollectDisabled' => '该插件暂不支持此功能',
 			'comicInfo.collectingToCloud' => '收藏到云端中...',
 			'comicInfo.removingCloudCollection' => '取消云收藏中...',
@@ -5089,7 +5082,6 @@ extension on Translations {
 			'comicInfo.discontinued' => '此漫画已下架',
 			'comicInfo.likes' => ({required Object count}) => '点赞 ${count}',
 			'comicInfo.comments' => ({required Object count}) => '评论 ${count}',
-			'comicInfo.collected' => '已收藏',
 			'comicInfo.collect' => '收藏',
 			'comicInfo.download' => '下载',
 			'comicInfo.downloadForbidden' => '该插件暂不支持此功能',
@@ -5567,10 +5559,10 @@ extension on Translations {
 			'realSr.importModel' => '导入模型压缩包',
 			'realSr.importModelSubtitle' => '选择手动下载的 7z 压缩包，导入时会校验格式与模型内容',
 			'realSr.importModelAction' => '选择文件',
-			_ => null,
-		} ?? switch (path) {
 			'realSr.modelImportSuccess' => '模型导入成功',
 			'realSr.modelImportFailed' => '模型导入失败',
+			_ => null,
+		} ?? switch (path) {
 			'realSr.modeEfficiency' => '效率优先',
 			'realSr.modeQuality' => '质量优先',
 			'realSr.noiseConservative' => '保守',
