@@ -18,6 +18,44 @@ import 'package:zephyr/widgets/comic_simplify_entry/favorite_badge.dart';
 /// 漫画封面卡片统一圆角：轻盈柔和，与 CalmCard 的 14/18 同族。
 const double kComicCardBorderRadius = 10.0;
 
+/// 漫画与文件夹列表卡片统一投影：
+/// - 浅色模式下比全局 `shadowSm` 更清晰可辨，模糊半径收敛在行距范围内；
+/// - 深色模式下提升暗部投影浓度，避免与深色底融为一体；
+/// - 选中态增强浮起层级。
+List<BoxShadow> buildComicCardShadow(
+  BuildContext context, {
+  bool selected = false,
+}) {
+  final c = context.calm;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  if (selected) {
+    return [
+      BoxShadow(
+        color: c.shadowColor.withValues(alpha: isDark ? 0.42 : 0.16),
+        blurRadius: 14,
+        offset: const Offset(0, 5),
+      ),
+      BoxShadow(
+        color: c.shadowColor.withValues(alpha: isDark ? 0.24 : 0.07),
+        blurRadius: 4,
+        offset: const Offset(0, 1),
+      ),
+    ];
+  }
+  return [
+    BoxShadow(
+      color: c.shadowColor.withValues(alpha: isDark ? 0.32 : 0.10),
+      blurRadius: 10,
+      offset: const Offset(0, 3),
+    ),
+    BoxShadow(
+      color: c.shadowColor.withValues(alpha: isDark ? 0.18 : 0.05),
+      blurRadius: 3,
+      offset: const Offset(0, 1),
+    ),
+  ];
+}
+
 class ComicFixedSizeHorizontalList extends StatelessWidget {
   final List<ComicSimplifyEntryInfo> entries;
   final double spacing; // 卡片之间的横向间距
@@ -44,10 +82,11 @@ class ComicFixedSizeHorizontalList extends StatelessWidget {
     // MediaQuery.orientation 随宽高比切换而导致高度跳变
     final double itemHeight = itemWidth / 0.75;
 
-    // 最外层需要限制高度，否则横向 ListView 会报错
+    // 预留垂直阴影空间，避免横向 ListView 默认裁切上下投影。
     return SizedBox(
-      height: itemHeight,
+      height: itemHeight + 14,
       child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
         scrollDirection: Axis.horizontal,
         itemCount: entries.length,
         itemBuilder: (context, index) {
@@ -90,76 +129,94 @@ class ComicFixedSizeHorizontalList extends StatelessWidget {
     double height,
     Key coverKey,
   ) {
+    final c = context.calm;
     final m = context.calmMetrics;
     final circular = roundedCorner ? kComicCardBorderRadius : 0.0;
+    final radius = BorderRadius.circular(circular);
     final titleText = info.title.let(convertChineseForDisplay);
-    return Stack(
-      children: [
-        // 1. 底层封面图
-        CoverWidget(
-          key: coverKey,
-          fileServer: info.fileServer,
-          path: info.path,
-          id: info.id,
-          pictureType: info.pictureType,
-          from: info.from,
-          roundedCorner: roundedCorner,
-          width: width,
-          height: height,
-        ),
-
-        // 2. 顶部阴影与标题
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: Container(
-            decoration: BoxDecoration(
-              // 封面图上的文字遮罩：从透明平滑过渡到深底，克制不透黑。
-              gradient: LinearGradient(
-                colors: [
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.62),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: const [0.0, 0.85],
-              ),
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(circular),
-                bottomRight: Radius.circular(circular),
-              ),
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: radius,
+        boxShadow: buildComicCardShadow(context),
+      ),
+      foregroundDecoration: roundedCorner
+          ? BoxDecoration(
+              border: Border.all(color: c.border, width: 1),
+              borderRadius: radius,
+            )
+          : null,
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          children: [
+            // 1. 底层封面图
+            CoverWidget(
+              key: coverKey,
+              fileServer: info.fileServer,
+              path: info.path,
+              id: info.id,
+              pictureType: info.pictureType,
+              from: info.from,
+              roundedCorner: false,
+              width: width,
+              height: height,
             ),
-            padding: const EdgeInsets.fromLTRB(6.0, 22.0, 6.0, 6.0),
-            child: Text(
-              titleText,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: m.caption,
-                fontWeight: FontWeight.w500,
-                height: 1.3,
-                shadows: const [
-                  Shadow(
-                    offset: Offset(0, 1),
-                    blurRadius: 2,
-                    color: Color(0x80000000),
+
+            // 2. 顶部阴影与标题
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                decoration: BoxDecoration(
+                  // 封面图上的文字遮罩：从透明平滑过渡到深底，克制不透黑。
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.62),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.85],
                   ),
-                ],
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(circular),
+                    bottomRight: Radius.circular(circular),
+                  ),
+                ),
+                padding: const EdgeInsets.fromLTRB(6.0, 22.0, 6.0, 6.0),
+                child: Text(
+                  titleText,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: m.caption,
+                    fontWeight: FontWeight.w500,
+                    height: 1.3,
+                    shadows: const [
+                      Shadow(
+                        offset: Offset(0, 1),
+                        blurRadius: 2,
+                        color: Color(0x80000000),
+                      ),
+                    ],
+                  ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.start,
+                ),
               ),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.start,
             ),
-          ),
-        ),
 
-        // 3. 本地收藏标记（左上角，避开底部标题遮罩）
-        Positioned(
-          left: 6,
-          top: 6,
-          child: ComicFavoriteBadge(from: info.from, comicId: info.id),
+            // 3. 本地收藏标记（左上角，避开底部标题遮罩）
+            Positioned(
+              left: 6,
+              top: 6,
+              child: ComicFavoriteBadge(from: info.from, comicId: info.id),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -295,23 +352,30 @@ class ComicSimplifyEntry extends StatelessWidget {
     final c = context.calm;
     final m = context.calmMetrics;
     final circular = roundedCorner ? kComicCardBorderRadius : 0.0;
+    final radius = BorderRadius.circular(circular);
     final selected = (isSelected && selectionMode) || isHighlighted;
     final badgeVisible = selectionMode || isHighlighted;
     final titleText = info.title.let(convertChineseForDisplay);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(circular),
-      // 选中边框常驻（透明/主色切换）+ 隐式动画：进入多选模式时边框层
-      // 本来就存在，只是颜色从透明变过来，不会出现整表同时弹边框的闪。
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        foregroundDecoration: BoxDecoration(
-          border: Border.all(
-            color: selected ? c.accent : Colors.transparent,
-            width: 3,
-          ),
-          borderRadius: BorderRadius.circular(circular),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: radius,
+        boxShadow: buildComicCardShadow(context, selected: selected),
+      ),
+      // 选中边框常驻 + 投影外置：投影不被 ClipRRect 裁切，多选切换也不闪。
+      foregroundDecoration: BoxDecoration(
+        border: Border.all(
+          color: selected
+              ? c.accent
+              : (roundedCorner ? c.border : Colors.transparent),
+          width: selected ? 3 : 1,
         ),
+        borderRadius: radius,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
         child: Stack(
           children: [
             CoverWidget(
@@ -320,6 +384,7 @@ class ComicSimplifyEntry extends StatelessWidget {
               id: info.id,
               pictureType: info.pictureType,
               from: info.from,
+              roundedCorner: false,
               width: width,
               height: height,
             ),
@@ -604,15 +669,14 @@ class _DetailedRowBody extends StatelessWidget {
           decoration: BoxDecoration(
             color: c.surface,
             borderRadius: BorderRadius.circular(14),
-            boxShadow: c.shadowSm,
+            boxShadow: buildComicCardShadow(context, selected: selected),
           ),
-          // 选中边框常驻（透明/主色切换）+ 隐式动画：进入多选模式时
-          // 边框层本来就存在，只是颜色从透明变过来，不闪。
-          // 书签揭示的高亮走同一层（网格模式同逻辑）。
+          // 选中边框常驻（浅边/主色切换）+ 隐式动画：进入多选模式时
+          // 边框层本来就存在，不会闪；同时与详情模式文件夹保持统一卡片轮廓。
           foregroundDecoration: BoxDecoration(
             border: Border.all(
-              color: selected ? c.accent : Colors.transparent,
-              width: 2,
+              color: selected ? c.accent : c.border,
+              width: selected ? 2 : 1,
             ),
             borderRadius: BorderRadius.circular(14),
           ),
