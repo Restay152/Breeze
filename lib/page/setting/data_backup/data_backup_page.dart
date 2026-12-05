@@ -15,6 +15,7 @@ import 'package:zephyr/util/system/permission.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 import 'package:zephyr/page/setting/data_backup/method.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 @RoutePage()
 class DataBackupPage extends StatefulWidget {
@@ -77,6 +78,11 @@ class _DataBackupPageState extends State<DataBackupPage> {
   }
 
   Future<void> _exportData() async {
+    // 浏览器不能写用户目录或缓存目录：导出经由 breeze-server 的流式下载完成。
+    if (isWeb) {
+      showErrorToast(t.web.localFileUnsupported);
+      return;
+    }
     // Android 写入用户自选目录需要「所有文件访问」权限，否则会 Permission denied
     final granted = await requestExportPermission();
     if (!granted) {
@@ -89,7 +95,7 @@ class _DataBackupPageState extends State<DataBackupPage> {
     late final String zipPath;
 
     // iOS / OHOS 没有可写的目录路径：先写缓存，再走系统分享/另存为。
-    if (Platform.isIOS || isOhos) {
+    if (BreezePlatform.isIOS || isOhos) {
       final cachePath = await getCachePath();
       zipPath = p.join(cachePath, fileName);
     } else {
@@ -129,7 +135,7 @@ class _DataBackupPageState extends State<DataBackupPage> {
             await File(zipPath).delete();
           } catch (_) {}
         }
-      } else if (Platform.isIOS) {
+      } else if (BreezePlatform.isIOS) {
         // 先提示再弹系统分享面板，避免对话框盖住分享 UI
         showSuccessToast(t.dataBackup.exportShareHint);
         await openFileWithSystem(zipPath);
@@ -176,7 +182,10 @@ class _DataBackupPageState extends State<DataBackupPage> {
 
     late final BackupConfig config;
     try {
-      config = await readBackupConfig(filePath, skipCopy: Platform.isAndroid);
+      config = await readBackupConfig(
+        filePath,
+        skipCopy: BreezePlatform.isAndroid,
+      );
     } catch (e, s) {
       if (mounted) Navigator.of(context).pop();
       logger.e('读取备份失败', error: e, stackTrace: s);
@@ -277,7 +286,7 @@ class _DataBackupPageState extends State<DataBackupPage> {
       logger.i('OHOS 平台，使用系统文件选择器');
       return pickOhosFile(suffixes: const ['zip']);
     }
-    if (Platform.isAndroid) {
+    if (BreezePlatform.isAndroid) {
       logger.i('Android 平台，使用原生选择器');
       return pickBackupZipAndroid();
     }

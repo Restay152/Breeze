@@ -17,6 +17,7 @@ import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/widgets/toast.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 const Set<String> _kWindowsReservedNames = {
   'CON',
@@ -55,16 +56,16 @@ const int _kMinTitleLength = 20;
 const int _kMinChapterLength = 30;
 
 int _getMaxPathLength() {
-  if (Platform.isWindows) return _kWindowsMaxPath;
-  if (Platform.isMacOS) return _kMacOSMaxPath;
-  if (Platform.isIOS) return _kIOSMaxPath;
-  if (Platform.isLinux) return _kLinuxMaxPath;
-  if (Platform.isAndroid) return _kAndroidMaxPath;
+  if (BreezePlatform.isWindows) return _kWindowsMaxPath;
+  if (BreezePlatform.isMacOS) return _kMacOSMaxPath;
+  if (BreezePlatform.isIOS) return _kIOSMaxPath;
+  if (BreezePlatform.isLinux) return _kLinuxMaxPath;
+  if (BreezePlatform.isAndroid) return _kAndroidMaxPath;
   return _kLinuxMaxPath;
 }
 
 int _pathLength(String value) {
-  if (Platform.isWindows) return value.length;
+  if (BreezePlatform.isWindows) return value.length;
   return _utf8Length(value);
 }
 
@@ -75,7 +76,7 @@ String _truncateToPathLength(
   int maxLength, {
   String suffix = '',
 }) {
-  if (Platform.isWindows) {
+  if (BreezePlatform.isWindows) {
     return _truncateToUtf16CodeUnits(value, maxLength, suffix: suffix);
   }
   return _truncateToUtf8Bytes(value, maxLength, suffix: suffix);

@@ -55,11 +55,29 @@ pub fn state() -> AppState {
 
 /// 在应用内发一次请求（不经过网络）。
 pub async fn call(router: &Router, method: Method, uri: &str, body: Option<Value>) -> ApiResponse {
+    let text = body.map(|value| value.to_string());
+    call_raw(router, method, uri, &[], text.as_deref()).await
+}
+
+/// 在应用内发一次请求，可附加任意请求头与原始 body。
+///
+/// 浏览器跨域测试需要自己写 `Origin` / `Access-Control-Request-*` 头，
+/// 错误路径测试需要发送不是合法 JSON 的 body，所以这里不做任何加工。
+pub async fn call_raw(
+    router: &Router,
+    method: Method,
+    uri: &str,
+    headers: &[(&str, &str)],
+    body: Option<&str>,
+) -> ApiResponse {
     let mut builder = Request::builder().method(method).uri(uri);
+    for (name, value) in headers {
+        builder = builder.header(*name, *value);
+    }
     let request_body = match body {
-        Some(value) => {
+        Some(text) => {
             builder = builder.header(header::CONTENT_TYPE, "application/json");
-            Body::from(value.to_string())
+            Body::from(text.to_string())
         }
         None => Body::empty(),
     };

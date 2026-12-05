@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/main.dart';
@@ -18,6 +17,7 @@ import 'package:zephyr/util/error/error_filter.dart';
 import 'package:zephyr/util/system/macos_activity.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/widgets/toast.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 const _kQjsRuntimeCancelledMessage = '__QJS_RUNTIME_CANCELLED__';
 
@@ -218,17 +218,17 @@ class DownloadQueueManager {
         _isProcessing = false;
         return;
       }
-      if (Platform.isMacOS) {
+      if (BreezePlatform.isMacOS) {
         MacOSActivity.stop();
       }
       _isProcessing = false;
-      if (Platform.isAndroid) {
+      if (BreezePlatform.isAndroid) {
         await ForegroundTaskService.instance.stop();
       }
       return;
     }
 
-    if (Platform.isMacOS) {
+    if (BreezePlatform.isMacOS) {
       MacOSActivity.start();
     }
     _isProcessing = true;
@@ -316,7 +316,7 @@ class DownloadQueueManager {
         ),
       );
 
-      if (!Platform.isAndroid) {
+      if (!BreezePlatform.isAndroid) {
         showSuccessToast(
           t.download.toastDownloadComplete(comicName: displayName),
         );
@@ -382,7 +382,7 @@ class DownloadQueueManager {
           task: currentDbTask,
           error: e,
         );
-        if (!failureDialogShown && !Platform.isAndroid) {
+        if (!failureDialogShown && !BreezePlatform.isAndroid) {
           showErrorToast(
             t.download.toastDownloadFailed(
               comicName: displayName,

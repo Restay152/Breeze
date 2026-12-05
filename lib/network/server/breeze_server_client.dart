@@ -8,7 +8,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:zephyr/network/server/breeze_server_plugins.dart';
 import 'package:zephyr/network/server/server_endpoint.dart';
+
+export 'package:zephyr/network/server/breeze_server_plugins.dart'
+    show ServerCollections, ServerPluginCallResult, ServerPluginInfo;
 
 /// 服务端返回的统一错误结构：`{"error": {"code": 404, "message": "..."}}`。
 class BreezeServerException implements Exception {
@@ -682,6 +686,236 @@ class BreezeServerClient {
     return _delete('$breezeServerApiPrefix/downloads/tasks/${_seg(taskKey)}');
   }
 
+  // ---------------- 通用用户数据（九张表共用端点） ----------------
+
+  /// `GET /api/v1/{collection}?includeDeleted=&limit=&offset=`
+  Future<List<Map<String, dynamic>>> listCollection(
+    String collection, {
+    bool includeDeleted = false,
+    int? limit,
+    int? offset,
+  }) async {
+    final json = await _getJson('$breezeServerApiPrefix/$collection', {
+      if (includeDeleted) 'includeDeleted': 'true',
+      if (limit != null) 'limit': '$limit',
+      if (offset != null) 'offset': '$offset',
+    });
+    final items = (json['items'] as List?) ?? const [];
+    return <Map<String, dynamic>>[
+      for (final item in items.whereType<Map>())
+        Map<String, dynamic>.from(item),
+    ];
+  }
+
+  /// `GET /api/v1/{collection}/{key}`；不存在返回 null。
+  Future<Map<String, dynamic>?> getCollectionItem(
+    String collection,
+    String key,
+  ) async {
+    try {
+      final json = await _getJson(
+        '$breezeServerApiPrefix/$collection/${_seg(key)}',
+      );
+      final item = json['item'];
+      return item is Map ? Map<String, dynamic>.from(item) : null;
+    } on BreezeServerException catch (error) {
+      if (error.isNotFound) return null;
+      rethrow;
+    }
+  }
+
+  /// `PUT /api/v1/{collection}/{key}`；返回是否新建（服务端 `201`）。
+  Future<bool> putCollectionItem(
+    String collection,
+    String key,
+    Map<String, dynamic> item,
+  ) async {
+    final response = await _putJson(
+      '$breezeServerApiPrefix/$collection/${_seg(key)}',
+      item,
+    );
+    return response.statusCode == 201;
+  }
+
+  /// `DELETE /api/v1/{collection}/{key}`；不存在返回 false。
+  Future<bool> deleteCollectionItem(String collection, String key) =>
+      _delete('$breezeServerApiPrefix/$collection/${_seg(key)}');
+
+  // ---------------- 插件元数据与配置 ----------------
+
+  /// `GET /api/v1/plugins?includeDeleted=`
+  Future<List<ServerPluginInfo>> listPlugins({
+    bool includeDeleted = false,
+  }) async {
+    final json = await _getJson('$breezeServerApiPrefix/plugins', {
+      if (includeDeleted) 'includeDeleted': 'true',
+    });
+    final items = (json['items'] as List?) ?? const [];
+    return <ServerPluginInfo>[
+      for (final item in items.whereType<Map>())
+        ServerPluginInfo.fromJson(Map<String, dynamic>.from(item)),
+    ];
+  }
+
+  /// `POST /api/v1/plugins/install`
+  Future<ServerPluginInfo> installPlugin({
+    required String uuid,
+    String script = '',
+    String? name,
+    String? version,
+    String? revision,
+    bool debug = false,
+    String? debugUrl,
+  }) async {
+    final json = await _postJson('$breezeServerApiPrefix/plugins/install', {
+      'uuid': uuid,
+      'script': script,
+      'name': ?name,
+      'version': ?version,
+      'revision': ?revision,
+      'debug': debug,
+      'debugUrl': ?debugUrl,
+    });
+    return _pluginFromResponse(json, 'install');
+  }
+
+  /// `PATCH /api/v1/plugins/{uuid}`
+  Future<ServerPluginInfo> patchPlugin(
+    String uuid,
+    Map<String, dynamic> patch,
+  ) async {
+    final response = await _patchJson(
+      '$breezeServerApiPrefix/plugins/${_seg(uuid)}',
+      patch,
+    );
+    final json = _decodeJsonObject(response);
+    return _pluginFromResponse(json, 'patch');
+  }
+
+  /// `DELETE /api/v1/plugins/{uuid}`（软删除 + 释放 runtime）
+  Future<bool> deletePlugin(String uuid) =>
+      _delete('$breezeServerApiPrefix/plugins/${_seg(uuid)}');
+
+  /// `GET /api/v1/plugins/{uuid}/config`
+  Future<Map<String, dynamic>> getPluginConfig(String uuid) async {
+    final json = await _getJson(
+      '$breezeServerApiPrefix/plugins/${_seg(uuid)}/config',
+    );
+    final config = json['config'];
+    return config is Map ? Map<String, dynamic>.from(config) : const {};
+  }
+
+  /// `PUT /api/v1/plugins/{uuid}/config`
+  Future<Map<String, dynamic>> putPluginConfig(
+    String uuid,
+    Map<String, dynamic> config,
+  ) async {
+    final response = await _putJson(
+      '$breezeServerApiPrefix/plugins/${_seg(uuid)}/config',
+      <String, dynamic>{'config': config},
+    );
+    final json = _decodeJsonObject(response);
+    final saved = json['config'];
+    return saved is Map ? Map<String, dynamic>.from(saved) : const {};
+  }
+
+  // ---------------- 插件调用与在线代理 ----------------
+
+  /// `POST /api/v1/plugins/{uuid}/call`
+  ///
+  /// JSON 返回时把 `data` 重新编码成 UTF-8（与 FRB `QjsCallResult.bytes`
+  /// 语义一致），二进制返回时直接透传。
+  Future<ServerPluginCallResult> callPlugin({
+    required String uuid,
+    required String fnPath,
+    String argsJson = '{}',
+    String? runtimeName,
+  }) async {
+    final uri = _requireUri(
+      '$breezeServerApiPrefix/plugins/${_seg(uuid)}/call',
+    );
+    final request = http.Request('POST', uri)
+      ..headers['content-type'] = 'application/json; charset=utf-8'
+      ..body = jsonEncode(<String, dynamic>{
+        'fnPath': fnPath,
+        'args': decodePluginArgs(argsJson),
+        if (runtimeName != null && runtimeName.trim().isNotEmpty)
+          'runtimeName': runtimeName.trim(),
+      });
+    final response = await _http.send(request).timeout(requestTimeout);
+    final body = await response.stream.toBytes().timeout(requestTimeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw BreezeServerException(
+        _describeFailure(response.statusCode, body),
+        statusCode: response.statusCode,
+        code: _errorCode(body),
+      );
+    }
+    final contentType = response.headers['content-type'] ?? '';
+    if (!contentType.contains('application/json') || body.isEmpty) {
+      return ServerPluginCallResult(source: uuid, bytes: body);
+    }
+    final decoded = jsonDecode(utf8.decode(body));
+    if (decoded is Map && decoded.containsKey('data')) {
+      return ServerPluginCallResult(
+        source: decoded['source']?.toString() ?? uuid,
+        bytes: Uint8List.fromList(utf8.encode(jsonEncode(decoded['data']))),
+      );
+    }
+    return ServerPluginCallResult(source: uuid, bytes: body);
+  }
+
+  /// 组装 `GET /api/v1/plugins/{uuid}/image?url=&deobfuscate=&timeoutMs=`。
+  ///
+  /// 返回空串表示 [baseUrl] 不可用。
+  String buildPluginImageProxyUrl({
+    required String uuid,
+    required String url,
+    bool? deobfuscate,
+    int? timeoutMs,
+    String? runtimeName,
+  }) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return '';
+    final uri = buildServerApiUri(
+      baseUrl,
+      '$breezeServerApiPrefix/plugins/${_seg(uuid)}/image',
+      <String, String?>{
+        'url': trimmed,
+        if (deobfuscate != null) 'deobfuscate': '$deobfuscate',
+        if (timeoutMs != null && timeoutMs > 0) 'timeoutMs': '$timeoutMs',
+        if (runtimeName != null && runtimeName.trim().isNotEmpty)
+          'runtimeName': runtimeName.trim(),
+      },
+    );
+    return uri?.toString() ?? '';
+  }
+
+  /// 组装 `GET /api/v1/downloads/comics/{source}/{comicId}/export`。
+  ///
+  /// Web 端直接把它交给浏览器下载，不在内存里缓存整包。
+  String buildExportUrl({
+    required String source,
+    required String comicId,
+    String format = 'zip',
+    List<String> chapters = const <String>[],
+  }) {
+    final selected = chapters
+        .map((chapter) => chapter.trim())
+        .where((chapter) => chapter.isNotEmpty)
+        .join(',');
+    final uri = buildServerApiUri(
+      baseUrl,
+      '$breezeServerApiPrefix/downloads/comics/'
+      '${_seg(source)}/${_seg(comicId)}/export',
+      <String, String?>{
+        'format': format.trim().isEmpty ? 'zip' : format.trim(),
+        if (selected.isNotEmpty) 'chapters': selected,
+      },
+    );
+    return uri?.toString() ?? '';
+  }
+
   // ---------------- 内部 ----------------
 
   Uri _requireUri(String path, [Map<String, String?>? query]) {
@@ -716,6 +950,46 @@ class BreezeServerClient {
         )
         .timeout(requestTimeout);
     return _decodeJsonObject(response);
+  }
+
+  Future<http.Response> _putJson(String path, Map<String, dynamic> body) async {
+    final uri = _requireUri(path);
+    return _http
+        .put(
+          uri,
+          headers: const <String, String>{
+            'content-type': 'application/json; charset=utf-8',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(requestTimeout);
+  }
+
+  Future<http.Response> _patchJson(
+    String path,
+    Map<String, dynamic> body,
+  ) async {
+    final uri = _requireUri(path);
+    return _http
+        .patch(
+          uri,
+          headers: const <String, String>{
+            'content-type': 'application/json; charset=utf-8',
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(requestTimeout);
+  }
+
+  ServerPluginInfo _pluginFromResponse(
+    Map<String, dynamic> json,
+    String operation,
+  ) {
+    final plugin = json['plugin'];
+    if (plugin is! Map) {
+      throw BreezeServerException('$operation response missing plugin');
+    }
+    return ServerPluginInfo.fromJson(Map<String, dynamic>.from(plugin));
   }
 
   Future<bool> _delete(String path) async {

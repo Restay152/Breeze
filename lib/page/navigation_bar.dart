@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +31,7 @@ import 'package:zephyr/page/bookshelf/bookshelf.dart';
 import 'package:zephyr/page/discover/view/discover_page.dart';
 import 'package:zephyr/page/more/view/more.dart';
 import 'package:zephyr/page/plugin_home/plugin_home.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 @RoutePage()
 class NavigationBar extends StatefulWidget {
@@ -77,7 +77,7 @@ class _NavigationBarState extends State<NavigationBar> {
       await DownloadQueueManager.instance.watchTasks(
         startupResumeDelay: const Duration(minutes: 1),
       );
-      if (Platform.isAndroid) {
+      if (BreezePlatform.isAndroid) {
         await ForegroundTaskService.instance.syncOnAppStart();
       }
     });
@@ -143,7 +143,7 @@ class _NavigationBarState extends State<NavigationBar> {
     final globalSettingState = context.watch<GlobalSettingCubit>().state;
     // 开关仅在 Android 展示；同时限制实际行为，避免同步设置后影响其他平台。
     final backPressExitEnabled =
-        Platform.isAndroid && globalSettingState.backPressExitEnabled;
+        BreezePlatform.isAndroid && globalSettingState.backPressExitEnabled;
     // 隐藏中的当前页可能是被开关关掉的 tab，这里把它挪到最近的可见页，
     // 可见位置由规范序号换算，确保开关切换时仍停留在同一页面。
     _selectedBaseIndex = _normalizeBaseIndex(
@@ -167,9 +167,9 @@ class _NavigationBarState extends State<NavigationBar> {
       child: Builder(
         builder: (context) {
           if (isTablet(context) ||
-              Platform.isWindows ||
-              Platform.isLinux ||
-              Platform.isMacOS) {
+              BreezePlatform.isWindows ||
+              BreezePlatform.isLinux ||
+              BreezePlatform.isMacOS) {
             return _buildTabletLayout(
               pageList: pageList,
               navItems: navItems,

@@ -5,7 +5,7 @@ mod common;
 use std::io::Read;
 use std::path::PathBuf;
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use breeze_server::app;
 use serde_json::json;
 
@@ -128,6 +128,8 @@ async fn download_task_end_to_end_asset_and_export() {
     let revalidated = common::get(&router, &format!("{asset_url}&etag={encoded_etag}")).await;
     assert_eq!(revalidated.status, StatusCode::NOT_MODIFIED);
     assert!(revalidated.body.is_empty());
+    // 304 少 CORS 头的话，浏览器会把整次重验证当成跨域失败。
+    assert_eq!(revalidated.headers["access-control-allow-origin"], "*");
 
     // 7) 路径穿越：hashed 布局下找不到文件，且不会越出根目录
     for evil in [
@@ -152,15 +154,27 @@ async fn download_task_end_to_end_asset_and_export() {
 
     // 8) 流式导出并用 zip::ZipArchive 校验
     for format in ["zip", "cbz"] {
-        let export = common::get(
+        let export = common::call_raw(
             &router,
+            Method::GET,
             &format!("/api/v1/downloads/comics/{uuid}/comic-1/export?format={format}"),
+            &[("origin", "http://localhost:3000")],
+            None,
         )
         .await;
         assert_eq!(export.status, StatusCode::OK, "{}", export.text());
         assert_eq!(export.headers["content-type"], "application/zip");
         let disposition = export.headers["content-disposition"].to_str().unwrap();
         assert!(disposition.contains(&format!(".{format}")), "{disposition}");
+
+        // 浏览器下载：跨源响应要带 CORS 头，且文件名（含 UTF-8 形式）必须可读。
+        assert_eq!(export.headers["access-control-allow-origin"], "*");
+        let exposed = export.headers["access-control-expose-headers"]
+            .to_str()
+            .unwrap()
+            .to_ascii_lowercase();
+        assert!(exposed.contains("content-disposition"), "{exposed}");
+        assert!(disposition.contains("filename*=UTF-8''"), "{disposition}");
 
         let mut archive = zip::ZipArchive::new(std::io::Cursor::new(export.body.clone()))
             .expect("exported bytes are a valid ZIP");

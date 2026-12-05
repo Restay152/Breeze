@@ -18,6 +18,7 @@ import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 const double _kWideBreakpoint = 900;
 const double _kCompactMaxWidth = 840;
@@ -1685,7 +1686,7 @@ Future<void> _importChapters(BuildContext context, ComicEditCubit cubit) async {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (!Platform.isIOS && !isOhos)
+          if (!BreezePlatform.isIOS && !isOhos)
             CalmListTile(
               leading: Icon(
                 Icons.folder_open_outlined,

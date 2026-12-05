@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:auto_route/auto_route.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +14,7 @@ import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/util/system/external_link.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 final Map<int, String> _concurrencyLabels = {
   1: '1',
@@ -61,10 +60,12 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
   bool _importing = false;
   double _downloadProgress = 0;
 
-  bool get _usesCoreML => Platform.isIOS || Platform.isMacOS;
+  bool get _usesCoreML => BreezePlatform.isIOS || BreezePlatform.isMacOS;
 
   List<RealSrResolutionThreshold> get _availableThresholds {
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    if (BreezePlatform.isWindows ||
+        BreezePlatform.isLinux ||
+        BreezePlatform.isMacOS) {
       return RealSrResolutionThreshold.values;
     }
     return const [
@@ -246,7 +247,7 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
 
   Future<void> _importModel() async {
     // iOS 没有系统声明的 7z UTI，使用通用数据类型后由导入逻辑校验 7z 魔数。
-    final typeGroup = Platform.isIOS
+    final typeGroup = BreezePlatform.isIOS
         ? const XTypeGroup(label: '7z')
         : const XTypeGroup(label: '7z', extensions: ['7z']);
     final XFile? file;
@@ -346,7 +347,7 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
       ];
     }
 
-    if (Platform.isAndroid) {
+    if (BreezePlatform.isAndroid) {
       return [
         CalmListTile(
           leading: settingTileIcon(Icons.info_outline_rounded),

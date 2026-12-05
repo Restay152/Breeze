@@ -1,12 +1,13 @@
-import 'dart:io';
-
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/page/setting/real_sr/service/android_ncnn_model_config.dart';
 import 'package:zephyr/util/coreml/coreml_model_config.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 bool get _isDesktop =>
-    Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    BreezePlatform.isWindows ||
+    BreezePlatform.isLinux ||
+    BreezePlatform.isMacOS;
 
 /// RealSR / Real-CUGAN 超分设置
 ///
@@ -32,8 +33,12 @@ class RealSrSettings {
   /// - 桌面端（Windows / Linux / macOS）：2
   /// - 移动设备（Android / iOS）：1
   static int get defaultConcurrency {
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) return 2;
-    if (Platform.isAndroid || Platform.isIOS) return 1;
+    if (BreezePlatform.isWindows ||
+        BreezePlatform.isLinux ||
+        BreezePlatform.isMacOS) {
+      return 2;
+    }
+    if (BreezePlatform.isAndroid || BreezePlatform.isIOS) return 1;
     return 1;
   }
 

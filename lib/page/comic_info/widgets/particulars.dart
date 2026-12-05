@@ -20,6 +20,7 @@ import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/util/text/chinese_convert.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
 import 'package:zephyr/widgets/toast.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 class ComicParticularsWidget extends StatelessWidget {
   final ComicInfo comicInfo;
@@ -254,7 +255,9 @@ class _InfoColumnState extends State<_InfoColumn> {
     final roots = <String, String>{};
     void addRoot(String path) {
       final normalized = p.normalize(p.absolute(path));
-      final key = Platform.isWindows ? normalized.toLowerCase() : normalized;
+      final key = BreezePlatform.isWindows
+          ? normalized.toLowerCase()
+          : normalized;
       roots[key] = normalized;
     }
 

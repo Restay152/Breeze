@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/main.dart';
@@ -10,6 +8,7 @@ import 'package:zephyr/widgets/picture_bloc/bloc/picture_bloc.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry.dart';
+import 'package:zephyr/util/io/local_image.dart';
 
 class CoverWidget extends StatefulWidget {
   final String fileServer;
@@ -138,7 +137,8 @@ class _CoverWidgetState extends State<CoverWidget> {
                     _imageProviderPath != state.imagePath) {
                   _imageProviderPath = state.imagePath;
                   _imageProvider = ResizeImage(
-                    FileImage(File(state.imagePath!)),
+                    localImageProvider(state.imagePath) ??
+                        const AssetImage(kLocalImageFallbackAsset),
                     width: decodeWidth < 1 ? 1 : decodeWidth,
                     height: decodeHeight < 1 ? 1 : decodeHeight,
                     policy: ResizeImagePolicy.fit,

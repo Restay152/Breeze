@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:zephyr/platform/desktop/desktop_window.dart';
 import 'package:zephyr/ui/ui.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 /// CalmUI 风格的自定义标题栏（仅桌面平台使用）。
 ///
@@ -74,7 +73,7 @@ class _CustomTitleBarState extends State<CustomTitleBar> {
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
-    final isMacOS = Platform.isMacOS; // 检测是否为 macOS
+    final isMacOS = BreezePlatform.isMacOS; // 检测是否为 macOS
     final titleColor = isMacOS ? c.text2 : c.text;
     // 标题栏位于 MaterialApp.builder 内、Navigator 之上，没有 Material 祖先，
     // 普通 Text 会继承 WidgetsApp 的兜底样式（monospace + 黄色双下划线）。

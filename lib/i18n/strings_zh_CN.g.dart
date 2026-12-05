@@ -80,6 +80,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$download$zh_CN download = Translations$download$zh_CN.internal(_root);
 	late final Translations$foregroundTask$zh_CN foregroundTask = Translations$foregroundTask$zh_CN.internal(_root);
 	late final Translations$notification$zh_CN notification = Translations$notification$zh_CN.internal(_root);
+	late final Translations$web$zh_CN web = Translations$web$zh_CN.internal(_root);
 	late final Translations$update$zh_CN update = Translations$update$zh_CN.internal(_root);
 	late final Translations$dialog$zh_CN dialog = Translations$dialog$zh_CN.internal(_root);
 }
@@ -673,6 +674,15 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '请先填写服务器地址'
 	String get serverUrlEmpty => '请先填写服务器地址';
+
+	/// zh-CN: '连接 breeze-server'
+	String get serverConnectTitle => '连接 breeze-server';
+
+	/// zh-CN: 'Web 端没有本地数据库与插件运行时，书架、插件执行与下载都在 breeze-server 上完成。填入服务器地址后开始使用。'
+	String get serverConnectSubtitle => 'Web 端没有本地数据库与插件运行时，书架、插件执行与下载都在 breeze-server 上完成。填入服务器地址后开始使用。';
+
+	/// zh-CN: '连接'
+	String get serverConnectAction => '连接';
 
 	/// zh-CN: '下载位置'
 	String get downloadTarget => '下载位置';
@@ -4527,6 +4537,24 @@ class Translations$notification$zh_CN {
 	String get macPermissionRequired => '请在系统设置中开启通知权限';
 }
 
+// Path: web
+class Translations$web$zh_CN {
+	Translations$web$zh_CN.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh-CN: '当前平台不支持'
+	String get nativeOnly => '当前平台不支持';
+
+	/// zh-CN: '$feature 仅在原生客户端提供，Web 端已省略该能力'
+	String nativeOnlyMessage({required Object feature}) => '${feature} 仅在原生客户端提供，Web 端已省略该能力';
+
+	/// zh-CN: '浏览器无法访问本地文件系统'
+	String get localFileUnsupported => '浏览器无法访问本地文件系统';
+}
+
 // Path: update
 class Translations$update$zh_CN {
 	Translations$update$zh_CN.internal(this._root);
@@ -4766,6 +4794,9 @@ extension on Translations {
 			'settings.serverUrlTestSuccess' => ({required Object version, required Object schemaVersion}) => '连接成功：v${version}（schema ${schemaVersion}）',
 			'settings.serverUrlTestFailed' => ({required Object error}) => '连接失败：${error}',
 			'settings.serverUrlEmpty' => '请先填写服务器地址',
+			'settings.serverConnectTitle' => '连接 breeze-server',
+			'settings.serverConnectSubtitle' => 'Web 端没有本地数据库与插件运行时，书架、插件执行与下载都在 breeze-server 上完成。填入服务器地址后开始使用。',
+			'settings.serverConnectAction' => '连接',
 			'settings.downloadTarget' => '下载位置',
 			'settings.downloadTargetSubtitle' => '本地在本机下载；下载到服务器需要先配置服务器地址',
 			'settings.downloadTargetLocal' => '本地下载',
@@ -5092,11 +5123,11 @@ extension on Translations {
 			'comicEdit.titleHint' => '输入新的漫画标题',
 			'comicEdit.changeCover' => '更换封面',
 			'comicEdit.chooseFromComic' => '从漫画图片选择',
+			_ => null,
+		} ?? switch (path) {
 			'comicEdit.chooseCoverImage' => '选择封面图片',
 			'comicEdit.saveTitle' => '保存标题',
 			'comicEdit.titleEmpty' => '标题不能为空',
-			_ => null,
-		} ?? switch (path) {
 			'comicEdit.chapterName' => '章节名称',
 			'comicEdit.chapterNameHint' => '输入章节名称',
 			'comicEdit.chapterNameEmpty' => '章节名称不能为空',
@@ -5606,11 +5637,11 @@ extension on Translations {
 			'realSr.desktopNoiseLevel' => '降噪级别',
 			'realSr.desktopNoiseLevelSubtitle' => '保守适合普通漫画，降噪级别越高涂抹感越强',
 			'realSr.modelManagementSection' => '模型管理',
+			_ => null,
+		} ?? switch (path) {
 			'realSr.downloadingModel' => '正在下载模型',
 			'realSr.modelReady' => '模型已就绪',
 			'realSr.redownload' => '重新下载',
-			_ => null,
-		} ?? switch (path) {
 			'realSr.deleteModel' => '删除模型',
 			'realSr.deleteModelConfirm' => '确定要删除已下载的超分模型吗？删除后需要重新下载才能使用。',
 			'realSr.modelDeleted' => '模型已删除',
@@ -5964,6 +5995,9 @@ extension on Translations {
 			'foregroundTask.startFailed' => ({required Object error}) => '前台服务启动失败: ${error}',
 			'notification.permissionRequired' => '请开启通知权限',
 			'notification.macPermissionRequired' => '请在系统设置中开启通知权限',
+			'web.nativeOnly' => '当前平台不支持',
+			'web.nativeOnlyMessage' => ({required Object feature}) => '${feature} 仅在原生客户端提供，Web 端已省略该能力',
+			'web.localFileUnsupported' => '浏览器无法访问本地文件系统',
 			'update.newVersion' => '发现新版本',
 			'update.snoozeWeek' => '一周内不再提醒',
 			'update.snoozeWeekSuccess' => '已设置：一周内不再提醒',

@@ -75,6 +75,7 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 	@override late final _Translations$download$en_US download = _Translations$download$en_US._(_root);
 	@override late final _Translations$foregroundTask$en_US foregroundTask = _Translations$foregroundTask$en_US._(_root);
 	@override late final _Translations$notification$en_US notification = _Translations$notification$en_US._(_root);
+	@override late final _Translations$web$en_US web = _Translations$web$en_US._(_root);
 	@override late final _Translations$update$en_US update = _Translations$update$en_US._(_root);
 	@override late final _Translations$dialog$en_US dialog = _Translations$dialog$en_US._(_root);
 }
@@ -304,6 +305,9 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String serverUrlTestSuccess({required Object version, required Object schemaVersion}) => 'Connected: v${version} (schema ${schemaVersion})';
 	@override String serverUrlTestFailed({required Object error}) => 'Connection failed: ${error}';
 	@override String get serverUrlEmpty => 'Enter the server URL first';
+	@override String get serverConnectTitle => 'Connect to breeze-server';
+	@override String get serverConnectSubtitle => 'The web client has no local database or plugin runtime: bookshelf, plugin execution and downloads all run on breeze-server. Enter the server address to continue.';
+	@override String get serverConnectAction => 'Connect';
 	@override String get downloadTarget => 'Download target';
 	@override String get downloadTargetSubtitle => 'Local downloads on this device; server downloads require a server URL';
 	@override String get downloadTargetLocal => 'Download locally';
@@ -1769,6 +1773,18 @@ class _Translations$notification$en_US extends Translations$notification$zh_CN {
 	@override String get macPermissionRequired => 'Please enable notification permission in system settings';
 }
 
+// Path: web
+class _Translations$web$en_US extends Translations$web$zh_CN {
+	_Translations$web$en_US._(TranslationsEnUs root) : this._root = root, super.internal(root);
+
+	final TranslationsEnUs _root; // ignore: unused_field
+
+	// Translations
+	@override String get nativeOnly => 'Not available on this platform';
+	@override String nativeOnlyMessage({required Object feature}) => '${feature} is only available in the native app; the web client omits it';
+	@override String get localFileUnsupported => 'The browser cannot access the local file system';
+}
+
 // Path: update
 class _Translations$update$en_US extends Translations$update$zh_CN {
 	_Translations$update$en_US._(TranslationsEnUs root) : this._root = root, super.internal(root);
@@ -1988,6 +2004,9 @@ extension on TranslationsEnUs {
 			'settings.serverUrlTestSuccess' => ({required Object version, required Object schemaVersion}) => 'Connected: v${version} (schema ${schemaVersion})',
 			'settings.serverUrlTestFailed' => ({required Object error}) => 'Connection failed: ${error}',
 			'settings.serverUrlEmpty' => 'Enter the server URL first',
+			'settings.serverConnectTitle' => 'Connect to breeze-server',
+			'settings.serverConnectSubtitle' => 'The web client has no local database or plugin runtime: bookshelf, plugin execution and downloads all run on breeze-server. Enter the server address to continue.',
+			'settings.serverConnectAction' => 'Connect',
 			'settings.downloadTarget' => 'Download target',
 			'settings.downloadTargetSubtitle' => 'Local downloads on this device; server downloads require a server URL',
 			'settings.downloadTargetLocal' => 'Download locally',
@@ -2314,11 +2333,11 @@ extension on TranslationsEnUs {
 			'comicEdit.titleHint' => 'Enter a new comic title',
 			'comicEdit.changeCover' => 'Change cover',
 			'comicEdit.chooseFromComic' => 'Choose from comic pages',
+			_ => null,
+		} ?? switch (path) {
 			'comicEdit.chooseCoverImage' => 'Choose cover page',
 			'comicEdit.saveTitle' => 'Save title',
 			'comicEdit.titleEmpty' => 'Title cannot be empty',
-			_ => null,
-		} ?? switch (path) {
 			'comicEdit.chapterName' => 'Chapter name',
 			'comicEdit.chapterNameHint' => 'Enter a chapter name',
 			'comicEdit.chapterNameEmpty' => 'Chapter name cannot be empty',
@@ -2828,11 +2847,11 @@ extension on TranslationsEnUs {
 			'realSr.desktopNoiseLevelSubtitle' => 'Conservative suits normal comics; higher levels produce stronger smearing',
 			'realSr.modelManagementSection' => 'Model Management',
 			'realSr.downloadingModel' => 'Downloading model',
+			_ => null,
+		} ?? switch (path) {
 			'realSr.modelReady' => 'Model ready',
 			'realSr.redownload' => 'Redownload',
 			'realSr.deleteModel' => 'Delete Model',
-			_ => null,
-		} ?? switch (path) {
 			'realSr.deleteModelConfirm' => 'Delete the downloaded super-resolution model? You will need to download it again before use.',
 			'realSr.modelDeleted' => 'Model deleted',
 			'realSr.modelDeleteFailed' => 'Failed to delete model',
@@ -3185,6 +3204,9 @@ extension on TranslationsEnUs {
 			'foregroundTask.startFailed' => ({required Object error}) => 'Foreground service start failed: ${error}',
 			'notification.permissionRequired' => 'Please enable notification permission',
 			'notification.macPermissionRequired' => 'Please enable notification permission in system settings',
+			'web.nativeOnly' => 'Not available on this platform',
+			'web.nativeOnlyMessage' => ({required Object feature}) => '${feature} is only available in the native app; the web client omits it',
+			'web.localFileUnsupported' => 'The browser cannot access the local file system',
 			'update.newVersion' => 'New version available',
 			'update.snoozeWeek' => 'Don\'t remind for a week',
 			'update.snoozeWeekSuccess' => 'No update reminders for the next week',

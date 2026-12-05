@@ -31,6 +31,7 @@ import 'package:zephyr/util/text/chinese_convert.dart';
 import 'package:zephyr/widgets/comic_entry/models/models.dart';
 import 'package:zephyr/widgets/error_view.dart';
 import 'package:zephyr/widgets/toast.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 enum MenuOption { export, follow, edit }
 
@@ -750,7 +751,7 @@ class _ComicInfoState extends State<_ComicInfo>
   }
 
   Future<ExportType?> _pickExportType() async {
-    if (Platform.isIOS || isOhos) return ExportType.zip;
+    if (BreezePlatform.isIOS || isOhos) return ExportType.zip;
 
     return showCalmDialog<ExportType>(
       context,
@@ -784,14 +785,14 @@ class _ComicInfoState extends State<_ComicInfo>
 
   Future<String?> _resolveExportDirectory() async {
     // iOS / OHOS 无可用目录选择器，导出到缓存后再系统保存/分享。
-    if (Platform.isIOS || isOhos) {
+    if (BreezePlatform.isIOS || isOhos) {
       return getCachePath();
     }
     final customPath = globalSetting.customExportPath.trim();
     if (customPath.isNotEmpty) {
       return customPath;
     }
-    if (Platform.isAndroid) {
+    if (BreezePlatform.isAndroid) {
       final granted = await requestExportPermission();
       if (!granted) {
         throw StateError(t.comicInfo.exportPermissionDenied);
@@ -802,14 +803,14 @@ class _ComicInfoState extends State<_ComicInfo>
   }
 
   void _logExportPath(String path) {
-    if (!(Platform.isAndroid ||
-        Platform.isMacOS ||
-        Platform.isWindows ||
-        Platform.isLinux)) {
+    if (!(BreezePlatform.isAndroid ||
+        BreezePlatform.isMacOS ||
+        BreezePlatform.isWindows ||
+        BreezePlatform.isLinux)) {
       return;
     }
 
-    final displayPath = Platform.isAndroid
+    final displayPath = BreezePlatform.isAndroid
         ? _simplifyAndroidPathForLog(path)
         : path;
     logger.d('Exported comic path: $displayPath');
@@ -825,17 +826,17 @@ class _ComicInfoState extends State<_ComicInfo>
   }
 
   void _showExportDirectory(String exportedPath, ExportType exportType) {
-    if (!(Platform.isAndroid ||
-        Platform.isMacOS ||
-        Platform.isWindows ||
-        Platform.isLinux)) {
+    if (!(BreezePlatform.isAndroid ||
+        BreezePlatform.isMacOS ||
+        BreezePlatform.isWindows ||
+        BreezePlatform.isLinux)) {
       return;
     }
 
     final exportDirectory = exportType == ExportType.zip
         ? p.dirname(exportedPath)
         : exportedPath;
-    final displayPath = Platform.isAndroid
+    final displayPath = BreezePlatform.isAndroid
         ? _simplifyAndroidPathForLog(exportDirectory)
         : exportDirectory;
     showInfoToast(
@@ -895,7 +896,7 @@ class _ComicInfoState extends State<_ComicInfo>
         return;
       }
 
-      if (Platform.isIOS) {
+      if (BreezePlatform.isIOS) {
         // 不写入 cacheZipPath：open_file 在分享面板弹出后即返回，
         // finally 里删除会导致用户还没保存文件就被删掉。
         final iosZipPath = targetZipPath;

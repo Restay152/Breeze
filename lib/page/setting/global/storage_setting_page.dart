@@ -12,6 +12,7 @@ import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/widgets/toast.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 @RoutePage()
 class StorageSettingPage extends StatefulWidget {
@@ -33,6 +34,11 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
 
   Future<void> _loadCacheSize() async {
     if (_cacheCalculating) return;
+    // 浏览器没有本地缓存目录，缓存大小固定显示 0。
+    if (isWeb) {
+      setState(() => _cacheSizeBytes = 0);
+      return;
+    }
     setState(() => _cacheCalculating = true);
 
     try {
@@ -51,7 +57,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
       final entities = directory.listSync(recursive: true);
       for (final entity in entities) {
         final isSentry = entity.path
-            .split(Platform.pathSeparator)
+            .split(BreezePlatform.pathSeparator)
             .contains('sentry');
         if (entity is File && !isSentry) {
           try {
@@ -192,7 +198,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
               subtitle: t.settings.dataBackupSubtitle,
               onTap: () => context.pushRoute(const DataBackupRoute()),
             ),
-            if (!Platform.isIOS) _customExportPath(state, cubit),
+            if (!BreezePlatform.isIOS) _customExportPath(state, cubit),
           ]),
           const SizedBox(height: 32),
         ],

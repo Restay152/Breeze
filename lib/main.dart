@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
@@ -18,6 +17,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logger/logger.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:worker_manager/worker_manager.dart';
 import 'package:zephyr/config/global/global.dart';
@@ -30,13 +30,15 @@ import 'package:zephyr/i18n/i18n_helper.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/i18n/system_locale_service.dart';
 import 'package:zephyr/network/http/wind_http.dart';
+import 'package:zephyr/network/server/server_bootstrap.dart';
 import 'package:zephyr/util/network/doh_setting.dart';
 import 'package:zephyr/util/network/network_policy.dart';
+import 'package:zephyr/util/system/process_arch.dart';
 import 'package:zephyr/util/system/process_exit.dart';
 import 'package:zephyr/util/network/proxy_setting.dart';
 import 'package:zephyr/network/sync/sync_device_id.dart';
 import 'package:zephyr/database/database.dart';
-import 'package:zephyr/database/app_database.dart';
+import 'package:zephyr/database/database_errors.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
 import 'package:zephyr/page/bookshelf/service/bookshelf_grid_preference.dart';
@@ -61,10 +63,12 @@ import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/util/storage/manage_cache.dart';
 import 'package:zephyr/util/rust/rust_loader.dart';
 import 'package:zephyr/widgets/database_incompatible_app.dart';
+import 'package:zephyr/widgets/server_setup_app.dart';
 import 'package:zephyr/widgets/startup_failure_app.dart';
 import 'package:zephyr/widgets/desktop/custom_title_bar.dart';
 import 'package:zephyr/widgets/desktop/intent.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 export 'package:zephyr/network/http/wind_http.dart'
     show WindHttp, FetchResponse, FetchException, fetch, fetchDirect;
@@ -254,6 +258,14 @@ Future<void> main(List<String> args) async {
   // rethrow 的异常也会被视为已处理，不让系统直接结束进程。
   _installFallbackErrorHandlers();
 
+  // Web（dart2js / dart2wasm）瘦客户端：浏览器没有本地 SQLite、QuickJS 与窗口/托盘，
+  // 数据与插件执行都在 breeze-server 上，因此走专门的启动流程，不进入下面的
+  // Sentry 包装 + 原生初始化分支。
+  if (kIsWeb) {
+    await _runWebClient();
+    return;
+  }
+
   _startupStage = '初始化平台插件';
   try {
     installOhosPlatformPlugins();
@@ -270,7 +282,7 @@ Future<void> main(List<String> args) async {
 
   // desktop_webview_linux 必需的标题栏子进程入口
   // 不添加会导致 Linux 下 WebView 窗口关闭时 segfault 崩溃
-  if (!kIsWeb && Platform.isLinux && runWebViewTitleBarWidget(args)) {
+  if (!kIsWeb && BreezePlatform.isLinux && runWebViewTitleBarWidget(args)) {
     return;
   }
 
@@ -336,7 +348,7 @@ Future<void> main(List<String> args) async {
         // sentry_flutter 10.0.0-alpha.5 暂不提供 Dart 侧性能剖析采样配置。
 
         // Android 上暂时关闭 Replay，规避原生侧生命周期卡顿/ANR 风险。
-        if (Platform.isAndroid) {
+        if (BreezePlatform.isAndroid) {
           options.replay.sessionSampleRate = 0.0;
           options.replay.onErrorSampleRate = 0.0;
         } else {
@@ -394,6 +406,101 @@ Future<void> main(List<String> args) async {
   }
 }
 
+/// Web 瘦客户端启动入口。
+///
+/// 浏览器里 `initRustLib()` 是空实现（`rust_loader_web.dart`），这里调用只是
+/// 让启动顺序与原生保持一致；真正的初始化只有 SharedPreferences 与语言，
+/// 之后由 [_startWebClient] 负责连 `breeze-server`。
+Future<void> _runWebClient() async {
+  _startupStage = '初始化 Rust';
+  await initRustLib();
+
+  // 引导页要渲染 `t.*` 文案，语言必须在展示任何界面之前定下来。
+  _startupStage = '初始化国际化';
+  LocaleSettings.setLocale(AppLocale.enUs);
+
+  // Web 端唯一的本地存储是 SharedPreferences：服务器地址、书架列数、设备 ID
+  // 都在这里，先实例化一次，避免各调用点重复初始化。
+  _startupStage = '初始化本地偏好';
+  await SharedPreferences.getInstance();
+
+  await _startWebClient();
+}
+
+/// 连接 `breeze-server` 并进入正常应用。
+///
+/// 地址缺失或连不上时展示 [ServerSetupApp]，用户填好并探活成功后重新执行本函数。
+Future<void> _startWebClient() async {
+  _startupStage = '连接 breeze-server';
+  try {
+    final (globalSettingCubit, pluginRegistryCubit) = await _initWebServices();
+
+    final comicFollowCubit = ComicFollowCubit();
+    final comicReadPreferenceCubit = ComicReadPreferenceCubit();
+    final favoriteKeysCubit = FavoriteKeysCubit();
+
+    _startupStage = '构建界面';
+    runApp(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: globalSettingCubit),
+          BlocProvider.value(value: pluginRegistryCubit),
+          BlocProvider.value(value: comicFollowCubit),
+          BlocProvider.value(value: comicReadPreferenceCubit),
+          BlocProvider.value(value: favoriteKeysCubit),
+        ],
+        child: const MyApp(),
+      ),
+    );
+  } on RemoteServerUnavailable catch (error) {
+    _startupStage = '等待服务器设置';
+    runApp(
+      ServerSetupApp(
+        initialUrl: error.baseUrl,
+        initialError: error.message,
+        onConnected: _startWebClient,
+      ),
+    );
+  } catch (e, stack) {
+    logger.e('Web 启动失败 at $_startupStage', error: e, stackTrace: stack);
+    _showStartupFailure(e, stack);
+  }
+}
+
+/// Web 可用的初始化子集。
+///
+/// 与 [_initServices] 的差异都是「浏览器没有对应能力」的部分：不初始化 FRB
+/// 动态库、不开 worker isolate、不读本地字体文件、不清理本地缓存、不应用
+/// Rust 侧的代理 / DoH / 日志转发设置。数据读写经 `RemoteDatabase` 走 HTTP，
+/// 实时变更来自 `RemoteDatabase.connect` 启动的 `/api/v1/ws` 订阅。
+Future<(GlobalSettingCubit, PluginRegistryCubit)> _initWebServices() async {
+  _startupStage = '初始化书架偏好';
+  await BookshelfGridPreference.ensureLoaded();
+
+  _startupStage = '打开远端数据库';
+  // path / legacyObjectBoxDir 在 Web 实现里被忽略（见 database_opener_web.dart）。
+  database = await Database.open(path: '', legacyObjectBoxDir: '');
+
+  _startupStage = '加载设置';
+  final globalSettingCubit = GlobalSettingCubit();
+  // getOrCreate 会从服务端拉取用户设置（含插件配置与阅读偏好）。
+  await globalSettingCubit.initBox();
+
+  _startupStage = '初始化应用语言';
+  if (globalSettingCubit.state.localeFollowsSystem) {
+    final systemInfo = await SystemLocaleService.getInfo();
+    await globalSettingCubit.setSystemLocale(systemInfo.locale);
+  } else {
+    await globalSettingCubit.setLocale(globalSettingCubit.state.locale);
+  }
+
+  _startupStage = '初始化插件注册';
+  final pluginRegistryCubit = PluginRegistryCubit();
+
+  _startupStage = '启动完成';
+  return (globalSettingCubit, pluginRegistryCubit);
+}
+
 /// 数据库版本高于当前代码时，用最小应用提示用户升级，而不是直接崩溃。
 Future<void> _runDatabaseIncompatibleApp() async {
   try {
@@ -429,7 +536,7 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
 
   // 初始化工作线程
   _startupStage = '初始化工作线程';
-  await workerManager.init(isolatesCount: Platform.numberOfProcessors);
+  await workerManager.init(isolatesCount: BreezePlatform.numberOfProcessors);
 
   // 关掉rust端，主要是anyhow的堆栈调用信息
   _startupStage = '配置 Rust 运行时';
@@ -454,7 +561,7 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
 
   // 初始化前台任务（Android 专用）
   _startupStage = '初始化前台任务';
-  if (Platform.isAndroid) {
+  if (BreezePlatform.isAndroid) {
     FlutterForegroundTask.initCommunicationPort();
   }
 
@@ -470,7 +577,7 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
     ),
   );
 
-  final isWin = Platform.isWindows;
+  final isWin = BreezePlatform.isWindows;
   final cache = PaintingBinding.instance.imageCache;
 
   // 设置图片缓存数量和内存占用大小（桌面端设置的稍微大点）
@@ -640,31 +747,31 @@ Widget _buildDynamicColor({
 
 Future<void> addArchitectureTagsToSentry() async {
   try {
-    final is64Bit = sizeOf<Pointer>() == 8;
+    final is64Bit = is64BitProcess;
     final appArchitecture = is64Bit ? '64-bit' : '32-bit';
 
     String deviceSupportedAbis = 'unknown';
 
-    if (Platform.isAndroid) {
+    if (BreezePlatform.isAndroid) {
       final androidInfo = await DeviceInfoPlugin().androidInfo;
       deviceSupportedAbis = androidInfo.supportedAbis.join(', ');
-    } else if (Platform.isIOS) {
+    } else if (BreezePlatform.isIOS) {
       final iosInfo = await DeviceInfoPlugin().iosInfo;
       deviceSupportedAbis = 'arm64 (${iosInfo.utsname.machine})';
     } else if (isOhos) {
       final info = await getOhosDeviceInfo();
       deviceSupportedAbis = info?.abis.join(', ') ?? 'unknown';
-    } else if (Platform.isWindows) {
+    } else if (BreezePlatform.isWindows) {
       deviceSupportedAbis =
-          Platform.environment['PROCESSOR_ARCHITECTURE'] ?? 'unknown';
-    } else if (Platform.isLinux) {
+          BreezePlatform.environment['PROCESSOR_ARCHITECTURE'] ?? 'unknown';
+    } else if (BreezePlatform.isLinux) {
       try {
         final result = Process.runSync('uname', ['-m']);
         deviceSupportedAbis = result.stdout.toString().trim();
       } catch (_) {
         deviceSupportedAbis = 'unknown';
       }
-    } else if (Platform.isMacOS) {
+    } else if (BreezePlatform.isMacOS) {
       final macInfo = await DeviceInfoPlugin().macOsInfo;
       deviceSupportedAbis = macInfo.arch;
     }
@@ -704,7 +811,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+    if (BreezePlatform.isWindows ||
+        BreezePlatform.isMacOS ||
+        BreezePlatform.isLinux) {
       _attachWindowEvents();
       WindowLogic.initWindow(context);
     }
@@ -713,7 +822,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       onExitApp: _performGracefulExit,
     );
 
-    if (Platform.isLinux) {
+    if (BreezePlatform.isLinux) {
       _linuxWindowChannel.setMethodCallHandler((call) async {
         if (call.method == 'windowCloseRequested') {
           _handleCloseRequest();
@@ -722,7 +831,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
 
     // 启动命名管道监听，用于接收外部退出信号（仅 Windows）
-    if (Platform.isWindows) {
+    if (BreezePlatform.isWindows) {
       rust_system.startShutdownListener().listen((shouldExit) {
         if (shouldExit) {
           _performGracefulExit();
@@ -734,7 +843,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+    if (BreezePlatform.isWindows ||
+        BreezePlatform.isMacOS ||
+        BreezePlatform.isLinux) {
       final listenerId = _windowListenerId;
       if (listenerId != null) {
         mainWindow?.removeListener(listenerId);
@@ -788,7 +899,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   /// 应用级退出请求不一定经过窗口关闭回调，退出前补存一次窗口状态。
   @override
   Future<AppExitResponse> didRequestAppExit() async {
-    if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+    if (BreezePlatform.isWindows ||
+        BreezePlatform.isMacOS ||
+        BreezePlatform.isLinux) {
       await WindowLogic.saveWindowStateImmediately(context);
     }
     return AppExitResponse.exit;
@@ -826,7 +939,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           break;
       }
 
-      if (Platform.isLinux) {
+      if (BreezePlatform.isLinux) {
         mainWindow?.show();
       }
       final dialogContext = appRouter.navigatorKey.currentContext;
@@ -965,9 +1078,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     child: content,
                   );
 
-                  if (Platform.isWindows ||
-                      Platform.isLinux ||
-                      Platform.isMacOS) {
+                  if (BreezePlatform.isWindows ||
+                      BreezePlatform.isLinux ||
+                      BreezePlatform.isMacOS) {
                     final desktopContent = content;
                     content = ValueListenableBuilder<bool>(
                       valueListenable: ReaderDesktopFullscreenService

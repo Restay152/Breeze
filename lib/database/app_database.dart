@@ -1,19 +1,10 @@
+import 'package:zephyr/database/database_errors.dart';
 import 'package:zephyr/database/db.dart';
 import 'package:zephyr/database/migration/objectbox_import.dart';
 import 'package:zephyr/src/rust/api/database.dart' as rust;
 
-/// 当前 schema 版本，与 `rust/breeze-core/src/db/schema.rs` 的
-/// `CURRENT_SCHEMA_VERSION` 保持一致。
-const int currentSchemaVersion = 3;
-
-class DatabaseIncompatibleException implements Exception {
-  const DatabaseIncompatibleException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => 'DatabaseIncompatibleException: $message';
-}
+export 'package:zephyr/database/database_errors.dart'
+    show DatabaseIncompatibleException, currentSchemaVersion;
 
 /// 打开应用数据库：建表/迁移 → 校验版本 → 一次性导入旧 ObjectBox 数据。
 ///

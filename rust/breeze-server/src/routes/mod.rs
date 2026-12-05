@@ -1,7 +1,18 @@
 //! 路由装配。
 //!
-//! 所有业务端点都在 `/api/v1` 下；CORS 采用宽松策略（`allow_origin(Any)`），
-//! 因为这是单用户、无鉴权的本地/局域网服务，Web 客户端需要跨域访问。
+//! 所有业务端点都在 `/api/v1` 下。这是单用户、无鉴权的本地/局域网服务，
+//! 浏览器 Web 瘦客户端（WASM）与它是跨源的，因此 CORS 策略是「来源放开、
+//! 不携带凭据」：
+//!
+//! - `Access-Control-Allow-Origin: *`：任何来源都能直连，但没有凭据，
+//!   所以也不能开 `allow_credentials`（`*` 与凭据互斥）；
+//! - 预检 `OPTIONS` 由 `CorsLayer` 直接短路返回成功（不进路由匹配），
+//!   因此 404 / 405 路径上的预检同样能通过；
+//! - `Access-Control-Expose-Headers` 暴露 `ETag`（资产缓存 / 304）与
+//!   `Content-Disposition`（导出文件名），否则浏览器里读不到这两个头。
+//!
+//! WebSocket 升级（`/api/v1/ws`）不做同源校验：浏览器不按 CORS 规则检查 WS
+//! 握手，服务端也没有 Origin 白名单（与「可信局域网、无鉴权」的定位一致）。
 
 pub mod downloads;
 pub mod events;
@@ -10,13 +21,21 @@ pub mod plugins;
 pub mod runtime;
 pub mod userdata;
 
+use std::time::Duration;
+
 use axum::Router;
+use axum::http::{Method, header};
 use axum::routing::{delete, get, patch, post};
 use serde_json::json;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowHeaders, Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 use crate::state::AppState;
+
+/// 预检结果缓存时长（Chrome 的上限是 2 小时）。
+///
+/// 不设的话每个 JSON `POST`/`PUT`/`DELETE` 前面都要多一次预检往返。
+const PREFLIGHT_MAX_AGE: Duration = Duration::from_secs(2 * 60 * 60);
 
 /// 构造完整路由。
 pub fn router(state: AppState) -> Router {
@@ -99,7 +118,23 @@ async fn collections() -> axum::Json<serde_json::Value> {
 
 fn cors() -> CorsLayer {
     CorsLayer::new()
+        // 来源放开：服务端没有账号体系，浏览器也不会带凭据（`*` 与凭据互斥）。
         .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any)
+        // 方法显式列举：`Access-Control-Allow-Methods: *` 在部分 WebView /
+        // 旧 Safari 上不被当作通配符，列举值对所有浏览器都有效。
+        .allow_methods([
+            Method::GET,
+            Method::HEAD,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ])
+        // 请求头按浏览器的 `Access-Control-Request-Headers` 回显：客户端可以
+        // 自带 `Content-Type` / `If-None-Match` 等头，服务端不必维护白名单。
+        .allow_headers(AllowHeaders::mirror_request())
+        // 浏览器默认只把 CORS 安全名单内的响应头交给 JS；`ETag` 与
+        // `Content-Disposition` 必须显式暴露，否则 Web 侧的资产缓存与导出文件名都拿不到。
+        .expose_headers([header::ETAG, header::CONTENT_DISPOSITION])
+        .max_age(PREFLIGHT_MAX_AGE)
 }

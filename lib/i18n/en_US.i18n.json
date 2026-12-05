@@ -192,6 +192,9 @@
     "serverUrlTestSuccess": "Connected: v$version (schema $schemaVersion)",
     "serverUrlTestFailed": "Connection failed: $error",
     "serverUrlEmpty": "Enter the server URL first",
+    "serverConnectTitle": "Connect to breeze-server",
+    "serverConnectSubtitle": "The web client has no local database or plugin runtime: bookshelf, plugin execution and downloads all run on breeze-server. Enter the server address to continue.",
+    "serverConnectAction": "Connect",
     "downloadTarget": "Download target",
     "downloadTargetSubtitle": "Local downloads on this device; server downloads require a server URL",
     "downloadTargetLocal": "Download locally",
@@ -1445,6 +1448,11 @@
   "notification": {
     "permissionRequired": "Please enable notification permission",
     "macPermissionRequired": "Please enable notification permission in system settings"
+  },
+  "web": {
+    "nativeOnly": "Not available on this platform",
+    "nativeOnlyMessage": "$feature is only available in the native app; the web client omits it",
+    "localFileUnsupported": "The browser cannot access the local file system"
   },
   "update": {
     "newVersion": "New version available",

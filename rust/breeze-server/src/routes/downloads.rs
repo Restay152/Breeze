@@ -361,12 +361,40 @@ pub async fn export_comic(
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/zip"),
     );
-    response.headers_mut().insert(
-        header::CONTENT_DISPOSITION,
-        HeaderValue::from_str(&format!("attachment; filename=\"{file_name}\""))
-            .unwrap_or_else(|_| HeaderValue::from_static("attachment")),
-    );
+    response
+        .headers_mut()
+        .insert(header::CONTENT_DISPOSITION, content_disposition(&file_name));
     Ok(response)
+}
+
+/// `Content-Disposition` 头：浏览器下载直接用这里的文件名。
+///
+/// 漫画标题常是中文，而 `filename=` 只能是 ASCII（`HeaderValue::from_str` 遇到
+/// 非 ASCII 会失败，旧实现会退化成裸 `attachment`，浏览器只能拿 URL 最后一段
+/// 当文件名）。因此同时给两种写法：ASCII 兜底 + RFC 5987 的 `filename*=UTF-8''`，
+/// 支持后者的浏览器优先用后者。
+fn content_disposition(file_name: &str) -> HeaderValue {
+    let fallback: String = file_name
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || matches!(ch, ' ' | '.' | '_' | '-' | '(' | ')') {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    // 整名都是非 ASCII 时（例如「测试漫画」）兜底成 `download`，别给一串下划线。
+    let fallback = if fallback.chars().any(|ch| ch.is_ascii_alphanumeric()) {
+        fallback
+    } else {
+        "download".to_string()
+    };
+    let value = format!(
+        "attachment; filename=\"{fallback}\"; filename*=UTF-8''{}",
+        encode_component(file_name)
+    );
+    HeaderValue::from_str(&value).unwrap_or_else(|_| HeaderValue::from_static("attachment"))
 }
 
 /// `GET /api/v1/downloads/tasks`
@@ -509,5 +537,39 @@ mod tests {
         assert!(url.contains("c%201"));
         assert!(url.contains("ch%2F1"));
         assert!(url.contains("https%3A%2F%2Fx%2Fa.webp"));
+    }
+
+    #[test]
+    fn content_disposition_keeps_ascii_and_encodes_utf8() {
+        // 纯 ASCII 标题：两种写法都保持原样。
+        let value = content_disposition("Test Comic.zip");
+        assert_eq!(
+            value.to_str().unwrap(),
+            "attachment; filename=\"Test Comic.zip\"; filename*=UTF-8''Test%20Comic.zip"
+        );
+
+        // 中文标题：ASCII 兜底名字仍然合法，UTF-8 名字走 RFC 5987。
+        let value = content_disposition("测试漫画 01.zip");
+        let text = value.to_str().expect("header stays ascii");
+        assert!(
+            text.contains("filename=\"____ 01.zip\""),
+            "unexpected ascii fallback: {text}"
+        );
+        assert!(
+            text.contains("filename*=UTF-8''%E6%B5%8B%E8%AF%95%E6%BC%AB%E7%94%BB%2001.zip"),
+            "unexpected utf-8 fallback: {text}"
+        );
+
+        // 完全没有 ASCII 字母数字时兜底成 `download`，而不是一串下划线。
+        let value = content_disposition("漫画");
+        assert_eq!(
+            value.to_str().unwrap(),
+            r#"attachment; filename="download"; filename*=UTF-8''%E6%BC%AB%E7%94%BB"#
+        );
+
+        // 引号 / 反斜杠不能破坏 header 结构。
+        let value = content_disposition("a\"b\\c.zip");
+        let text = value.to_str().unwrap();
+        assert!(text.contains("filename=\"a_b_c.zip\""), "{text}");
     }
 }

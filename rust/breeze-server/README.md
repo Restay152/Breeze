@@ -25,7 +25,7 @@ cargo run -p breeze-server -- --host 0.0.0.0 --port 8080 --data-dir ./breeze_dat
 1. 建目录 → 打开 `<data-dir>/breeze.sqlite3`（与 App 相同的 v3 schema，`PRAGMA user_version = 3`）；
 2. 首次启动把内置插件（Bika / 禁漫）写入 `PluginInfo` + `PluginScript`；
 3. 注册 QJS 宿主路由 + 无 GUI 的默认宿主工具（`dart.getAppVersion` / `dart.getLocaleInfo` / `flutter.showToast`）；
-4. 打开宽松 CORS，供 Web 客户端跨域调用。
+4. 打开 CORS（来源放开、不携带凭据），供 Web 客户端跨域调用。
 
 下载资产目录：`<data-dir>/downloads`，布局与 App 的 `DownloadAssetStore` 一致：
 
@@ -43,6 +43,33 @@ downloads/f_<hash(source)>/f_<hash(comicId)>/f_<hash(chapterId)>/f_<hash(assetKe
 ```json
 { "error": { "code": 404, "message": "..." } }
 ```
+
+### 跨域（CORS）与浏览器客户端
+
+Web 瘦客户端（Flutter Web / WASM）与 `:8080` 不同源，浏览器会强制检查 CORS。
+服务端的行为（实现见 `src/routes/mod.rs` 的 `cors()`）：
+
+| 项 | 值 | 说明 |
+|----|----|------|
+| `Access-Control-Allow-Origin` | `*` | 所有 HTTP 响应都带，**包括** `4xx` / `5xx`、`405`、404 fallback 与 `304` |
+| `Access-Control-Allow-Methods` | `GET, HEAD, POST, PUT, PATCH, DELETE` | 显式列举（不用 `*`，部分 WebView 不认通配符） |
+| `Access-Control-Allow-Headers` | 回显 `Access-Control-Request-Headers` | 客户端可自带 `Content-Type` / `If-None-Match` 等头，无需服务端白名单 |
+| `Access-Control-Expose-Headers` | `ETag`, `Content-Disposition` | 否则 JS 读不到资产 `ETag`（304 缓存）与导出文件名 |
+| `Access-Control-Max-Age` | `7200` | 预检结果缓存 2 小时（Chrome 上限），省掉每个 JSON 请求的一次往返 |
+
+`OPTIONS` 预检由中间件直接短路返回 `200`（空 body），不进路由匹配，所以未注册路径
+上的预检也是成功响应；真正的请求再返回 `404` / `405`，并且照样带 CORS 头。
+
+不启用 `Access-Control-Allow-Credentials`：服务端没有账号体系，浏览器也不会带 Cookie，
+而 `Allow-Origin: *` 与凭据本身就互斥。
+
+**WebSocket**：浏览器不按 CORS 规则校验 WS 握手（它只发 `Origin`，不做预检），
+服务端也不做同源校验、没有 Origin 白名单 —— 与「单用户、可信局域网」的定位一致。
+带 `Origin` 的跨源升级由 `tests/cors.rs` 覆盖。
+
+**浏览器下载**：导出端点返回 `Content-Disposition: attachment; filename="<ASCII 兜底>";
+filename*=UTF-8''<百分号编码原名>`。漫画标题常是中文，只给 `filename=` 时浏览器会退化成
+按 URL 最后一段（`export`）命名；带 `filename*` 的浏览器优先用 UTF-8 名字。
 
 ### 健康与自省
 

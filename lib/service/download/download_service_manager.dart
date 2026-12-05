@@ -11,7 +11,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:zephyr/config/global/global_setting.dart';
@@ -28,6 +27,7 @@ import 'package:zephyr/service/download/download_delete_service.dart'
     show DeleteDownloadedChapterResult;
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 /// 选了「下载到服务器」但没配置服务器地址时抛出。
 class DownloadTargetUnavailable implements Exception {
@@ -521,7 +521,7 @@ Future<void> startDownloadTasks(List<DownloadTaskJson> tasks) async {
 
 Future<void> _ensureForegroundService(List<DownloadTaskJson> tasks) async {
   if (tasks.isEmpty) return;
-  if (!Platform.isAndroid) return;
+  if (!BreezePlatform.isAndroid) return;
   if (DownloadServiceManager.instance.mode != DownloadTargetMode.local) return;
   await ForegroundTaskService.instance.start();
 }

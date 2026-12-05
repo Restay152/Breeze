@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:file_selector/file_selector.dart';
@@ -37,6 +36,7 @@ import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_grid.da
 import 'package:zephyr/widgets/comic_simplify_entry/detail_columns.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_info.dart';
 import 'package:zephyr/widgets/toast.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 class FolderShelfPage extends StatelessWidget {
   const FolderShelfPage({
@@ -161,7 +161,9 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
   }
 
   static bool get _isDesktop =>
-      Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+      BreezePlatform.isWindows ||
+      BreezePlatform.isMacOS ||
+      BreezePlatform.isLinux;
   bool _handleKeyEvent(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
@@ -1382,7 +1384,7 @@ Future<void> _importExternalComic(BuildContext context) async {
     bodyBuilder: (dialogContext) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!Platform.isIOS && !isOhos)
+        if (!BreezePlatform.isIOS && !isOhos)
           CalmListTile(
             leading: Icon(
               Icons.folder_open_outlined,
@@ -1450,7 +1452,7 @@ Future<void> _importComic(BuildContext context) async {
   String? importRoot;
   String? cleanupDir;
   try {
-    if (Platform.isAndroid) {
+    if (BreezePlatform.isAndroid) {
       importRoot = await pickComicZipAndroid();
       if (importRoot != null) {
         cleanupDir = p.dirname(p.dirname(importRoot));

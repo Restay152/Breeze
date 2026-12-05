@@ -12,6 +12,7 @@ import 'package:zephyr/widgets/toast.dart';
 
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
 const Map<int, String> _cacheLimitLabels = {
   536870912: '512 MB',
@@ -44,6 +45,11 @@ class _CacheSettingPageState extends State<CacheSettingPage> {
 
   Future<void> _calculateCacheSize() async {
     if (_calculating) return;
+    // 浏览器没有本地缓存目录，缓存大小固定显示 0。
+    if (isWeb) {
+      setState(() => _cacheSizeBytes = 0);
+      return;
+    }
     setState(() => _calculating = true);
 
     try {
@@ -62,7 +68,7 @@ class _CacheSettingPageState extends State<CacheSettingPage> {
       final entities = directory.listSync(recursive: true);
       for (final entity in entities) {
         final isSentry = entity.path
-            .split(Platform.pathSeparator)
+            .split(BreezePlatform.pathSeparator)
             .contains('sentry');
         if (entity is File && !isSentry) {
           try {

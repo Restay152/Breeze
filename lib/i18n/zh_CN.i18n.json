@@ -192,6 +192,9 @@
     "serverUrlTestSuccess": "连接成功：v$version（schema $schemaVersion）",
     "serverUrlTestFailed": "连接失败：$error",
     "serverUrlEmpty": "请先填写服务器地址",
+    "serverConnectTitle": "连接 breeze-server",
+    "serverConnectSubtitle": "Web 端没有本地数据库与插件运行时，书架、插件执行与下载都在 breeze-server 上完成。填入服务器地址后开始使用。",
+    "serverConnectAction": "连接",
     "downloadTarget": "下载位置",
     "downloadTargetSubtitle": "本地在本机下载；下载到服务器需要先配置服务器地址",
     "downloadTargetLocal": "本地下载",
@@ -1446,6 +1449,11 @@
   "notification": {
     "permissionRequired": "请开启通知权限",
     "macPermissionRequired": "请在系统设置中开启通知权限"
+  },
+  "web": {
+    "nativeOnly": "当前平台不支持",
+    "nativeOnlyMessage": "$feature 仅在原生客户端提供，Web 端已省略该能力",
+    "localFileUnsupported": "浏览器无法访问本地文件系统"
   },
   "update": {
     "newVersion": "发现新版本",
