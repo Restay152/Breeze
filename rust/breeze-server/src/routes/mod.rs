@@ -14,11 +14,13 @@
 //! WebSocket 升级（`/api/v1/ws`）不做同源校验：浏览器不按 CORS 规则检查 WS
 //! 握手，服务端也没有 Origin 白名单（与「可信局域网、无鉴权」的定位一致）。
 
+pub mod backup;
 pub mod downloads;
 pub mod events;
 pub mod health;
 pub mod plugins;
 pub mod runtime;
+pub mod sync;
 pub mod userdata;
 
 use std::time::Duration;
@@ -94,6 +96,12 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/downloads/tasks/{task_key}/retry",
             post(downloads::retry_task),
         )
+        // 云同步（C/S 模式下由服务端执行 WebDAV / S3 同步）
+        .route("/api/v1/sync/status", get(sync::status))
+        .route("/api/v1/sync/run", post(sync::run))
+        // 数据备份导出 / 导入
+        .route("/api/v1/backup/export", get(backup::export))
+        .route("/api/v1/backup/import", post(backup::import))
         // 实时事件（WebSocket 订阅）
         .route("/api/v1/ws", get(events::ws))
         // 用户数据：静态路由优先于 `{collection}`，不会互相抢

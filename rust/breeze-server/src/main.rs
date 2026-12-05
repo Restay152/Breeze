@@ -3,6 +3,7 @@
 use anyhow::Result;
 use breeze_server::config::{Config, ParsedArgs, USAGE};
 use breeze_server::{AppState, app};
+use std::sync::Arc;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -23,6 +24,12 @@ async fn main() -> Result<()> {
 
     let address = config.socket_addr()?;
     let state = AppState::new(config)?;
+    // 后台自动同步：读 `UserSetting` 里的 syncSetting 排期，设置变更时重新排期。
+    let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+    let sync_service = Arc::clone(&state.sync);
+    let scheduler = tokio::spawn(async move {
+        sync_service.scheduler_loop(shutdown_rx).await;
+    });
     let router = app(state);
 
     let listener = tokio::net::TcpListener::bind(address).await?;
@@ -31,6 +38,8 @@ async fn main() -> Result<()> {
     axum::serve(listener, router)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
+    let _ = shutdown_tx.send(true);
+    scheduler.abort();
     Ok(())
 }
 

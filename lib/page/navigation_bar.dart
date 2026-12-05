@@ -8,6 +8,7 @@ import 'package:persistent_bottom_nav_bar/persistent_bottom_nav_bar.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
+import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/service/download/download_queue_manager.dart';
@@ -22,6 +23,8 @@ import 'package:zephyr/widgets/memory/memory_overlay_widget.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 import 'package:zephyr/main.dart';
+import 'package:zephyr/network/server/breeze_server_ws.dart';
+import 'package:zephyr/network/server/server_session.dart';
 import 'package:zephyr/network/sync/comic_sync_core.dart';
 import 'package:zephyr/network/sync/sync_service.dart';
 import 'package:zephyr/util/async/debouncer.dart';
@@ -56,6 +59,7 @@ class _NavigationBarState extends State<NavigationBar> {
   late HideOnScrollSettings hideOnScrollSettings;
   Timer? _autoSyncTimer;
   StreamSubscription<GlobalSettingState>? _globalSettingSubscription;
+  StreamSubscription<BreezeServerEvent>? _serverSyncSubscription;
   StreamSubscription<NoticeSync>? _noticeSyncSubscription;
   StreamSubscription<NeedLogin>? _needLoginSubscription;
   StreamSubscription<ToastEvent>? _toastSubscription;
@@ -102,9 +106,12 @@ class _NavigationBarState extends State<NavigationBar> {
     _autoSyncInterval = globalSetting.syncSetting.syncIntervalUnit.durationFor(
       globalSetting.syncSetting.syncInterval,
     );
-    // 完整 C/S 模式暂时不在客户端跑同步：数据本来就只在服务端一份，
-    // 客户端再推一遍会和服务端侧同步（Phase 6）冲突。
-    if (!AppClientModeStore.isServerMode) {
+    // 完整 C/S 模式下同步全部由服务端执行（数据只在服务端一份），客户端
+    // 不再跑本地定时器，而是订阅 `/api/v1/ws` 的 `sync.succeeded` / `sync.failed`
+    // 来刷新缓存与提示。
+    if (AppClientModeStore.isServerMode) {
+      _watchServerSync();
+    } else {
       _restartAutoSyncTimer();
     }
     _globalSettingSubscription = context
@@ -122,7 +129,7 @@ class _NavigationBarState extends State<NavigationBar> {
           _restartAutoSyncTimer();
         });
 
-    // 用来手动触发同步
+    // 用来手动触发同步（C/S 模式下 `_autoSync` 自己会跳过，服务端排期器负责跑）。
     _noticeSyncSubscription = eventBus.on<NoticeSync>().listen((event) {
       _autoSync(force: event.force);
     });
@@ -140,6 +147,7 @@ class _NavigationBarState extends State<NavigationBar> {
   void dispose() {
     _globalSettingSubscription?.cancel();
     _autoSyncTimer?.cancel();
+    _serverSyncSubscription?.cancel();
     _noticeSyncSubscription?.cancel();
     _needLoginSubscription?.cancel();
     _toastSubscription?.cancel();
@@ -415,7 +423,8 @@ class _NavigationBarState extends State<NavigationBar> {
     if (!mounted || _autoSyncRunning) {
       return;
     }
-    // 完整 C/S 模式：同步由服务端负责，客户端只做展示（Phase 6 落地前跳过）。
+    // 完整 C/S 模式：同步由服务端负责（排期器 + 设置页的手动触发），
+    // 客户端既没有本地库也不该再推一份，这里直接跳过。
     if (AppClientModeStore.isServerMode) {
       return;
     }
@@ -459,6 +468,85 @@ class _NavigationBarState extends State<NavigationBar> {
       }
     } finally {
       _autoSyncRunning = false;
+    }
+  }
+
+  /// 订阅服务端同步结果事件。
+  ///
+  /// WS 连接由 `RemoteDatabase.connect` 建立并挂在 [ServerSession] 上，这里只是
+  /// 复用同一条连接再订阅一次事件流，不新建 WS，也不会影响下载侧的订阅。
+  /// 正常启动顺序下会话早于导航栏就绪；万一晚了一帧，补两次延迟重试后放弃。
+  void _watchServerSync({int attempt = 0}) {
+    final ws = ServerSession.instance.ws;
+    if (ws != null) {
+      _serverSyncSubscription?.cancel();
+      _serverSyncSubscription = ws.events
+          .where((event) => event.isSyncEvent)
+          .listen(_handleServerSyncEvent);
+      return;
+    }
+    if (!mounted || attempt >= 2) {
+      logger.w('未取得 breeze-server 的 WS 会话，跳过同步事件订阅');
+      return;
+    }
+    Timer(const Duration(seconds: 1), () {
+      if (mounted) _watchServerSync(attempt: attempt + 1);
+    });
+  }
+
+  /// 服务端同步结束后刷新客户端缓存，并按 `syncNotify` 提示结果。
+  Future<void> _handleServerSyncEvent(BreezeServerEvent event) async {
+    if (!mounted) return;
+    final succeeded = event.kind == BreezeServerEventKinds.syncSucceeded;
+    final manual = event.syncManual;
+    final notify = context
+        .read<GlobalSettingCubit>()
+        .state
+        .syncSetting
+        .syncNotify;
+    if (succeeded) {
+      await _refreshAfterServerSync();
+      if (!mounted || !notify) return;
+      showSuccessToast(
+        manual ? t.navigation.syncSuccess : t.navigation.autoSyncSuccess,
+      );
+      return;
+    }
+    final decryptionFailed = event.syncDecryptionFailed;
+    logger.w('服务端同步失败: ${event.syncError}');
+    if (!mounted || !notify) return;
+    showErrorToast(
+      decryptionFailed
+          ? t.settings.syncKeyErrorCannotDecrypt
+          : t.navigation.syncFailedMessage(
+              error: normalizeSearchErrorMessage(event.syncError),
+            ),
+      title: decryptionFailed
+          ? t.settings.syncKeyErrorTitle
+          : (manual ? t.navigation.syncFailed : t.navigation.autoSyncFailed),
+    );
+  }
+
+  /// 服务端同步 / 恢复之后重新拉一次客户端缓存（追更、插件、全局设置）。
+  Future<void> _refreshAfterServerSync() async {
+    if (!mounted) return;
+    final comicFollowCubit = context.read<ComicFollowCubit>();
+    final pluginRegistryCubit = context.read<PluginRegistryCubit>();
+    final globalSettingCubit = context.read<GlobalSettingCubit>();
+    try {
+      await comicFollowCubit.loadFromDatabase();
+    } catch (e, stackTrace) {
+      logger.w('刷新追更列表失败', error: e, stackTrace: stackTrace);
+    }
+    try {
+      await pluginRegistryCubit.refresh();
+    } catch (e, stackTrace) {
+      logger.w('刷新插件注册表失败', error: e, stackTrace: stackTrace);
+    }
+    try {
+      await globalSettingCubit.initBox();
+    } catch (e, stackTrace) {
+      logger.w('刷新全局设置失败', error: e, stackTrace: stackTrace);
     }
   }
 

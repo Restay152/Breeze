@@ -159,9 +159,90 @@ worker 串行执行：
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET (WS) | `/api/v1/ws` | WebSocket 订阅：`hello` / `download.task` / `download.progress` / `db.change` / `pong` |
+| GET (WS) | `/api/v1/ws` | WebSocket 订阅：`hello` / `download.task` / `download.progress` / `db.change` / `sync.started` / `sync.succeeded` / `sync.failed` / `pong` |
 
 连接建立后首帧推送 `hello`，之后按 `{"kind","at","data"}` 推送实时事件；客户端可发送 `{"type":"ping"}` 或 `{"type":"subscribe","kinds":[...]}` 过滤订阅。`db.change` 来自 SQLite 的 `update_hook`（`ChangeBus`），`data.tables` 是本次提交写过的表名，可用于让客户端与 Web 端精准失效缓存。
+
+同步事件（客户端据此刷新追更 / 插件 / 全局设置，并在 `syncNotify` 打开时提示）：
+
+```json
+{ "kind": "sync.started",   "data": { "mode": "auto", "manual": false } }
+{ "kind": "sync.succeeded", "data": { "mode": "auto", "manual": true, "summary": { "comicUploaded": true } } }
+{ "kind": "sync.failed",    "data": { "mode": "auto", "manual": false, "error": "...", "decryptionFailed": false } }
+```
+
+### 云同步
+
+同步在**服务端**执行：客户端只查状态、触发动作，WebDAV / S3 的加解密与合并都由
+服务端完成（因此代理 / DoH / TLS 与自签证书设置对同步同样生效）。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/sync/status` | `{status: {...}}`：运行中 / 最近结果 / 设备 ID / 是否已配置 / 自动同步间隔 |
+| POST | `/api/v1/sync/run` | `{mode?, syncSettings?, syncPlugins?}` → `{status, summary}` |
+
+`mode` 取 `auto`（下拉 → 合并 → 上传，缺省）/ `upload`（本地覆盖云端，设置与插件仍合并）/
+`forceUpload`（跳过解密预检，直接以服务端为准覆盖云端）/ `download`（只下拉合并）/
+`test`（只做连接测试，不改状态）。`syncSettings` / `syncPlugins` 是针对本次调用的覆盖，
+不传则用 `UserSetting.globalSettingData.syncSetting` 里保存的开关。
+
+```json
+{
+  "status": {
+    "running": false,
+    "lastStatus": "succeeded",
+    "lastError": null,
+    "lastSyncedAt": 1700000000000,
+    "lastMode": "auto",
+    "deviceId": "…",
+    "configured": true,
+    "autoSync": true,
+    "intervalSeconds": 600,
+    "service": "webdav",
+    "syncSettings": true,
+    "syncPlugins": false
+  },
+  "summary": { "comicUploaded": true, "comicMergedRecords": 12 }
+}
+```
+
+失败时错误体额外带 `error.reason`，客户端按它分支而不是匹配文案：
+
+| 状态码 | `error.reason` | 场景 |
+|--------|----------------|------|
+| `409` | `sync_decryption_failed` | 云端数据无法用当前密钥解密（提示改用 `forceUpload`） |
+| `409` | `sync_already_running` | 已有同步在跑（同一时刻只允许一次） |
+| `400` | `sync_not_configured` | 未选服务或没填凭据 |
+| `400` | — | `mode` 非法（可用值在报错信息里列出） |
+
+设备 ID 与设置块元数据持久化在 `app_meta`（`server.sync_device_id` /
+`server.sync_settings_block_meta_v3` / `server.sync_last_status`），所以重启不会换设备身份、
+也不会丢「最近一次同步」。后台排期器按 `syncSetting.syncInterval*` 循环（下限 5 秒），
+`UserSetting` 变更会立刻重排；未配置或关掉自动同步时只等设置变更事件，不做轮询。
+
+### 数据备份
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/backup/export?includeDownloads=` | 整库 JSON 附件（`Content-Disposition`，浏览器跨域也能读到文件名） |
+| POST | `/api/v1/backup/import?restoreDownloads=` | 请求体是备份 JSON，单个事务内清库 + 恢复 |
+
+导出的备份体形如：
+
+```json
+{
+  "version": "0.1.0",
+  "exportedAt": "2024-01-01T00:00:00.000Z",
+  "includeDownloads": true,
+  "objectbox": { "unifiedComicFavorite": [], "userSetting": [], "...": [] }
+}
+```
+
+导入端接受完整信封，也接受「只有 `objectbox` 内层内容」的裸对象，方便直接吃旧备份；
+`includeDownloads` / `restoreDownloads` 控制是否带上（恢复）下载库目录结构。恢复前会校验
+JSON 形态（`objectbox` 不是对象、既没有 `objectbox` 也没有任何已知表键时 `400`），失败时保留
+导入前的数据。返回 `{restored, restoreDownloads, restoredGlobalSetting}`，其中
+`restoredGlobalSetting` 为真表示备份里带了全局设置并已在服务端生效，客户端应重新拉取设置。
 
 ### 用户数据
 
@@ -207,9 +288,18 @@ src/
 ├── services/
 │   ├── plugin_runtime.rs    # 懒安装 bundle / init / call / fetchImage
 │   ├── download_worker.rs   # 内存队列 + worker + 进度事件
+│   ├── sync_service.rs      # 设备 ID / 块元数据 / 同步执行 / 状态机 / 自动排期
 │   ├── export.rs            # 流式 ZIP/CBZ
 │   └── image.rs             # 魔数嗅探 Content-Type
-└── routes/                  # health / plugins / runtime / downloads / events / userdata
+└── routes/                  # health / plugins / runtime / downloads / events / sync / backup / userdata
+```
+
+`../breeze-core/src` 里与同步相关的部分：
+
+```text
+webdav/          # WebDAV 客户端（自签证书、代理、DoH 走统一 HTTP 栈）
+sync/            # 同步协议：codec（加密 / 块元数据）、paths、remote、s3、settings、
+                 # plugins、comic 与 tests；server 与 App 共用同一套实现
 ```
 
 ## 测试

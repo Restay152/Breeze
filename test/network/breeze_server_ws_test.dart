@@ -117,6 +117,57 @@ void main() {
       expect(BreezeServerEvent.tryParse('[]'), isNull);
       expect(BreezeServerEvent.tryParse('{"at":1}'), isNull);
     });
+
+    test('解析 sync.succeeded / sync.failed 供 C/S 模式刷新与提示', () {
+      expect(BreezeServerEventKinds.syncStarted, 'sync.started');
+      expect(BreezeServerEventKinds.syncSucceeded, 'sync.succeeded');
+      expect(BreezeServerEventKinds.syncFailed, 'sync.failed');
+
+      final succeeded = BreezeServerEvent.tryParse(
+        jsonEncode({
+          'kind': 'sync.succeeded',
+          'at': 1,
+          'data': {
+            'mode': 'auto',
+            'manual': true,
+            'summary': {'comicUploaded': true, 'comicMergedRecords': 3},
+          },
+        }),
+      )!;
+      expect(succeeded.isSyncEvent, isTrue);
+      expect(succeeded.syncManual, isTrue);
+      expect(succeeded.syncError, '');
+      expect(succeeded.syncDecryptionFailed, isFalse);
+
+      final failed = BreezeServerEvent.tryParse(
+        jsonEncode({
+          'kind': 'sync.failed',
+          'at': 2,
+          'data': {
+            'mode': 'auto',
+            'manual': false,
+            'error': 'cloud data cannot be decrypted',
+            'decryptionFailed': true,
+          },
+        }),
+      )!;
+      expect(failed.isSyncEvent, isTrue);
+      expect(failed.syncManual, isFalse);
+      expect(failed.syncError, 'cloud data cannot be decrypted');
+      expect(failed.syncDecryptionFailed, isTrue);
+
+      // 下载 / 数据库变更事件不属于同步事件，不会误触发刷新。
+      final change = BreezeServerEvent.tryParse(
+        jsonEncode({
+          'kind': 'db.change',
+          'at': 3,
+          'data': {
+            'tables': ['UnifiedComicFavorite'],
+          },
+        }),
+      )!;
+      expect(change.isSyncEvent, isFalse);
+    });
   });
 
   group('BreezeServerWsClient', () {

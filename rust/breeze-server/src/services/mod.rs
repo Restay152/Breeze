@@ -4,3 +4,4 @@ pub mod download_worker;
 pub mod export;
 pub mod image;
 pub mod plugin_runtime;
+pub mod sync_service;

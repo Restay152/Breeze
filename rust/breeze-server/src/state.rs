@@ -12,6 +12,7 @@ use crate::db::plugins;
 use crate::events::EventBus;
 use crate::services::download_worker::DownloadService;
 use crate::services::plugin_runtime::PluginService;
+use crate::services::sync_service::SyncService;
 
 /// 全局应用状态（`axum` 的 `State`）。
 #[derive(Clone)]
@@ -20,6 +21,7 @@ pub struct AppState {
     pub db: Arc<Db>,
     pub plugins: Arc<PluginService>,
     pub downloads: Arc<DownloadService>,
+    pub sync: Arc<SyncService>,
     pub events: Arc<EventBus>,
     pub started_at: Instant,
 }
@@ -53,11 +55,15 @@ impl AppState {
             config.downloads_root(),
         ));
 
+        // 云同步服务持有服务端设备 ID 与单飞锁；构造时会把 ID 落到 app_meta。
+        let sync = Arc::new(SyncService::new((*db).clone(), Arc::clone(&events))?);
+
         Ok(Self {
             config: Arc::new(config),
             db,
             plugins,
             downloads,
+            sync,
             events,
             started_at: Instant::now(),
         })

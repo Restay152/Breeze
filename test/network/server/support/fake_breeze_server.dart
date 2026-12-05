@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -19,6 +20,8 @@ class RecordedRequest {
 /// 覆盖 Web 瘦客户端真正用到的端点：
 /// - `GET /api/v1/health`
 /// - `GET|PUT /api/v1/runtime/network`（运行时网络配置，PUT 按字段合并）
+/// - `GET /api/v1/sync/status`、`POST /api/v1/sync/run`
+/// - `GET /api/v1/backup/export`、`POST /api/v1/backup/import`
 /// - `GET|PUT|DELETE /api/v1/{collection}[/{key}]`
 /// - `GET|PUT /api/v1/plugins/{uuid}/config`
 /// - `POST /api/v1/plugins/{uuid}/call`
@@ -52,6 +55,40 @@ class FakeBreezeServer {
   /// 自定义插件调用响应；默认返回 `{"data": ...}`。
   http.Response Function(RecordedRequest recorded)? onPluginCall;
 
+  /// `GET /api/v1/sync/status` 返回的 `status` 内容。
+  Map<String, dynamic> syncStatus = <String, dynamic>{
+    'running': false,
+    'lastStatus': 'never',
+    'lastError': null,
+    'lastSyncedAt': null,
+    'lastMode': null,
+    'lastSummary': null,
+    'deviceId': 'device-test',
+    'configured': true,
+    'autoSync': false,
+    'intervalSeconds': 0,
+    'service': 'webdav',
+    'syncSettings': true,
+    'syncPlugins': false,
+  };
+
+  /// 自定义 `POST /api/v1/sync/run` 响应；为空时返回成功（含 summary）。
+  http.Response Function(RecordedRequest recorded)? onSyncRun;
+
+  /// 自定义 `GET /api/v1/backup/export` 响应；为空时返回 [backupBytes]。
+  http.Response Function(RecordedRequest recorded)? onBackupExport;
+
+  /// 自定义 `POST /api/v1/backup/import` 响应；为空时返回恢复成功。
+  http.Response Function(RecordedRequest recorded)? onBackupImport;
+
+  /// 导出默认返回的备份体（filename 见 `Content-Disposition`）。
+  Uint8List backupBytes = Uint8List.fromList(
+    utf8.encode('{"objectbox":{"userSetting":[],"unifiedComicFavorite":[]}}'),
+  );
+
+  /// 最近一次导入收到的备份体，便于断言客户端传了什么。
+  Uint8List? lastImportedBackup;
+
   /// 置为 true 后所有请求都返回 500，用来测失败分支。
   bool failEverything = false;
 
@@ -84,6 +121,50 @@ class FakeBreezeServer {
     }
     if (path == '/api/v1/downloads/comics' && request.method == 'GET') {
       return _ok(<String, dynamic>{'items': const <Object>[]});
+    }
+    if (path == '/api/v1/sync/status') {
+      return _ok(<String, dynamic>{'status': syncStatus});
+    }
+    if (path == '/api/v1/sync/run' && request.method == 'POST') {
+      return onSyncRun?.call(recorded) ??
+          _ok(<String, dynamic>{
+            'status': <String, dynamic>{
+              ...syncStatus,
+              'running': false,
+              'lastStatus': 'succeeded',
+              'lastSyncedAt': 1700000000000,
+              'lastMode': 'auto',
+              'lastSummary': <String, dynamic>{
+                'comicUploaded': true,
+                'comicMergedRecords': 2,
+              },
+            },
+            'summary': <String, dynamic>{
+              'comicUploaded': true,
+              'comicMergedRecords': 2,
+            },
+          });
+    }
+    if (path == '/api/v1/backup/export' && request.method == 'GET') {
+      return onBackupExport?.call(recorded) ??
+          http.Response.bytes(
+            backupBytes,
+            200,
+            headers: <String, String>{
+              'content-type': 'application/json; charset=utf-8',
+              'content-disposition':
+                  'attachment; filename="Breeze-backup-1700000000000.json"',
+            },
+          );
+    }
+    if (path == '/api/v1/backup/import' && request.method == 'POST') {
+      lastImportedBackup = request.bodyBytes;
+      return onBackupImport?.call(recorded) ??
+          _ok(<String, dynamic>{
+            'restored': true,
+            'restoreDownloads': true,
+            'restoredGlobalSetting': true,
+          });
     }
 
     final pluginCall = RegExp(r'^/api/v1/plugins/([^/]+)/call$')

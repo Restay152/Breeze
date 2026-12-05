@@ -1425,6 +1425,72 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。'
 	String get syncServerModeNotice => '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。';
 
+	/// zh-CN: '服务端云同步'
+	String get syncServerCardTitle => '服务端云同步';
+
+	/// zh-CN: '同步由 breeze-server 执行，出站请求走服务端的代理 / DoH / TLS 设置。'
+	String get syncServerCardSubtitle => '同步由 breeze-server 执行，出站请求走服务端的代理 / DoH / TLS 设置。';
+
+	/// zh-CN: '状态'
+	String get syncServerStatus => '状态';
+
+	/// zh-CN: '从未同步'
+	String get syncServerStatusNever => '从未同步';
+
+	/// zh-CN: '同步中'
+	String get syncServerStatusRunning => '同步中';
+
+	/// zh-CN: '上次同步成功'
+	String get syncServerStatusSucceeded => '上次同步成功';
+
+	/// zh-CN: '上次同步失败'
+	String get syncServerStatusFailed => '上次同步失败';
+
+	/// zh-CN: '服务端同步设备 ID'
+	String get syncServerDeviceId => '服务端同步设备 ID';
+
+	/// zh-CN: '服务端按当前间隔在后台自动同步'
+	String get syncServerAutoSyncOn => '服务端按当前间隔在后台自动同步';
+
+	/// zh-CN: '服务端后台自动同步未启用'
+	String get syncServerAutoSyncOff => '服务端后台自动同步未启用';
+
+	/// zh-CN: '服务端还没有可用的同步服务，请先填写 WebDAV / S3 并保存。'
+	String get syncServerNotConfigured => '服务端还没有可用的同步服务，请先填写 WebDAV / S3 并保存。';
+
+	/// zh-CN: '服务端已有同步在跑，请稍后再试'
+	String get syncServerBusy => '服务端已有同步在跑，请稍后再试';
+
+	/// zh-CN: '最近成功：$time'
+	String syncServerLastSyncedAt({required Object time}) => '最近成功：${time}';
+
+	/// zh-CN: '最近错误：$error'
+	String syncServerLastError({required Object error}) => '最近错误：${error}';
+
+	/// zh-CN: '服务端同步设置'
+	String get syncServerSettingsSection => '服务端同步设置';
+
+	/// zh-CN: '立即同步'
+	String get syncNow => '立即同步';
+
+	/// zh-CN: '测试连接'
+	String get syncTestConnection => '测试连接';
+
+	/// zh-CN: '连接成功'
+	String get syncTestSuccess => '连接成功';
+
+	/// zh-CN: '强制覆盖上传'
+	String get syncForceUpload => '强制覆盖上传';
+
+	/// zh-CN: '跳过解密预检，直接用本机数据覆盖云端'
+	String get syncForceUploadSubtitle => '跳过解密预检，直接用本机数据覆盖云端';
+
+	/// zh-CN: '已强制覆盖云端数据'
+	String get syncForceUploadSuccess => '已强制覆盖云端数据';
+
+	/// zh-CN: '服务端同步完成'
+	String get syncServerSyncSuccess => '服务端同步完成';
+
 	/// zh-CN: '下载行为'
 	String get downloadBehavior => '下载行为';
 }
@@ -3122,6 +3188,24 @@ class Translations$dataBackup$zh_CN {
 	final Translations _root; // ignore: unused_field
 
 	// Translations
+
+	/// zh-CN: '完整 C/S 模式下备份由服务端导出（JSON）'
+	String get serverExportHint => '完整 C/S 模式下备份由服务端导出（JSON）';
+
+	/// zh-CN: '选择服务端导出的 .json 备份文件'
+	String get serverImportHint => '选择服务端导出的 .json 备份文件';
+
+	/// zh-CN: '已开始下载备份文件'
+	String get webDownloadStarted => '已开始下载备份文件';
+
+	/// zh-CN: '浏览器下载失败'
+	String get webDownloadFailed => '浏览器下载失败';
+
+	/// zh-CN: '将从备份恢复服务端数据，当前数据会被覆盖。'
+	String get serverImportConfirm => '将从备份恢复服务端数据，当前数据会被覆盖。';
+
+	/// zh-CN: '服务端数据已恢复'
+	String get serverImportSuccess => '服务端数据已恢复';
 
 	/// zh-CN: '数据导入/导出'
 	String get title => '数据导入/导出';
@@ -5152,6 +5236,28 @@ extension on Translations {
 			'settings.serverSwitchToLocalSubtitle' => '服务端连不上时仍可继续使用本地数据',
 			'settings.serverNetworkSaved' => '服务端网络配置已保存',
 			'settings.syncServerModeNotice' => '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。',
+			'settings.syncServerCardTitle' => '服务端云同步',
+			'settings.syncServerCardSubtitle' => '同步由 breeze-server 执行，出站请求走服务端的代理 / DoH / TLS 设置。',
+			'settings.syncServerStatus' => '状态',
+			'settings.syncServerStatusNever' => '从未同步',
+			'settings.syncServerStatusRunning' => '同步中',
+			'settings.syncServerStatusSucceeded' => '上次同步成功',
+			'settings.syncServerStatusFailed' => '上次同步失败',
+			'settings.syncServerDeviceId' => '服务端同步设备 ID',
+			'settings.syncServerAutoSyncOn' => '服务端按当前间隔在后台自动同步',
+			'settings.syncServerAutoSyncOff' => '服务端后台自动同步未启用',
+			'settings.syncServerNotConfigured' => '服务端还没有可用的同步服务，请先填写 WebDAV / S3 并保存。',
+			'settings.syncServerBusy' => '服务端已有同步在跑，请稍后再试',
+			'settings.syncServerLastSyncedAt' => ({required Object time}) => '最近成功：${time}',
+			'settings.syncServerLastError' => ({required Object error}) => '最近错误：${error}',
+			'settings.syncServerSettingsSection' => '服务端同步设置',
+			'settings.syncNow' => '立即同步',
+			'settings.syncTestConnection' => '测试连接',
+			'settings.syncTestSuccess' => '连接成功',
+			'settings.syncForceUpload' => '强制覆盖上传',
+			'settings.syncForceUploadSubtitle' => '跳过解密预检，直接用本机数据覆盖云端',
+			'settings.syncForceUploadSuccess' => '已强制覆盖云端数据',
+			'settings.syncServerSyncSuccess' => '服务端同步完成',
 			'settings.downloadBehavior' => '下载行为',
 			'bookshelf.title' => '书架',
 			'bookshelf.favorite' => '收藏',
@@ -5209,6 +5315,8 @@ extension on Translations {
 			'bookshelf.confirmRemoveComicTitle' => '从文件夹移除',
 			'bookshelf.confirmRemoveComicContent' => ({required Object title}) => '确定要从当前文件夹移除《${title}》吗？',
 			'bookshelf.importComicZipOnly' => '开始导入漫画（仅支持 zip）',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.importStarted' => '开始导入漫画（仅支持 zip）',
 			'bookshelf.importCompleted' => ({required Object title}) => '导入完成：${title}',
 			'bookshelf.comicExists' => '漫画已存在',
@@ -5231,8 +5339,6 @@ extension on Translations {
 			'bookshelf.nothingHere' => '啥都没有',
 			'bookshelf.deleteAllDownloadRecordsAndFiles' => '删除所有下载记录及其文件',
 			'bookshelf.clearHistoryRecords' => '清空历史记录',
-			_ => null,
-		} ?? switch (path) {
 			'bookshelf.confirmDeleteAllDownloadsContent' => '确定要删除所有下载记录及其文件吗？此操作不可恢复！',
 			'bookshelf.confirmClearHistoryContent' => '确定要清空历史记录吗？此操作不可恢复！',
 			'bookshelf.allDownloadRecordsAndFilesDeleted' => '所有下载记录及其文件已删除',
@@ -5690,6 +5796,12 @@ extension on Translations {
 			'cache.autoCleanSubtitle' => '关闭后将不再自动清理任何缓存',
 			'cache.calculating' => '计算中...',
 			'cache.calculateFailed' => '计算失败',
+			'dataBackup.serverExportHint' => '完整 C/S 模式下备份由服务端导出（JSON）',
+			'dataBackup.serverImportHint' => '选择服务端导出的 .json 备份文件',
+			'dataBackup.webDownloadStarted' => '已开始下载备份文件',
+			'dataBackup.webDownloadFailed' => '浏览器下载失败',
+			'dataBackup.serverImportConfirm' => '将从备份恢复服务端数据，当前数据会被覆盖。',
+			'dataBackup.serverImportSuccess' => '服务端数据已恢复',
 			'dataBackup.title' => '数据导入/导出',
 			'dataBackup.exportSection' => '导出',
 			'dataBackup.importSection' => '导入',
@@ -5717,6 +5829,8 @@ extension on Translations {
 			'dataBackup.versionMismatch' => '版本不一致，数据导入可能会出问题，是否继续？',
 			'dataBackup.exportedVersion' => ({required Object version}) => '导出数据版本：${version}',
 			'dataBackup.currentVersion' => ({required Object version}) => '当前应用版本：${version}',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.kContinue' => '继续',
 			'dataBackup.importSuccess' => '导入成功',
 			'dataBackup.restartPrompt' => '数据导入成功，请重启应用以生效。',
@@ -5745,8 +5859,6 @@ extension on Translations {
 			'webdavSync.invalidPort' => '端口格式不正确，请输入 0-65535 的数字。',
 			'webdavSync.connectingS3' => '正在连接 S3 服务...',
 			'webdavSync.s3Connected' => 'S3 连接成功，已保存设置。',
-			_ => null,
-		} ?? switch (path) {
 			'webdavSync.s3ConnectFailed' => ({required Object error}) => '连接失败，请检查 S3 配置是否正确。\n${error}',
 			'webdavSync.close' => '关闭',
 			'webdavSync.success' => '成功',

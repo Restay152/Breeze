@@ -11,7 +11,9 @@
 //! - [`compressed`]：图片压缩与目录打包；
 //! - [`comic_archive`]：漫画压缩包解压；
 //! - [`paths`]：下载资产路径编码与越界校验；
-//! - [`memory`]：Rust 侧内存统计。
+//! - [`memory`]：Rust 侧内存统计；
+//! - [`webdav`]：共享 WebDAV 客户端（App 与服务端云同步共用）；
+//! - [`sync`]：云同步协议（加解密、漫画/设置/插件合并、WebDAV 与 S3 适配器）。
 
 pub mod builtin_plugins;
 pub mod comic_archive;
@@ -28,3 +30,5 @@ pub mod decode;
 pub mod memory;
 pub mod paths;
 pub mod qjs;
+pub mod sync;
+pub mod webdav;

@@ -17,6 +17,12 @@ pub enum ApiError {
     NotFound(String),
     /// 状态冲突（例如任务已在运行）。
     Conflict(String),
+    /// 带结构化 `reason` 的错误（云同步等需要客户端分支处理的场景）。
+    Reasoned {
+        status: StatusCode,
+        reason: &'static str,
+        message: String,
+    },
     /// 其它内部错误。
     Internal(anyhow::Error),
 }
@@ -40,11 +46,38 @@ impl ApiError {
         Self::Internal(error.into())
     }
 
+    /// 409 + 结构化原因（例如 `sync_decryption_failed`）。
+    pub fn conflict_with(reason: &'static str, message: impl Into<String>) -> Self {
+        Self::Reasoned {
+            status: StatusCode::CONFLICT,
+            reason,
+            message: message.into(),
+        }
+    }
+
+    /// 400 + 结构化原因（例如 `sync_not_configured`）。
+    pub fn bad_request_with(reason: &'static str, message: impl Into<String>) -> Self {
+        Self::Reasoned {
+            status: StatusCode::BAD_REQUEST,
+            reason,
+            message: message.into(),
+        }
+    }
+
+    /// 错误响应里附带的 `error.reason`；没有结构化原因时为 `None`。
+    pub fn reason(&self) -> Option<&'static str> {
+        match self {
+            Self::Reasoned { reason, .. } => Some(reason),
+            _ => None,
+        }
+    }
+
     pub fn status(&self) -> StatusCode {
         match self {
             Self::BadRequest(_) => StatusCode::BAD_REQUEST,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::Conflict(_) => StatusCode::CONFLICT,
+            Self::Reasoned { status, .. } => *status,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -54,6 +87,7 @@ impl ApiError {
             Self::BadRequest(message) | Self::NotFound(message) | Self::Conflict(message) => {
                 message.clone()
             }
+            Self::Reasoned { message, .. } => message.clone(),
             Self::Internal(error) => format!("{error:#}"),
         }
     }
@@ -74,13 +108,24 @@ impl IntoResponse for ApiError {
         if status == StatusCode::INTERNAL_SERVER_ERROR {
             tracing::error!("api error: {message}");
         }
-        let body = Json(json!({
-            "error": {
-                "code": status.as_u16(),
-                "message": message,
-            }
-        }));
-        (status, body).into_response()
+        // `code` 保持数字（旧客户端按数字解析），新增的 `reason` 供需要分支
+        // 处理的场景使用（云同步解密失败 / 已有同步在跑 等）。
+        let body = match self.reason() {
+            Some(reason) => json!({
+                "error": {
+                    "code": status.as_u16(),
+                    "reason": reason,
+                    "message": message,
+                }
+            }),
+            None => json!({
+                "error": {
+                    "code": status.as_u16(),
+                    "message": message,
+                }
+            }),
+        };
+        (status, Json(body)).into_response()
     }
 }
 
@@ -105,6 +150,14 @@ impl From<serde_json::Error> for ApiError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reasoned_errors_expose_a_reason() {
+        let error = ApiError::conflict_with("sync_decryption_failed", "boom");
+        assert_eq!(error.status(), StatusCode::CONFLICT);
+        assert_eq!(error.reason(), Some("sync_decryption_failed"));
+        assert_eq!(ApiError::bad_request("x").reason(), None);
+    }
 
     #[test]
     fn status_mapping_is_stable() {

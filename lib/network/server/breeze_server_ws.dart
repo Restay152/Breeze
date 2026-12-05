@@ -23,6 +23,15 @@ class BreezeServerEventKinds {
   static const String dbChange = 'db.change';
   static const String lagged = 'lagged';
   static const String pong = 'pong';
+
+  /// 服务端开始一次云同步（手动或排期）。
+  static const String syncStarted = 'sync.started';
+
+  /// 服务端同步成功，`data` 里带 `mode` / `manual` / `summary`。
+  static const String syncSucceeded = 'sync.succeeded';
+
+  /// 服务端同步失败，`data` 里带 `error` / `decryptionFailed`。
+  static const String syncFailed = 'sync.failed';
 }
 
 /// 一条服务端实时事件。
@@ -66,6 +75,20 @@ class BreezeServerEvent {
 
   /// `hello` 里服务端上报的版本号。
   String get serverVersion => dataMap?['version']?.toString() ?? '';
+
+  /// 是否是服务端云同步的结果事件（`sync.succeeded` / `sync.failed`）。
+  bool get isSyncEvent =>
+      kind == BreezeServerEventKinds.syncSucceeded ||
+      kind == BreezeServerEventKinds.syncFailed;
+
+  /// 同步事件是否由用户手动触发（排期触发的为 false）。
+  bool get syncManual => dataMap?['manual'] == true;
+
+  /// `sync.failed` 里的错误文案；其他事件为空串。
+  String get syncError => dataMap?['error']?.toString() ?? '';
+
+  /// `sync.failed` 是否属于「云端数据无法用当前密钥解密」。
+  bool get syncDecryptionFailed => dataMap?['decryptionFailed'] == true;
 
   static BreezeServerEvent? tryParse(String raw) {
     final text = raw.trim();
@@ -260,6 +283,16 @@ class BreezeServerWsClient {
       return;
     }
     _channel = channel;
+    unawaited(
+      channel.ready.then(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          if (identical(_channel, channel)) {
+            _handleDisconnect();
+          }
+        },
+      ),
+    );
     _channelSubscription = channel.stream.listen(
       _handleMessage,
       onError: (Object error, StackTrace stackTrace) => _handleDisconnect(),
@@ -311,7 +344,7 @@ class BreezeServerWsClient {
     _channel = null;
     if (channel != null) {
       try {
-        unawaited(channel.sink.close());
+        unawaited(channel.sink.close().catchError((Object _) {}));
       } catch (_) {
         // 忽略关闭失败。
       }

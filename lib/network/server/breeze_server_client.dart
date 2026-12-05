@@ -16,11 +16,19 @@ export 'package:zephyr/network/server/breeze_server_plugins.dart'
 
 /// 服务端返回的统一错误结构：`{"error": {"code": 404, "message": "..."}}`。
 class BreezeServerException implements Exception {
-  const BreezeServerException(this.message, {this.statusCode, this.code});
+  const BreezeServerException(
+    this.message, {
+    this.statusCode,
+    this.code,
+    this.reason,
+  });
 
   final String message;
   final int? statusCode;
   final int? code;
+
+  /// 服务端 `error.reason`：需要分支处理的场景（云同步等）才有值。
+  final String? reason;
 
   /// 资源不存在（服务端 404），调用方可以据此走本地兜底。
   bool get isNotFound => statusCode == 404 || code == 404;
@@ -497,6 +505,193 @@ class ServerDownloadTaskView {
       finishedAtMs: _intOrNull(json['finishedAt']),
     );
   }
+}
+
+/// 服务端同步模式（`POST /api/v1/sync/run` 的 `mode`）。
+class ServerSyncMode {
+  const ServerSyncMode._();
+
+  /// 常规同步：下拉 → 合并 → 上传。
+  static const String auto = 'auto';
+
+  /// 手动上传：漫画数据覆盖云端，设置 / 插件走合并。
+  static const String upload = 'upload';
+
+  /// 强制覆盖上传：跳过解密预检，直接以本机为准覆盖云端。
+  static const String forceUpload = 'forceUpload';
+
+  /// 手动下载：把云端数据合并到本机，不回传。
+  static const String download = 'download';
+
+  /// 只做连接测试。
+  static const String test = 'test';
+}
+
+/// 服务端同步失败的结构化原因（对应 `error.reason`）。
+class ServerSyncReason {
+  const ServerSyncReason._();
+
+  /// 云端数据无法用当前密钥解密：UI 应提示检查密钥或改用强制覆盖上传。
+  static const String decryptionFailed = 'sync_decryption_failed';
+
+  /// 服务端已有同步在跑。
+  static const String alreadyRunning = 'sync_already_running';
+
+  /// 服务端还没配置同步服务。
+  static const String notConfigured = 'sync_not_configured';
+}
+
+/// 服务端同步失败。
+///
+/// 与 [BreezeServerException] 分开，是为了让 UI 能直接用
+/// [isDecryptionFailure] 决定「是否弹出强制覆盖确认」，而不是匹配文案。
+class ServerSyncException implements Exception {
+  const ServerSyncException(this.message, {this.reason, this.statusCode});
+
+  final String message;
+  final String? reason;
+  final int? statusCode;
+
+  /// 云端数据无法用当前密钥解密。
+  bool get isDecryptionFailure => reason == ServerSyncReason.decryptionFailed;
+
+  /// 服务端已有同步在跑。
+  bool get isAlreadyRunning => reason == ServerSyncReason.alreadyRunning;
+
+  /// 服务端还没配置同步服务。
+  bool get isNotConfigured => reason == ServerSyncReason.notConfigured;
+
+  @override
+  String toString() {
+    final status = statusCode == null ? '' : ' [$statusCode]';
+    return 'breeze-server sync$status: $message';
+  }
+}
+
+/// `GET /api/v1/sync/status` 的响应。
+class ServerSyncStatus {
+  const ServerSyncStatus({
+    this.running = false,
+    this.lastStatus = 'never',
+    this.lastError,
+    this.lastSyncedAt,
+    this.lastMode,
+    this.lastSummary,
+    this.deviceId = '',
+    this.configured = false,
+    this.autoSync = false,
+    this.intervalSeconds = 0,
+    this.service = 'none',
+    this.syncSettings = false,
+    this.syncPlugins = false,
+  });
+
+  /// 是否有同步在跑。
+  final bool running;
+
+  /// `never` / `running` / `succeeded` / `failed`。
+  final String lastStatus;
+  final String? lastError;
+
+  /// 最近一次成功的 UTC 毫秒时间戳。
+  final int? lastSyncedAt;
+  final String? lastMode;
+  final Map<String, dynamic>? lastSummary;
+
+  /// 服务端的同步设备 ID（版本向量来源）。
+  final String deviceId;
+
+  /// 服务端是否已配置同步服务。
+  final bool configured;
+
+  /// 服务端后台自动同步是否已启用（已配置 + 开关打开）。
+  final bool autoSync;
+
+  /// 自动同步间隔（秒）；未配置时为 0。
+  final int intervalSeconds;
+
+  /// `none` / `webdav` / `s3`。
+  final String service;
+  final bool syncSettings;
+  final bool syncPlugins;
+
+  DateTime? get lastSyncedAtTime => lastSyncedAt == null || lastSyncedAt! <= 0
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(lastSyncedAt!);
+
+  bool get hasSucceeded => lastStatus == 'succeeded';
+  bool get hasFailed => lastStatus == 'failed';
+
+  factory ServerSyncStatus.fromJson(Map<String, dynamic> json) {
+    final summary = json['lastSummary'];
+    return ServerSyncStatus(
+      running: _bool(json['running']),
+      lastStatus: _string(json['lastStatus']).isEmpty
+          ? 'never'
+          : _string(json['lastStatus']),
+      lastError: _string(json['lastError']).isEmpty
+          ? null
+          : _string(json['lastError']),
+      lastSyncedAt: _intOrNull(json['lastSyncedAt']),
+      lastMode: _string(json['lastMode']).isEmpty
+          ? null
+          : _string(json['lastMode']),
+      lastSummary: summary is Map ? Map<String, dynamic>.from(summary) : null,
+      deviceId: _string(json['deviceId']),
+      configured: _bool(json['configured']),
+      autoSync: _bool(json['autoSync']),
+      intervalSeconds: _int(json['intervalSeconds']),
+      service: _string(json['service']).isEmpty
+          ? 'none'
+          : _string(json['service']),
+      syncSettings: _bool(json['syncSettings']),
+      syncPlugins: _bool(json['syncPlugins']),
+    );
+  }
+}
+
+/// `POST /api/v1/sync/run` 的响应。
+class ServerSyncRunResult {
+  const ServerSyncRunResult({
+    this.status = const ServerSyncStatus(),
+    this.summary = const <String, dynamic>{},
+  });
+
+  final ServerSyncStatus status;
+  final Map<String, dynamic> summary;
+
+  /// 本次是否上传了新的漫画数据。
+  bool get comicUploaded => summary['comicUploaded'] == true;
+
+  /// 合并进服务端的漫画记录数。
+  int get comicMergedRecords => _int(summary['comicMergedRecords']);
+}
+
+/// 服务端导出的备份文件。
+class ServerBackupFile {
+  const ServerBackupFile({required this.bytes, this.fileName = ''});
+
+  final Uint8List bytes;
+
+  /// 服务端 `Content-Disposition` 里的文件名；解析不到时为空串。
+  final String fileName;
+
+  bool get isEmpty => bytes.isEmpty;
+}
+
+/// `POST /api/v1/backup/import` 的结果。
+class ServerBackupImportResult {
+  const ServerBackupImportResult({
+    this.restored = false,
+    this.restoreDownloads = true,
+    this.restoredGlobalSetting = false,
+  });
+
+  final bool restored;
+  final bool restoreDownloads;
+
+  /// 备份里带了全局设置并在服务端生效（客户端应重新拉取设置）。
+  final bool restoredGlobalSetting;
 }
 
 /// `breeze-server` HTTP 客户端。
@@ -1059,6 +1254,119 @@ class BreezeServerClient {
     return uri?.toString() ?? '';
   }
 
+  // ---------------- 云同步 ----------------
+
+  /// `GET /api/v1/sync/status`
+  Future<ServerSyncStatus> getSyncStatus() async {
+    final json = await _getJson('$breezeServerApiPrefix/sync/status');
+    final status = json['status'];
+    if (status is! Map) {
+      throw const BreezeServerException('sync status response missing status');
+    }
+    return ServerSyncStatus.fromJson(Map<String, dynamic>.from(status));
+  }
+
+  /// `POST /api/v1/sync/run`
+  ///
+  /// [mode] 取 `auto` / `upload` / `forceUpload` / `download` / `test`。
+  /// 失败时抛 [ServerSyncException]，[ServerSyncException.isDecryptionFailure]
+  /// 为真时 UI 应提示检查加密密钥或改用 [ServerSyncMode.forceUpload]。
+  Future<ServerSyncRunResult> runServerSync({
+    String mode = ServerSyncMode.auto,
+    bool? syncSettings,
+    bool? syncPlugins,
+  }) async {
+    final uri = _requireUri('$breezeServerApiPrefix/sync/run');
+    final response = await _http
+        .post(
+          uri,
+          headers: const <String, String>{
+            'content-type': 'application/json; charset=utf-8',
+          },
+          body: jsonEncode(<String, dynamic>{
+            'mode': mode,
+            'syncSettings': ?syncSettings,
+            'syncPlugins': ?syncPlugins,
+          }),
+        )
+        .timeout(requestTimeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ServerSyncException(
+        _describeFailure(response.statusCode, response.bodyBytes),
+        statusCode: response.statusCode,
+        reason: _errorReason(response.bodyBytes),
+      );
+    }
+    final decoded = response.bodyBytes.isEmpty
+        ? const <String, dynamic>{}
+        : Map<String, dynamic>.from(
+            jsonDecode(utf8.decode(response.bodyBytes)) as Map,
+          );
+    final status = decoded['status'];
+    return ServerSyncRunResult(
+      status: status is Map
+          ? ServerSyncStatus.fromJson(Map<String, dynamic>.from(status))
+          : const ServerSyncStatus(),
+      summary: decoded['summary'] is Map
+          ? Map<String, dynamic>.from(decoded['summary'] as Map)
+          : const <String, dynamic>{},
+    );
+  }
+
+  // ---------------- 数据备份 ----------------
+
+  /// `GET /api/v1/backup/export?includeDownloads=`
+  ///
+  /// 返回整库 JSON 备份的字节与建议文件名（来自 `Content-Disposition`）。
+  Future<ServerBackupFile> exportServerBackupBytes({
+    bool includeDownloads = true,
+  }) async {
+    final uri = _requireUri('$breezeServerApiPrefix/backup/export', {
+      'includeDownloads': '$includeDownloads',
+    });
+    final response = await _http.get(uri).timeout(requestTimeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw BreezeServerException(
+        _describeFailure(response.statusCode, response.bodyBytes),
+        statusCode: response.statusCode,
+        reason: _errorReason(response.bodyBytes),
+      );
+    }
+    return ServerBackupFile(
+      bytes: response.bodyBytes,
+      fileName: _fileNameFromDisposition(
+        response.headers['content-disposition'],
+      ),
+    );
+  }
+
+  /// `POST /api/v1/backup/import?restoreDownloads=`
+  Future<ServerBackupImportResult> importServerBackupBytes(
+    Uint8List bytes, {
+    bool restoreDownloads = true,
+  }) async {
+    final uri = _requireUri('$breezeServerApiPrefix/backup/import', {
+      'restoreDownloads': '$restoreDownloads',
+    });
+    final response = await _http
+        .post(
+          uri,
+          headers: const <String, String>{
+            'content-type': 'application/json; charset=utf-8',
+          },
+          body: bytes,
+        )
+        .timeout(requestTimeout);
+    final json = _decodeJsonObject(response);
+    return ServerBackupImportResult(
+      restored: _bool(json['restored']),
+      restoreDownloads: json['restoreDownloads'] == null
+          ? restoreDownloads
+          : _bool(json['restoreDownloads']),
+      restoredGlobalSetting: _bool(json['restoredGlobalSetting']),
+    );
+  }
+
   // ---------------- 内部 ----------------
 
   Uri _requireUri(String path, [Map<String, String?>? query]) {
@@ -1154,6 +1462,7 @@ class BreezeServerClient {
         _describeFailure(response.statusCode, response.bodyBytes),
         statusCode: response.statusCode,
         code: _errorCode(response.bodyBytes),
+        reason: _errorReason(response.bodyBytes),
       );
     }
     if (response.bodyBytes.isEmpty) return const <String, dynamic>{};
@@ -1162,6 +1471,39 @@ class BreezeServerClient {
       throw const BreezeServerException('unexpected response payload');
     }
     return Map<String, dynamic>.from(decoded);
+  }
+
+  /// 服务端结构化错误原因（`error.reason`）。
+  static String? _errorReason(Uint8List body) {
+    if (body.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(utf8.decode(body));
+      if (decoded is! Map) return null;
+      final error = decoded['error'];
+      if (error is Map) {
+        final reason = _string(error['reason']).trim();
+        return reason.isEmpty ? null : reason;
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  /// 从 `Content-Disposition` 里取文件名；优先 RFC 5987 的 `filename*`。
+  static String _fileNameFromDisposition(String? header) {
+    final value = (header ?? '').trim();
+    if (value.isEmpty) return '';
+    final extended = RegExp(r"filename\*=UTF-8''([^;]+)").firstMatch(value);
+    if (extended != null) {
+      try {
+        return Uri.decodeComponent(extended.group(1)!.trim());
+      } catch (_) {
+        // 编码异常时退回 ASCII 版本。
+      }
+    }
+    final plain = RegExp(r'filename="?([^";]+)"?').firstMatch(value);
+    return plain?.group(1)?.trim() ?? '';
   }
 
   static int? _errorCode(Uint8List body) {

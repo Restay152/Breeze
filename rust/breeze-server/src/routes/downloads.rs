@@ -373,7 +373,7 @@ pub async fn export_comic(
 /// 非 ASCII 会失败，旧实现会退化成裸 `attachment`，浏览器只能拿 URL 最后一段
 /// 当文件名）。因此同时给两种写法：ASCII 兜底 + RFC 5987 的 `filename*=UTF-8''`，
 /// 支持后者的浏览器优先用后者。
-fn content_disposition(file_name: &str) -> HeaderValue {
+pub(crate) fn content_disposition(file_name: &str) -> HeaderValue {
     let fallback: String = file_name
         .chars()
         .map(|ch| {
@@ -476,7 +476,7 @@ fn asset_url(source: &str, comic_id: &str, chapter_id: &str, path: &str) -> Stri
 }
 
 /// RFC 3986 的 query 组件转义（只保留 unreserved 字符）。
-fn encode_component(raw: &str) -> String {
+pub(crate) fn encode_component(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     for byte in raw.as_bytes() {
         match byte {

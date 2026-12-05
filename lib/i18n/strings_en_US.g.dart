@@ -556,6 +556,28 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get serverSwitchToLocalSubtitle => 'Keep using local data when the server is unreachable';
 	@override String get serverNetworkSaved => 'Server network config saved';
 	@override String get syncServerModeNotice => 'In full C/S mode data lives only on the server and syncing is handled there; client-side WebDAV / S3 sync is disabled.';
+	@override String get syncServerCardTitle => 'Server cloud sync';
+	@override String get syncServerCardSubtitle => 'Sync runs on breeze-server, so outbound requests use the server\'s proxy / DoH / TLS settings.';
+	@override String get syncServerStatus => 'Status';
+	@override String get syncServerStatusNever => 'Never synced';
+	@override String get syncServerStatusRunning => 'Syncing';
+	@override String get syncServerStatusSucceeded => 'Last sync succeeded';
+	@override String get syncServerStatusFailed => 'Last sync failed';
+	@override String get syncServerDeviceId => 'Server sync device ID';
+	@override String get syncServerAutoSyncOn => 'The server syncs in the background at the configured interval';
+	@override String get syncServerAutoSyncOff => 'Background auto-sync is off on the server';
+	@override String get syncServerNotConfigured => 'The server has no usable sync service yet; fill in WebDAV / S3 and save first.';
+	@override String get syncServerBusy => 'A sync is already running on the server, try again later';
+	@override String syncServerLastSyncedAt({required Object time}) => 'Last success: ${time}';
+	@override String syncServerLastError({required Object error}) => 'Last error: ${error}';
+	@override String get syncServerSettingsSection => 'Server sync settings';
+	@override String get syncNow => 'Sync now';
+	@override String get syncTestConnection => 'Test connection';
+	@override String get syncTestSuccess => 'Connection OK';
+	@override String get syncForceUpload => 'Force overwrite upload';
+	@override String get syncForceUploadSubtitle => 'Skip the decryption pre-check and overwrite the cloud with local data';
+	@override String get syncForceUploadSuccess => 'Cloud data overwritten';
+	@override String get syncServerSyncSuccess => 'Server sync finished';
 	@override String get downloadBehavior => 'Downloads';
 }
 
@@ -1180,6 +1202,12 @@ class _Translations$dataBackup$en_US extends Translations$dataBackup$zh_CN {
 	final TranslationsEnUs _root; // ignore: unused_field
 
 	// Translations
+	@override String get serverExportHint => 'In full C/S mode the backup is exported by the server (JSON)';
+	@override String get serverImportHint => 'Pick a .json backup exported by the server';
+	@override String get webDownloadStarted => 'Backup download started';
+	@override String get webDownloadFailed => 'Browser download failed';
+	@override String get serverImportConfirm => 'Server data will be restored from the backup and current data overwritten.';
+	@override String get serverImportSuccess => 'Server data restored';
 	@override String get title => 'Data Import/Export';
 	@override String get exportSection => 'Export';
 	@override String get importSection => 'Import';
@@ -2291,6 +2319,28 @@ extension on TranslationsEnUs {
 			'settings.serverSwitchToLocalSubtitle' => 'Keep using local data when the server is unreachable',
 			'settings.serverNetworkSaved' => 'Server network config saved',
 			'settings.syncServerModeNotice' => 'In full C/S mode data lives only on the server and syncing is handled there; client-side WebDAV / S3 sync is disabled.',
+			'settings.syncServerCardTitle' => 'Server cloud sync',
+			'settings.syncServerCardSubtitle' => 'Sync runs on breeze-server, so outbound requests use the server\'s proxy / DoH / TLS settings.',
+			'settings.syncServerStatus' => 'Status',
+			'settings.syncServerStatusNever' => 'Never synced',
+			'settings.syncServerStatusRunning' => 'Syncing',
+			'settings.syncServerStatusSucceeded' => 'Last sync succeeded',
+			'settings.syncServerStatusFailed' => 'Last sync failed',
+			'settings.syncServerDeviceId' => 'Server sync device ID',
+			'settings.syncServerAutoSyncOn' => 'The server syncs in the background at the configured interval',
+			'settings.syncServerAutoSyncOff' => 'Background auto-sync is off on the server',
+			'settings.syncServerNotConfigured' => 'The server has no usable sync service yet; fill in WebDAV / S3 and save first.',
+			'settings.syncServerBusy' => 'A sync is already running on the server, try again later',
+			'settings.syncServerLastSyncedAt' => ({required Object time}) => 'Last success: ${time}',
+			'settings.syncServerLastError' => ({required Object error}) => 'Last error: ${error}',
+			'settings.syncServerSettingsSection' => 'Server sync settings',
+			'settings.syncNow' => 'Sync now',
+			'settings.syncTestConnection' => 'Test connection',
+			'settings.syncTestSuccess' => 'Connection OK',
+			'settings.syncForceUpload' => 'Force overwrite upload',
+			'settings.syncForceUploadSubtitle' => 'Skip the decryption pre-check and overwrite the cloud with local data',
+			'settings.syncForceUploadSuccess' => 'Cloud data overwritten',
+			'settings.syncServerSyncSuccess' => 'Server sync finished',
 			'settings.downloadBehavior' => 'Downloads',
 			'bookshelf.title' => 'Bookshelf',
 			'bookshelf.favorite' => 'Favorites',
@@ -2347,6 +2397,8 @@ extension on TranslationsEnUs {
 			'bookshelf.confirmDeleteFolderContent' => 'Delete this folder? Contents will be deleted recursively.',
 			'bookshelf.confirmRemoveComicTitle' => 'Remove from folder',
 			'bookshelf.confirmRemoveComicContent' => ({required Object title}) => 'Remove "${title}" from current folder?',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.importStarted' => 'Importing comics (zip only)',
 			'bookshelf.importCompleted' => ({required Object title}) => 'Import completed: ${title}',
 			'bookshelf.comicExists' => 'Comic already exists',
@@ -2369,8 +2421,6 @@ extension on TranslationsEnUs {
 			'bookshelf.nothingHere' => 'Nothing here',
 			'bookshelf.deleteAllDownloadRecordsAndFiles' => 'Delete all download records and files',
 			'bookshelf.clearHistoryRecords' => 'Clear history records',
-			_ => null,
-		} ?? switch (path) {
 			'bookshelf.confirmDeleteAllDownloadsContent' => 'Delete all download records and their files? This action cannot be undone!',
 			'bookshelf.confirmClearHistoryContent' => 'Clear all history records? This action cannot be undone!',
 			'bookshelf.allDownloadRecordsAndFilesDeleted' => 'All download records and files deleted',
@@ -2827,6 +2877,12 @@ extension on TranslationsEnUs {
 			'cache.autoCleanSubtitle' => 'Automatically clean old cache when exceeding limit',
 			'cache.calculating' => 'Calculating...',
 			'cache.calculateFailed' => 'Calculate failed',
+			'dataBackup.serverExportHint' => 'In full C/S mode the backup is exported by the server (JSON)',
+			'dataBackup.serverImportHint' => 'Pick a .json backup exported by the server',
+			'dataBackup.webDownloadStarted' => 'Backup download started',
+			'dataBackup.webDownloadFailed' => 'Browser download failed',
+			'dataBackup.serverImportConfirm' => 'Server data will be restored from the backup and current data overwritten.',
+			'dataBackup.serverImportSuccess' => 'Server data restored',
 			'dataBackup.title' => 'Data Import/Export',
 			'dataBackup.exportSection' => 'Export',
 			'dataBackup.importSection' => 'Import',
@@ -2855,6 +2911,8 @@ extension on TranslationsEnUs {
 			'dataBackup.exportedVersion' => ({required Object version}) => 'Exported version: ${version}',
 			'dataBackup.currentVersion' => ({required Object version}) => 'Current app version: ${version}',
 			'dataBackup.kContinue' => 'Continue',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.importSuccess' => 'Import successful',
 			'dataBackup.restartPrompt' => 'Data imported successfully. Please restart the app to apply.',
 			'webdavSync.title' => 'Cloud Sync Config',
@@ -2883,8 +2941,6 @@ extension on TranslationsEnUs {
 			'webdavSync.connectingS3' => 'Connecting to S3 service...',
 			'webdavSync.s3Connected' => 'S3 connected and settings saved.',
 			'webdavSync.s3ConnectFailed' => ({required Object error}) => 'Connection failed. Please check S3 configuration.\n${error}',
-			_ => null,
-		} ?? switch (path) {
 			'webdavSync.close' => 'Close',
 			'webdavSync.success' => 'Success',
 			'webdavSync.error' => 'Error',

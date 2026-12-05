@@ -1,6 +1,8 @@
-//! 集成测试的共享工具：应用内 HTTP 调用、mock 图源、测试插件脚本。
+//! 集成测试的共享工具：应用内 HTTP 调用、mock 图源、测试插件脚本、mock 云服务。
 
 #![allow(dead_code)]
+
+pub mod mock_cloud;
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
