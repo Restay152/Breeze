@@ -4,11 +4,13 @@ import 'package:auto_route/auto_route.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
+import 'package:zephyr/page/setting/global/server_storage_section.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/widgets/toast.dart';
 import 'package:zephyr/main.dart';
@@ -153,6 +155,8 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
     final sizeText = _cacheCalculating
         ? t.settings.calculatingCache
         : _formatCacheSize(_cacheSizeBytes);
+    // 完整 C/S 模式：数据在 breeze-server，存储页要给出服务端占用与清理入口。
+    final serverMode = AppClientModeStore.isServerMode;
 
     return SettingPageShell(
       title: t.settings.storage,
@@ -165,41 +169,58 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
             icon: Icons.storage_outlined,
           ),
           settingCardGroup([
-            settingActionTile(
-              icon: Icons.cleaning_services_outlined,
-              title: t.settings.cache,
-              subtitle: sizeText.isEmpty ? t.settings.cache : sizeText,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_cacheCalculating)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: CalmLoading(size: 14),
-                    )
-                  else if (sizeText.isNotEmpty)
-                    CalmBadge(label: sizeText, tone: CalmBadgeTone.neutral),
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: context.calmMetrics.isMobile ? 20 : 18,
-                    color: context.calm.text3,
-                  ),
-                ],
+            // 浏览器没有本地缓存目录，Web 上不展示本地缓存入口。
+            if (!isWeb)
+              settingActionTile(
+                icon: Icons.cleaning_services_outlined,
+                title: t.settings.cache,
+                subtitle: sizeText.isEmpty ? t.settings.cache : sizeText,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_cacheCalculating)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: CalmLoading(size: 14),
+                      )
+                    else if (sizeText.isNotEmpty)
+                      CalmBadge(label: sizeText, tone: CalmBadgeTone.neutral),
+                    const SizedBox(width: 6),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: context.calmMetrics.isMobile ? 20 : 18,
+                      color: context.calm.text3,
+                    ),
+                  ],
+                ),
+                onTap: () async {
+                  await context.pushRoute(const CacheSettingRoute());
+                  if (mounted) await _loadCacheSize();
+                },
               ),
-              onTap: () async {
-                await context.pushRoute(const CacheSettingRoute());
-                if (mounted) await _loadCacheSize();
-              },
-            ),
             settingCategoryTile(
               icon: Icons.import_export_outlined,
               title: t.settings.dataBackup,
               subtitle: t.settings.dataBackupSubtitle,
               onTap: () => context.pushRoute(const DataBackupRoute()),
             ),
-            if (!BreezePlatform.isIOS) _customExportPath(state, cubit),
+            // 自定义导出目录依赖本地文件系统，Web 上没有意义。
+            if (!BreezePlatform.isIOS && !isWeb)
+              _customExportPath(state, cubit),
           ]),
+          if (serverMode) ...[
+            settingSectionTitle(
+              context,
+              t.settings.serverStorage,
+              icon: Icons.dns_outlined,
+            ),
+            CalmStatusBanner(
+              title: t.settings.serverStorageSubtitle,
+              tone: CalmTone.info,
+            ),
+            const SizedBox(height: 12),
+            const ServerStorageSection(),
+          ],
           const SizedBox(height: 32),
         ],
       ),

@@ -371,6 +371,11 @@ cargo run -p breeze-server -- --host 0.0.0.0 --port 8080 --data-dir ./breeze_dat
 - 数据库固定为 `<data-dir>/breeze.sqlite3`（v3 schema，与 App 同一个建表脚本）；
   下载资产在 `<data-dir>/downloads`，按 `f_<hash(source)>/f_<hash(comicId)>/f_<hash(chapterId)>/f_<hash(key)>` 布局。
 - 首次启动会把内置插件（Bika / 禁漫）写进 `PluginInfo` + `PluginScript`。
+- 缓存 / 临时目录在 `<data-dir>/cache` 与 `<data-dir>/temp`：`GET /api/v1/storage/stats`
+  统计占用，`POST /api/v1/storage/clear-cache` 只清这两个目录（下载资产与数据库不动）。
+- 插件云端列表、插件资源、更新版本与 `getInfo` 都由服务端代抓
+  （`/api/v1/plugins/fetch-url` / `cloud-list` / `check-update` / `inspect`），
+  因此 C/S 模式下浏览器不直连第三方 CDN，服务端代理 / DoH 也一并生效。
 - 运行时网络配置（HTTP / SOCKS5 代理、DoH、TLS 校验、内网放行、请求阻断）由
   `PUT /api/v1/runtime/network` 写入服务端 SQLite 的 `app_meta`（键
   `server.network_config`），`AppState::new` 启动时读回并应用，重启后保留。

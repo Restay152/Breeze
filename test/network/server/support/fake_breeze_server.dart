@@ -55,6 +55,38 @@ class FakeBreezeServer {
   /// 自定义插件调用响应；默认返回 `{"data": ...}`。
   http.Response Function(RecordedRequest recorded)? onPluginCall;
 
+  /// 自定义 `POST /api/v1/plugins/fetch-url` 响应。
+  http.Response Function(RecordedRequest recorded)? onPluginFetchUrl;
+
+  /// 自定义 `GET /api/v1/plugins/cloud-list` 响应。
+  http.Response Function(RecordedRequest recorded)? onCloudList;
+
+  /// 自定义 `POST /api/v1/plugins/check-update` 响应。
+  http.Response Function(RecordedRequest recorded)? onCheckUpdate;
+
+  /// 自定义 `POST /api/v1/plugins/inspect` 响应。
+  http.Response Function(RecordedRequest recorded)? onInspect;
+
+  /// 自定义 `GET /api/v1/storage/stats` 响应；为空时用 [storageStats]。
+  http.Response Function(RecordedRequest recorded)? onStorageStats;
+
+  /// 自定义 `POST /api/v1/storage/clear-cache` 响应；为空时用 [clearCacheResult]。
+  http.Response Function(RecordedRequest recorded)? onClearCache;
+
+  /// `GET /api/v1/storage/stats` 返回的服务端占用。
+  Map<String, dynamic> storageStats = <String, dynamic>{
+    'cacheBytes': 0,
+    'downloadsBytes': 0,
+    'databaseBytes': 0,
+    'totalBytes': 0,
+  };
+
+  /// `POST /api/v1/storage/clear-cache` 返回的清理结果。
+  Map<String, dynamic> clearCacheResult = <String, dynamic>{
+    'clearedBytes': 1024,
+    'remainingCacheBytes': 0,
+  };
+
   /// `GET /api/v1/sync/status` 返回的 `status` 内容。
   Map<String, dynamic> syncStatus = <String, dynamic>{
     'running': false,
@@ -118,6 +150,39 @@ class FakeBreezeServer {
     }
     if (path == '/api/v1/plugins' && request.method == 'GET') {
       return _ok(<String, dynamic>{'items': const <Object>[]});
+    }
+    if (path == '/api/v1/plugins/fetch-url' && request.method == 'POST') {
+      return onPluginFetchUrl?.call(recorded) ?? _defaultFetchUrl(recorded);
+    }
+    if (path == '/api/v1/plugins/cloud-list' && request.method == 'GET') {
+      return onCloudList?.call(recorded) ??
+          _ok(<String, dynamic>{
+            'url': 'https://cdn.example.com/plugins_data.json',
+            'payload': '[]',
+          });
+    }
+    if (path == '/api/v1/plugins/check-update' && request.method == 'POST') {
+      return onCheckUpdate?.call(recorded) ??
+          _ok(<String, dynamic>{
+            'version': '1.0.0',
+            'channel': 'npm',
+            'url': 'https://registry.npmjs.org/plugin',
+          });
+    }
+    if (path == '/api/v1/plugins/inspect' && request.method == 'POST') {
+      return onInspect?.call(recorded) ??
+          _ok(<String, dynamic>{
+            'info': <String, dynamic>{
+              'uuid': 'inspected-uuid',
+              'version': '2.0.0',
+            },
+          });
+    }
+    if (path == '/api/v1/storage/stats' && request.method == 'GET') {
+      return onStorageStats?.call(recorded) ?? _ok(storageStats);
+    }
+    if (path == '/api/v1/storage/clear-cache' && request.method == 'POST') {
+      return onClearCache?.call(recorded) ?? _ok(clearCacheResult);
     }
     if (path == '/api/v1/downloads/comics' && request.method == 'GET') {
       return _ok(<String, dynamic>{'items': const <Object>[]});
@@ -239,6 +304,29 @@ class FakeBreezeServer {
     'dataDir': '/data',
     'downloadsRoot': '/data/downloads',
   };
+
+  /// `fetch-url` 的默认行为：把候选列表里最后一个当作命中，返回固定文本。
+  http.Response _defaultFetchUrl(RecordedRequest recorded) {
+    final decoded = jsonDecode(recorded.body);
+    final url = decoded is Map ? decoded['url']?.toString() ?? '' : '';
+    final urls = decoded is Map && decoded['urls'] is List
+        ? <String>[
+            for (final item in decoded['urls'] as List)
+              if (item.toString().trim().isNotEmpty) item.toString(),
+          ]
+        : const <String>[];
+    final hit = urls.isNotEmpty ? urls.last : url;
+    return _ok(<String, dynamic>{
+      'url': hit,
+      'status': 200,
+      'ok': true,
+      'contentType': 'text/plain; charset=utf-8',
+      'contentEncoding': '',
+      'brotliDecoded': false,
+      'text': 'module.exports = {};',
+      'headers': <String, dynamic>{},
+    });
+  }
 
   static http.Response _ok(Object body, {int status = 200}) => http.Response(
     jsonEncode(body),

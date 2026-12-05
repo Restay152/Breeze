@@ -18,8 +18,10 @@ pub mod backup;
 pub mod downloads;
 pub mod events;
 pub mod health;
+pub mod plugin_proxy;
 pub mod plugins;
 pub mod runtime;
+pub mod storage;
 pub mod sync;
 pub mod userdata;
 
@@ -59,6 +61,17 @@ pub fn router(state: AppState) -> Router {
             "/api/v1/plugins/{uuid}/image",
             get(plugins::image_get).post(plugins::image_post),
         )
+        // 插件远端抓取代理（C/S 模式下客户端不直连第三方）
+        .route("/api/v1/plugins/fetch-url", post(plugin_proxy::fetch_url))
+        .route("/api/v1/plugins/cloud-list", get(plugin_proxy::cloud_list))
+        .route(
+            "/api/v1/plugins/check-update",
+            post(plugin_proxy::check_update),
+        )
+        .route("/api/v1/plugins/inspect", post(plugin_proxy::inspect))
+        // 服务端存储统计与缓存清理
+        .route("/api/v1/storage/stats", get(storage::stats))
+        .route("/api/v1/storage/clear-cache", post(storage::clear_cache))
         // 运行时网络配置
         .route(
             "/api/v1/runtime/network",

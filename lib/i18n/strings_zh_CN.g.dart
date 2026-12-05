@@ -1422,6 +1422,45 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '服务端网络配置已保存'
 	String get serverNetworkSaved => '服务端网络配置已保存';
 
+	/// zh-CN: '服务端存储'
+	String get serverStorage => '服务端存储';
+
+	/// zh-CN: 'breeze-server 的下载资产、缓存与数据库占用'
+	String get serverStorageSubtitle => 'breeze-server 的下载资产、缓存与数据库占用';
+
+	/// zh-CN: '服务端缓存'
+	String get serverStorageCache => '服务端缓存';
+
+	/// zh-CN: '服务端下载资产'
+	String get serverStorageDownloads => '服务端下载资产';
+
+	/// zh-CN: '服务端数据库'
+	String get serverStorageDatabase => '服务端数据库';
+
+	/// zh-CN: '服务端总占用'
+	String get serverStorageTotal => '服务端总占用';
+
+	/// zh-CN: '读取服务端存储失败：$error'
+	String serverStorageLoadFailed({required Object error}) => '读取服务端存储失败：${error}';
+
+	/// zh-CN: '未连接服务端，无法读取服务端存储'
+	String get serverStorageUnavailable => '未连接服务端，无法读取服务端存储';
+
+	/// zh-CN: '刷新服务端存储'
+	String get serverStorageRefresh => '刷新服务端存储';
+
+	/// zh-CN: '清理服务端缓存'
+	String get serverStorageClear => '清理服务端缓存';
+
+	/// zh-CN: '只删服务端的缓存与临时文件，下载资产与数据库不受影响'
+	String get serverStorageClearSubtitle => '只删服务端的缓存与临时文件，下载资产与数据库不受影响';
+
+	/// zh-CN: '已清理服务端缓存：$size'
+	String serverStorageCleared({required Object size}) => '已清理服务端缓存：${size}';
+
+	/// zh-CN: '清理服务端缓存失败：$error'
+	String serverStorageClearFailed({required Object error}) => '清理服务端缓存失败：${error}';
+
 	/// zh-CN: '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。'
 	String get syncServerModeNotice => '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。';
 
@@ -2720,6 +2759,9 @@ class Translations$plugin$zh_CN {
 
 	/// zh-CN: '插件调试配置已更新'
 	String get debugConfigUpdated => '插件调试配置已更新';
+
+	/// zh-CN: '完整 C/S 模式下由服务端抓取该地址'
+	String get debugUrlServerHint => '完整 C/S 模式下由服务端抓取该地址';
 
 	/// zh-CN: '删除插件'
 	String get deletePlugin => '删除插件';
@@ -5235,6 +5277,19 @@ extension on Translations {
 			'settings.serverSwitchToLocal' => '切换回纯本地模式',
 			'settings.serverSwitchToLocalSubtitle' => '服务端连不上时仍可继续使用本地数据',
 			'settings.serverNetworkSaved' => '服务端网络配置已保存',
+			'settings.serverStorage' => '服务端存储',
+			'settings.serverStorageSubtitle' => 'breeze-server 的下载资产、缓存与数据库占用',
+			'settings.serverStorageCache' => '服务端缓存',
+			'settings.serverStorageDownloads' => '服务端下载资产',
+			'settings.serverStorageDatabase' => '服务端数据库',
+			'settings.serverStorageTotal' => '服务端总占用',
+			'settings.serverStorageLoadFailed' => ({required Object error}) => '读取服务端存储失败：${error}',
+			'settings.serverStorageUnavailable' => '未连接服务端，无法读取服务端存储',
+			'settings.serverStorageRefresh' => '刷新服务端存储',
+			'settings.serverStorageClear' => '清理服务端缓存',
+			'settings.serverStorageClearSubtitle' => '只删服务端的缓存与临时文件，下载资产与数据库不受影响',
+			'settings.serverStorageCleared' => ({required Object size}) => '已清理服务端缓存：${size}',
+			'settings.serverStorageClearFailed' => ({required Object error}) => '清理服务端缓存失败：${error}',
 			'settings.syncServerModeNotice' => '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。',
 			'settings.syncServerCardTitle' => '服务端云同步',
 			'settings.syncServerCardSubtitle' => '同步由 breeze-server 执行，出站请求走服务端的代理 / DoH / TLS 设置。',
@@ -5302,6 +5357,8 @@ extension on Translations {
 			'bookshelf.renameFolder' => '重命名收藏夹',
 			'bookshelf.createFolder' => '新建收藏夹',
 			'bookshelf.multiSelect' => '多选',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.copyTo' => '复制到',
 			'bookshelf.batchExport' => '批量导出',
 			'bookshelf.batchDeleteFailed' => '批量删除失败',
@@ -5315,8 +5372,6 @@ extension on Translations {
 			'bookshelf.confirmRemoveComicTitle' => '从文件夹移除',
 			'bookshelf.confirmRemoveComicContent' => ({required Object title}) => '确定要从当前文件夹移除《${title}》吗？',
 			'bookshelf.importComicZipOnly' => '开始导入漫画（仅支持 zip）',
-			_ => null,
-		} ?? switch (path) {
 			'bookshelf.importStarted' => '开始导入漫画（仅支持 zip）',
 			'bookshelf.importCompleted' => ({required Object title}) => '导入完成：${title}',
 			'bookshelf.comicExists' => '漫画已存在',
@@ -5655,6 +5710,7 @@ extension on Translations {
 			'plugin.startInstall' => '开始安装',
 			'plugin.pluginSettingsTitle' => ({required Object name}) => '${name} 设置',
 			'plugin.debugConfigUpdated' => '插件调试配置已更新',
+			'plugin.debugUrlServerHint' => '完整 C/S 模式下由服务端抓取该地址',
 			'plugin.deletePlugin' => '删除插件',
 			'plugin.confirmDeletePlugin' => '确认删除该插件？此操作将删除插件及其相关数据。',
 			'plugin.deleteFailed' => ({required Object error}) => '删除失败: ${error}',
@@ -5815,6 +5871,8 @@ extension on Translations {
 			'dataBackup.exporting' => '正在导出，请耐心等待…',
 			'dataBackup.exportSuccess' => '导出成功',
 			'dataBackup.savedTo' => ({required Object path}) => '已保存到：${path}',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.exportShareHint' => '请在弹出的分享面板中选择「存储到文件」以保存备份。',
 			'dataBackup.exportFailed' => '导出失败',
 			'dataBackup.processingBackup' => '正在处理备份文件…',
@@ -5829,8 +5887,6 @@ extension on Translations {
 			'dataBackup.versionMismatch' => '版本不一致，数据导入可能会出问题，是否继续？',
 			'dataBackup.exportedVersion' => ({required Object version}) => '导出数据版本：${version}',
 			'dataBackup.currentVersion' => ({required Object version}) => '当前应用版本：${version}',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.kContinue' => '继续',
 			'dataBackup.importSuccess' => '导入成功',
 			'dataBackup.restartPrompt' => '数据导入成功，请重启应用以生效。',

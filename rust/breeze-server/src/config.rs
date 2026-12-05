@@ -18,6 +18,10 @@ pub const DEFAULT_DATA_DIR: &str = "./breeze_data";
 pub const DATABASE_FILE_NAME: &str = "breeze.sqlite3";
 /// 下载资产根目录名。
 pub const DOWNLOADS_DIR_NAME: &str = "downloads";
+/// 缓存根目录名（图片 / HTTP 缓存，可安全清理）。
+pub const CACHE_DIR_NAME: &str = "cache";
+/// 临时文件根目录名（导出中间产物等，可安全清理）。
+pub const TEMP_DIR_NAME: &str = "temp";
 
 /// 服务端运行配置。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -128,10 +132,23 @@ impl Config {
         self.data_dir.join(DOWNLOADS_DIR_NAME)
     }
 
-    /// 建立数据目录（数据库与下载目录都在里面）。
+    /// 缓存根目录（图片 / HTTP 缓存，`POST /api/v1/storage/clear-cache` 会清空它）。
+    pub fn cache_root(&self) -> PathBuf {
+        self.data_dir.join(CACHE_DIR_NAME)
+    }
+
+    /// 临时文件根目录（同样属于缓存类，可安全清空）。
+    pub fn temp_root(&self) -> PathBuf {
+        self.data_dir.join(TEMP_DIR_NAME)
+    }
+
+    /// 建立数据目录（数据库、下载目录与两个缓存类目录都在里面）。
     pub fn ensure_data_dirs(&self) -> Result<()> {
         create_dir(&self.data_dir)?;
         create_dir(&self.downloads_root())?;
+        // 预先建好缓存目录，存储统计 / 清理不需要处理「目录不存在」的特例。
+        create_dir(&self.cache_root())?;
+        create_dir(&self.temp_root())?;
         Ok(())
     }
 }

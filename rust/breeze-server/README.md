@@ -95,6 +95,51 @@ filename*=UTF-8''<百分号编码原名>`。漫画标题常是中文，只给 `f
 `call` 的返回值：插件返回 JSON 时是 `{source, fnPath, data}`；返回二进制
 （`Uint8Array`）时直接透传 `application/octet-stream`。
 
+### 插件远端抓取代理
+
+C/S 模式（Web 瘦客户端与原生 App server 模式）下插件列表、插件资源与更新清单都由
+**服务端**去拉：客户端不直连 GitHub / CDN，第三方 CORS 问题因此消失，而服务端的
+HTTP / SOCKS5 代理、DoH 与 TLS 设置对插件抓取同样生效。所有出站请求都走
+`services/plugin_fetch.rs`，它与插件运行时共用 `current_http_client_config()`
+（`allow_private_network = false` 时拒绝内网 / 保留地址，与插件 `fetch` 的拦截语义一致）。
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| POST | `/api/v1/plugins/fetch-url` | `{url, urls?, headers?, timeoutMs?, acceptErrorStatus?}` → `{url, status, ok, contentType, contentEncoding, brotliDecoded, text}` |
+| GET | `/api/v1/plugins/cloud-list?sourceUrl=` | 云端插件列表原文（`payload`）；不带 `sourceUrl` 时走完整降级链 |
+| POST | `/api/v1/plugins/check-update` | `{npmName?, updateUrl?}` → `{version, channel, url}` |
+| POST | `/api/v1/plugins/inspect` | `{script}` → `{info}`（服务端跑一次 `getInfo`） |
+
+- `fetch-url` 按 `url` → `urls` 的顺序尝试候选，返回**第一个 2xx 且非空**的结果；
+  `acceptErrorStatus=true` 时非 2xx 也原样返回状态码与正文，供调用方按状态码降级
+  （GitHub Release 的 `404` / `403` 限流判定需要读错误正文）。只允许 `http` / `https`，
+  其它协议 `400`。
+- `.cjs.br` 这类 brotli 资源由服务端解压（`brotliDecoded: true`），浏览器不需要 brotli 能力；
+  解压失败时退回原文并保持 `brotliDecoded: false`。
+- `cloud-list` 的降级顺序与客户端一致：自建接口 → 版本指针 + GitHub CDN 镜像 → 直链候选
+  （GitHub 地址自动套 gh-proxy 加速）。返回原文，客户端自己 `jsonDecode`。
+- `check-update`：`npmName` 走 npmmirror → jsdelivr → npmjs 的 latest 链；否则抓 `updateUrl`
+  的 release（GitHub API 自动套 gh-proxy 并回退直连），错误文案与客户端
+  `fetchReleaseData` 一致（`HTTP <code> <message>`、`GitHub API 限流`）。
+- `inspect` 用一次性 runtime 跑 `getInfo`，不落库、不常驻：Web 端没有本地 QJS，
+  安装 / 更新插件时解析 uuid 与版本只能由服务端代跑。
+
+**调试 bundle**：`debug = true` 且填了 `debugUrl` 的插件，运行时用服务端抓到的远端脚本
+（`services/plugin_runtime.rs::resolve_bundle`），拉取失败或内容为空时回退数据库里的脚本；
+`PATCH` 改 `debug` / `debugUrl` 会释放 runtime，下一次调用立刻按新地址重新加载。
+
+### 服务端存储
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/api/v1/storage/stats` | `{cacheBytes, downloadsBytes, databaseBytes, totalBytes}` |
+| POST | `/api/v1/storage/clear-cache` | 清空缓存类目录 → `{clearedBytes, remainingCacheBytes}` |
+
+统计与删除都在 `tokio::task::spawn_blocking` 里做，不阻塞事件循环。`cacheBytes` 覆盖
+`<data-dir>/cache` 与 `<data-dir>/temp`；`databaseBytes` 含 SQLite 的 `-wal` / `-shm`。
+清理只删这两个缓存目录里的条目（目录本身保留），**不会**动 `<data-dir>/downloads`
+的下载资产，也不会动数据库文件。
+
 ### 运行时网络
 
 | 方法 | 路径 | 说明 |
@@ -286,12 +331,15 @@ src/
 │   ├── downloads.rs         # UnifiedComicDownload 与 chapters JSON
 │   └── userdata.rs          # 九张表的 TableSpec + 通用读写
 ├── services/
-│   ├── plugin_runtime.rs    # 懒安装 bundle / init / call / fetchImage
+│   ├── plugin_runtime.rs    # 懒安装 bundle / init / call / fetchImage / debugUrl
+│   ├── plugin_fetch.rs      # 插件远端抓取（云列表 / 资源 / npm / release）
+│   ├── storage.rs           # 服务端存储统计与缓存清理
 │   ├── download_worker.rs   # 内存队列 + worker + 进度事件
 │   ├── sync_service.rs      # 设备 ID / 块元数据 / 同步执行 / 状态机 / 自动排期
 │   ├── export.rs            # 流式 ZIP/CBZ
 │   └── image.rs             # 魔数嗅探 Content-Type
-└── routes/                  # health / plugins / runtime / downloads / events / sync / backup / userdata
+└── routes/                  # health / plugins / plugin_proxy / storage / runtime /
+                             # downloads / events / sync / backup / userdata
 ```
 
 `../breeze-core/src` 里与同步相关的部分：
@@ -312,3 +360,6 @@ cargo test -p breeze-core       # 内核：schema 初始化与迁移、路径编
 
 集成测试用 `tower::ServiceExt::oneshot` 在进程内调用路由（不起端口），下载链路的
 mock 图源用临时 axum 监听器；导出结果用 `zip::ZipArchive` 校验。
+`tests/plugin_proxy_storage.rs` 用临时 axum 监听器冒充远端 CDN / npm registry，
+覆盖抓取代理、候选降级、brotli 解压、内网拦截、`getInfo` 解析、`debugUrl` 优先
+与存储统计 / 缓存清理，全程不访问公网。

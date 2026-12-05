@@ -555,6 +555,19 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get serverSwitchToLocal => 'Switch to Local Mode';
 	@override String get serverSwitchToLocalSubtitle => 'Keep using local data when the server is unreachable';
 	@override String get serverNetworkSaved => 'Server network config saved';
+	@override String get serverStorage => 'Server storage';
+	@override String get serverStorageSubtitle => 'Downloads, cache and database usage on breeze-server';
+	@override String get serverStorageCache => 'Server cache';
+	@override String get serverStorageDownloads => 'Server downloads';
+	@override String get serverStorageDatabase => 'Server database';
+	@override String get serverStorageTotal => 'Server total';
+	@override String serverStorageLoadFailed({required Object error}) => 'Failed to read server storage: ${error}';
+	@override String get serverStorageUnavailable => 'Server is not connected; storage information is unavailable';
+	@override String get serverStorageRefresh => 'Refresh server storage';
+	@override String get serverStorageClear => 'Clear server cache';
+	@override String get serverStorageClearSubtitle => 'Only server cache and temp files are removed; downloads and the database are kept';
+	@override String serverStorageCleared({required Object size}) => 'Server cache cleared: ${size}';
+	@override String serverStorageClearFailed({required Object error}) => 'Failed to clear server cache: ${error}';
 	@override String get syncServerModeNotice => 'In full C/S mode data lives only on the server and syncing is handled there; client-side WebDAV / S3 sync is disabled.';
 	@override String get syncServerCardTitle => 'Server cloud sync';
 	@override String get syncServerCardSubtitle => 'Sync runs on breeze-server, so outbound requests use the server\'s proxy / DoH / TLS settings.';
@@ -1017,6 +1030,7 @@ class _Translations$plugin$en_US extends Translations$plugin$zh_CN {
 	@override String get startInstall => 'Start install';
 	@override String pluginSettingsTitle({required Object name}) => '${name} settings';
 	@override String get debugConfigUpdated => 'Plugin debug config updated';
+	@override String get debugUrlServerHint => 'Fetched by the server in full C/S mode';
 	@override String get deletePlugin => 'Delete plugin';
 	@override String get confirmDeletePlugin => 'Delete this plugin? This will delete plugin and related data.';
 	@override String deleteFailed({required Object error}) => 'Delete failed: ${error}';
@@ -2318,6 +2332,19 @@ extension on TranslationsEnUs {
 			'settings.serverSwitchToLocal' => 'Switch to Local Mode',
 			'settings.serverSwitchToLocalSubtitle' => 'Keep using local data when the server is unreachable',
 			'settings.serverNetworkSaved' => 'Server network config saved',
+			'settings.serverStorage' => 'Server storage',
+			'settings.serverStorageSubtitle' => 'Downloads, cache and database usage on breeze-server',
+			'settings.serverStorageCache' => 'Server cache',
+			'settings.serverStorageDownloads' => 'Server downloads',
+			'settings.serverStorageDatabase' => 'Server database',
+			'settings.serverStorageTotal' => 'Server total',
+			'settings.serverStorageLoadFailed' => ({required Object error}) => 'Failed to read server storage: ${error}',
+			'settings.serverStorageUnavailable' => 'Server is not connected; storage information is unavailable',
+			'settings.serverStorageRefresh' => 'Refresh server storage',
+			'settings.serverStorageClear' => 'Clear server cache',
+			'settings.serverStorageClearSubtitle' => 'Only server cache and temp files are removed; downloads and the database are kept',
+			'settings.serverStorageCleared' => ({required Object size}) => 'Server cache cleared: ${size}',
+			'settings.serverStorageClearFailed' => ({required Object error}) => 'Failed to clear server cache: ${error}',
 			'settings.syncServerModeNotice' => 'In full C/S mode data lives only on the server and syncing is handled there; client-side WebDAV / S3 sync is disabled.',
 			'settings.syncServerCardTitle' => 'Server cloud sync',
 			'settings.syncServerCardSubtitle' => 'Sync runs on breeze-server, so outbound requests use the server\'s proxy / DoH / TLS settings.',
@@ -2384,6 +2411,8 @@ extension on TranslationsEnUs {
 			'bookshelf.deselectAll' => 'Deselect all',
 			'bookshelf.renameFolder' => 'Rename folder',
 			'bookshelf.createFolder' => 'Create folder',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.multiSelect' => 'Multi-select',
 			'bookshelf.copyTo' => 'Copy to',
 			'bookshelf.batchExport' => 'Batch export',
@@ -2397,8 +2426,6 @@ extension on TranslationsEnUs {
 			'bookshelf.confirmDeleteFolderContent' => 'Delete this folder? Contents will be deleted recursively.',
 			'bookshelf.confirmRemoveComicTitle' => 'Remove from folder',
 			'bookshelf.confirmRemoveComicContent' => ({required Object title}) => 'Remove "${title}" from current folder?',
-			_ => null,
-		} ?? switch (path) {
 			'bookshelf.importStarted' => 'Importing comics (zip only)',
 			'bookshelf.importCompleted' => ({required Object title}) => 'Import completed: ${title}',
 			'bookshelf.comicExists' => 'Comic already exists',
@@ -2737,6 +2764,7 @@ extension on TranslationsEnUs {
 			'plugin.startInstall' => 'Start install',
 			'plugin.pluginSettingsTitle' => ({required Object name}) => '${name} settings',
 			'plugin.debugConfigUpdated' => 'Plugin debug config updated',
+			'plugin.debugUrlServerHint' => 'Fetched by the server in full C/S mode',
 			'plugin.deletePlugin' => 'Delete plugin',
 			'plugin.confirmDeletePlugin' => 'Delete this plugin? This will delete plugin and related data.',
 			'plugin.deleteFailed' => ({required Object error}) => 'Delete failed: ${error}',
@@ -2897,6 +2925,8 @@ extension on TranslationsEnUs {
 			'dataBackup.exportSuccess' => 'Export successful',
 			'dataBackup.savedTo' => ({required Object path}) => 'Saved to: ${path}',
 			'dataBackup.exportShareHint' => 'Use the share sheet and choose "Save to Files" to keep the backup.',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.exportFailed' => 'Export failed',
 			'dataBackup.processingBackup' => 'Processing backup file…',
 			'dataBackup.selectBackupFailed' => 'Failed to select backup file',
@@ -2911,8 +2941,6 @@ extension on TranslationsEnUs {
 			'dataBackup.exportedVersion' => ({required Object version}) => 'Exported version: ${version}',
 			'dataBackup.currentVersion' => ({required Object version}) => 'Current app version: ${version}',
 			'dataBackup.kContinue' => 'Continue',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.importSuccess' => 'Import successful',
 			'dataBackup.restartPrompt' => 'Data imported successfully. Please restart the app to apply.',
 			'webdavSync.title' => 'Cloud Sync Config',

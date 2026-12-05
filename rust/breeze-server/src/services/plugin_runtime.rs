@@ -3,16 +3,32 @@
 //! 每次调用前都确认「runtime 里装的 bundle 与库里的 script revision 一致」，
 //! 插件升级 / 重新安装后旧 runtime 会被自动替换，不会出现「脚本换了但还在跑
 //! 旧代码」的情况。
+//!
+//! 调试模式（`debug = true` 且填了 `debugUrl`）走远端 bundle：脚本由服务端
+//! 通过全局 HTTP 配置（代理 / DoH / TLS）抓取，拉取失败时回退数据库里的脚本，
+//! 与 Dart 侧 `_resolveBundleJs` 的降级顺序一致。
 
 use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use breeze_core::qjs::{self, QjsRuntimeBuilder};
-use serde_json::{Value, json};
+use serde_json::Value;
+use serde_json::json;
 use tokio::sync::Mutex;
 
 use crate::db::Db;
 use crate::db::plugins;
+use crate::services::plugin_fetch;
+
+/// 调试 bundle 的缓存时长。
+///
+/// 调试期脚本会被频繁改动，缓存只用来吸收同一批调用里的重复请求，
+/// 因此保持一个很短的窗口。
+const DEBUG_BUNDLE_TTL: Duration = Duration::from_secs(5);
+
+/// `getInfo` 一次性解析使用的 runtime 名（与 Dart `callGetInfoByGlobalQjs` 同源语义）。
+const INSPECT_RUNTIME: &str = "plugin_inspect";
 
 /// 一次图片拉取的结果。
 #[derive(Clone, Debug)]
@@ -28,11 +44,19 @@ struct RuntimeState {
     init_done: bool,
 }
 
+/// 调试 bundle 的短期缓存。
+#[derive(Clone, Debug)]
+struct DebugBundle {
+    script: String,
+    fetched_at: Instant,
+}
+
 /// 插件运行时服务。
 #[derive(Debug)]
 pub struct PluginService {
     db: Db,
     runtimes: Mutex<HashMap<String, RuntimeState>>,
+    debug_bundles: Mutex<HashMap<String, DebugBundle>>,
 }
 
 impl PluginService {
@@ -40,6 +64,7 @@ impl PluginService {
         Self {
             db,
             runtimes: Mutex::new(HashMap::new()),
+            debug_bundles: Mutex::new(HashMap::new()),
         }
     }
 
@@ -56,15 +81,10 @@ impl PluginService {
         if info.is_deleted {
             bail!("plugin {uuid} is deleted");
         }
-        let script = plugins::script_source(&self.db, uuid)?.unwrap_or_default();
+        let (script, revision) = self.resolve_bundle(&info, uuid).await?;
         if script.trim().is_empty() {
             bail!("plugin {uuid} has no script");
         }
-        let revision = if info.script_revision.is_empty() {
-            plugins::script_revision(&script)
-        } else {
-            info.script_revision.clone()
-        };
 
         // 快路径：已有 runtime 且 revision 一致。
         if self
@@ -125,6 +145,90 @@ impl PluginService {
             state.init_done = true;
         }
         Ok(revision)
+    }
+
+    /// 解析本次要加载的脚本与 revision。
+    ///
+    /// - 调试模式且填了 `debugUrl`：先用服务端抓到的远端 bundle；
+    /// - 抓取失败 / 内容为空：退回数据库里的脚本（与 Dart 侧一致）；
+    /// - `revision` 为 `debug:<hash>` 时不会与库里的 revision 撞车。
+    async fn resolve_bundle(
+        &self,
+        info: &plugins::PluginInfo,
+        uuid: &str,
+    ) -> Result<(String, String)> {
+        if info.debug
+            && let Some(url) = info
+                .debug_url
+                .as_deref()
+                .map(str::trim)
+                .filter(|url| !url.is_empty())
+        {
+            match self.debug_bundle(url).await {
+                Ok(script) if !script.trim().is_empty() => {
+                    let revision = format!("debug:{}", plugins::script_revision(&script));
+                    tracing::debug!("plugin {uuid} 使用调试 bundle: {url}");
+                    return Ok((script, revision));
+                }
+                Ok(_) => tracing::warn!("plugin {uuid} 的调试 bundle 为空，回退数据库: {url}"),
+                Err(error) => {
+                    tracing::warn!("plugin {uuid} 拉取调试 bundle 失败，回退数据库: {error:#}");
+                }
+            }
+        }
+
+        let script = plugins::script_source(&self.db, uuid)?.unwrap_or_default();
+        let revision = if info.script_revision.is_empty() {
+            plugins::script_revision(&script)
+        } else {
+            info.script_revision.clone()
+        };
+        Ok((script, revision))
+    }
+
+    /// 取调试 bundle（按 URL 短缓存，失败不写入缓存）。
+    async fn debug_bundle(&self, url: &str) -> Result<String> {
+        if let Some(cached) = self.debug_bundles.lock().await.get(url) {
+            if cached.fetched_at.elapsed() < DEBUG_BUNDLE_TTL {
+                return Ok(cached.script.clone());
+            }
+        }
+
+        let script = plugin_fetch::fetch_plugin_bundle(url).await?;
+        self.debug_bundles.lock().await.insert(
+            url.to_string(),
+            DebugBundle {
+                script: script.clone(),
+                fetched_at: Instant::now(),
+            },
+        );
+        Ok(script)
+    }
+
+    /// 用一次性的 runtime 跑插件 `getInfo`，返回解析后的 JSON。
+    ///
+    /// 客户端安装 / 更新插件时需要先知道 uuid 与版本；Web 瘦客户端没有本地
+    /// QJS，这一步同样由服务端代跑（不落库、不常驻）。
+    pub async fn inspect_script(&self, script: &str) -> Result<Value> {
+        let trimmed = script.trim();
+        if trimmed.is_empty() {
+            bail!("script is required");
+        }
+        let raw = qjs::qjs_task_call(
+            INSPECT_RUNTIME.to_string(),
+            String::new(),
+            true,
+            Some(trimmed.to_string()),
+            None,
+            "getInfo".to_string(),
+            "{}".to_string(),
+        )
+        .await
+        .with_context(|| "插件 getInfo 执行失败")?;
+
+        let text = String::from_utf8_lossy(&raw).to_string();
+        serde_json::from_str::<Value>(&text)
+            .with_context(|| format!("插件 getInfo 返回的不是 JSON: {text}"))
     }
 
     /// 调用插件函数，返回原始字节（JSON 或二进制）。

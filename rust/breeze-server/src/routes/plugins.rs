@@ -58,7 +58,10 @@ pub async fn patch(
     Json(patch): Json<PluginPatch>,
 ) -> ApiResult<Json<Value>> {
     let info = plugins::patch(&state.db, &uuid, &patch)?;
-    if patch.script.is_some() || patch.is_enabled == Some(false) {
+    // 脚本 / 启用状态 / 调试地址任一变化都要释放 runtime：
+    // 否则下一次调用可能还在跑旧 bundle（调试地址换了尤其明显）。
+    let debug_changed = patch.debug.is_some() || patch.debug_url.is_some();
+    if patch.script.is_some() || patch.is_enabled == Some(false) || debug_changed {
         state.plugins.drop_runtime(&uuid).await;
     }
     Ok(Json(json!({ "plugin": info })))

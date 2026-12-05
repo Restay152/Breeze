@@ -12,7 +12,15 @@ import 'package:zephyr/network/server/breeze_server_plugins.dart';
 import 'package:zephyr/network/server/server_endpoint.dart';
 
 export 'package:zephyr/network/server/breeze_server_plugins.dart'
-    show ServerCollections, ServerPluginCallResult, ServerPluginInfo;
+    show
+        ServerCacheClearResult,
+        ServerCloudPluginList,
+        ServerCollections,
+        ServerPluginCallResult,
+        ServerPluginFetchResult,
+        ServerPluginInfo,
+        ServerPluginUpdateCheck,
+        ServerStorageStats;
 
 /// 服务端返回的统一错误结构：`{"error": {"code": 404, "message": "..."}}`。
 class BreezeServerException implements Exception {
@@ -760,10 +768,10 @@ class BreezeServerClient {
     int limit = 100,
     int offset = 0,
   }) async {
-    final json = await _getJson('$breezeServerApiPrefix/downloads/comics', {
-      'limit': '$limit',
-      'offset': '$offset',
-    });
+    final json = await _getJson(
+      '$breezeServerApiPrefix/downloads/comics',
+      query: {'limit': '$limit', 'offset': '$offset'},
+    );
     final items = (json['items'] as List?) ?? const [];
     return items
         .whereType<Map>()
@@ -1033,11 +1041,14 @@ class BreezeServerClient {
     int? limit,
     int? offset,
   }) async {
-    final json = await _getJson('$breezeServerApiPrefix/$collection', {
-      if (includeDeleted) 'includeDeleted': 'true',
-      if (limit != null) 'limit': '$limit',
-      if (offset != null) 'offset': '$offset',
-    });
+    final json = await _getJson(
+      '$breezeServerApiPrefix/$collection',
+      query: {
+        if (includeDeleted) 'includeDeleted': 'true',
+        if (limit != null) 'limit': '$limit',
+        if (offset != null) 'offset': '$offset',
+      },
+    );
     final items = (json['items'] as List?) ?? const [];
     return <Map<String, dynamic>>[
       for (final item in items.whereType<Map>())
@@ -1085,9 +1096,10 @@ class BreezeServerClient {
   Future<List<ServerPluginInfo>> listPlugins({
     bool includeDeleted = false,
   }) async {
-    final json = await _getJson('$breezeServerApiPrefix/plugins', {
-      if (includeDeleted) 'includeDeleted': 'true',
-    });
+    final json = await _getJson(
+      '$breezeServerApiPrefix/plugins',
+      query: {if (includeDeleted) 'includeDeleted': 'true'},
+    );
     final items = (json['items'] as List?) ?? const [];
     return <ServerPluginInfo>[
       for (final item in items.whereType<Map>())
@@ -1133,6 +1145,116 @@ class BreezeServerClient {
   /// `DELETE /api/v1/plugins/{uuid}`（软删除 + 释放 runtime）
   Future<bool> deletePlugin(String uuid) =>
       _delete('$breezeServerApiPrefix/plugins/${_seg(uuid)}');
+
+  // ---------------- 插件远端抓取代理 ----------------
+
+  /// `POST /api/v1/plugins/fetch-url`
+  ///
+  /// 由服务端代抓远端资源（服务端代理 / DoH / TLS 生效，Web 端不再受第三方
+  /// CORS 限制）。[acceptErrorStatus] 为 true 时非 2xx 也会原样返回状态码与
+  /// 正文，便于调用方按状态码降级（GitHub Release 的 404 / 限流判定）。
+  Future<ServerPluginFetchResult> fetchPluginRemoteUrl({
+    required String url,
+    List<String> fallbackUrls = const <String>[],
+    Map<String, String> headers = const <String, String>{},
+    Duration? timeout,
+    bool acceptErrorStatus = false,
+  }) async {
+    final json = await _postJson(
+      '$breezeServerApiPrefix/plugins/fetch-url',
+      <String, dynamic>{
+        'url': url.trim(),
+        if (fallbackUrls.isNotEmpty)
+          'urls': <String>[
+            for (final item in fallbackUrls)
+              if (item.trim().isNotEmpty) item.trim(),
+          ],
+        if (headers.isNotEmpty) 'headers': headers,
+        'acceptErrorStatus': acceptErrorStatus,
+      },
+      timeout: timeout,
+    );
+    return ServerPluginFetchResult.fromJson(json);
+  }
+
+  /// `GET /api/v1/plugins/cloud-list`
+  ///
+  /// [sourceUrl] 为空时服务端走完整降级链（自建接口 → CDN 镜像 → 直链候选）。
+  Future<ServerCloudPluginList> fetchCloudPluginList({
+    String sourceUrl = '',
+    Duration? timeout,
+  }) async {
+    final json = await _getJson(
+      '$breezeServerApiPrefix/plugins/cloud-list',
+      query: <String, String?>{
+        if (sourceUrl.trim().isNotEmpty) 'sourceUrl': sourceUrl.trim(),
+      },
+      timeout: timeout,
+    );
+    return ServerCloudPluginList.fromJson(json);
+  }
+
+  /// `POST /api/v1/plugins/check-update`
+  ///
+  /// 服务端按 npmName → updateUrl 的顺序解析远端版本。
+  Future<ServerPluginUpdateCheck> checkPluginUpdate({
+    String npmName = '',
+    String updateUrl = '',
+    Duration? timeout,
+  }) async {
+    final json = await _postJson(
+      '$breezeServerApiPrefix/plugins/check-update',
+      <String, dynamic>{
+        'npmName': npmName.trim(),
+        'updateUrl': updateUrl.trim(),
+      },
+      timeout: timeout,
+    );
+    return ServerPluginUpdateCheck.fromJson(json);
+  }
+
+  /// `POST /api/v1/plugins/inspect`
+  ///
+  /// 服务端用一次性 runtime 跑插件 `getInfo`，返回解析后的 JSON。
+  /// Web 端没有本地 QJS，安装 / 更新插件时只能这样拿 uuid 与版本。
+  Future<Map<String, dynamic>> inspectPluginScript(
+    String script, {
+    Duration? timeout,
+  }) async {
+    final json = await _postJson(
+      '$breezeServerApiPrefix/plugins/inspect',
+      <String, dynamic>{'script': script},
+      timeout: timeout,
+    );
+    final info = json['info'];
+    if (info is! Map) {
+      throw const BreezeServerException('inspect response missing info');
+    }
+    return Map<String, dynamic>.from(info);
+  }
+
+  // ---------------- 服务端存储 ----------------
+
+  /// `GET /api/v1/storage/stats`
+  Future<ServerStorageStats> getStorageStats({Duration? timeout}) async {
+    final json = await _getJson(
+      '$breezeServerApiPrefix/storage/stats',
+      timeout: timeout,
+    );
+    return ServerStorageStats.fromJson(json);
+  }
+
+  /// `POST /api/v1/storage/clear-cache`
+  ///
+  /// 只清服务端缓存 / 临时目录，下载资产与数据库不动。
+  Future<ServerCacheClearResult> clearServerCache({Duration? timeout}) async {
+    final json = await _postJson(
+      '$breezeServerApiPrefix/storage/clear-cache',
+      const <String, dynamic>{},
+      timeout: timeout,
+    );
+    return ServerCacheClearResult.fromJson(json);
+  }
 
   /// `GET /api/v1/plugins/{uuid}/config`
   Future<Map<String, dynamic>> getPluginConfig(String uuid) async {
@@ -1378,18 +1500,20 @@ class BreezeServerClient {
   }
 
   Future<Map<String, dynamic>> _getJson(
-    String path, [
+    String path, {
     Map<String, String?>? query,
-  ]) async {
+    Duration? timeout,
+  }) async {
     final uri = _requireUri(path, query);
-    final response = await _http.get(uri).timeout(requestTimeout);
+    final response = await _http.get(uri).timeout(timeout ?? requestTimeout);
     return _decodeJsonObject(response);
   }
 
   Future<Map<String, dynamic>> _postJson(
     String path,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    Duration? timeout,
+  }) async {
     final uri = _requireUri(path);
     final response = await _http
         .post(
@@ -1399,7 +1523,7 @@ class BreezeServerClient {
           },
           body: jsonEncode(body),
         )
-        .timeout(requestTimeout);
+        .timeout(timeout ?? requestTimeout);
     return _decodeJsonObject(response);
   }
 

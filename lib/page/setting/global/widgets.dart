@@ -563,20 +563,14 @@ class _ServerConnectionTestTileState extends State<ServerConnectionTestTile> {
 
 // ---------------- 服务端运行时网络（GET / PUT /api/v1/runtime/network） ----------------
 
+/// 注入用的服务端客户端解析器。
+typedef ServerNetworkClientResolver = BreezeServerClient? Function();
+
 /// 解析服务端客户端：返回 null 表示当前没有可用的服务端。
 ///
 /// 已建立会话时复用会话客户端；否则用设备本地的 `serverUrl` 临时建一个，
-/// 由调用方负责 `close()`。
-typedef ServerNetworkClientResolver = BreezeServerClient? Function();
-
-({BreezeServerClient client, bool owned})? _resolveNetworkClient(
-  ServerNetworkClientResolver? resolver,
-) {
-  if (resolver != null) {
-    final injected = resolver();
-    if (injected == null) return null;
-    return (client: injected, owned: false);
-  }
+/// 由调用方负责 `close()`；设置页里的服务端区块（网络 / DoH / 存储）共用它。
+({BreezeServerClient client, bool owned})? resolveServerWidgetClient() {
   final session = ServerSession.instance;
   if (session.isConnected) {
     return (client: session.requireClient, owned: false);
@@ -586,10 +580,21 @@ typedef ServerNetworkClientResolver = BreezeServerClient? Function();
   return (
     client: BreezeServerClient(
       baseUrl: url,
-      requestTimeout: const Duration(seconds: 8),
+      requestTimeout: const Duration(seconds: 15),
     ),
     owned: true,
   );
+}
+
+({BreezeServerClient client, bool owned})? _resolveNetworkClient(
+  ServerNetworkClientResolver? resolver,
+) {
+  if (resolver != null) {
+    final injected = resolver();
+    if (injected == null) return null;
+    return (client: injected, owned: false);
+  }
+  return resolveServerWidgetClient();
 }
 
 /// 服务端网络配置区块：代理、DoH 入口、TLS 校验与内网策略。

@@ -12,6 +12,7 @@ import 'package:zephyr/plugin/models/plugin_runtime_state.dart';
 import 'package:zephyr/plugin/plugin_bytecode_cache.dart';
 import 'package:zephyr/plugin/plugin_runtime_bridge.dart';
 import 'package:zephyr/plugin/plugin_runtime_manager.dart';
+import 'package:zephyr/plugin/utils/plugin_remote_fetch_utils.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
 import 'package:zephyr/src/rust/qjs/frb_types.dart';
 import 'package:zephyr/util/storage/get_path.dart';
@@ -810,8 +811,10 @@ class PluginRegistryService {
   Future<String> _resolveBundleJs(PluginRuntimeState plugin) async {
     if (plugin.debug && (plugin.debugUrl?.trim().isNotEmpty ?? false)) {
       try {
-        final response = await fetchDirect(plugin.debugUrl!.trim());
-        final debugBundle = response.text;
+        // C/S 模式下调试 bundle 也由服务端抓取（代理 / DoH 生效，浏览器无 CORS）。
+        final debugBundle = await fetchPluginDebugBundle(
+          plugin.debugUrl!.trim(),
+        );
         if (debugBundle.trim().isNotEmpty) {
           logger.d('[plugin-bundle] source=debugUrl plugin=${plugin.uuid}');
           return debugBundle;
