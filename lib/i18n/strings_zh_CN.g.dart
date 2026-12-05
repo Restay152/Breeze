@@ -2568,6 +2568,15 @@ class Translations$reader$zh_CN {
 	/// zh-CN: '选择章节'
 	String get selectChapter => '选择章节';
 
+	/// zh-CN: '正序'
+	String get chapterOrderAsc => '正序';
+
+	/// zh-CN: '倒序'
+	String get chapterOrderDesc => '倒序';
+
+	/// zh-CN: '定位当前章节'
+	String get locateCurrentChapter => '定位当前章节';
+
 	/// zh-CN: '全屏（f11）'
 	String get enterFullscreen => '全屏（f11）';
 
@@ -5649,6 +5658,9 @@ extension on Translations {
 			'reader.jumpToChapterTitle' => '跳转',
 			'reader.jumpToChapterMessage' => ({required Object chapter}) => '是否要跳转到${chapter}？',
 			'reader.selectChapter' => '选择章节',
+			'reader.chapterOrderAsc' => '正序',
+			'reader.chapterOrderDesc' => '倒序',
+			'reader.locateCurrentChapter' => '定位当前章节',
 			'reader.enterFullscreen' => '全屏（f11）',
 			'reader.exitFullscreen' => '退出全屏',
 			'reader.chapterTransition' => '章节过渡中',
@@ -5868,11 +5880,11 @@ extension on Translations {
 			'dataBackup.importData' => '导入数据',
 			'dataBackup.importDataSubtitle' => '从 zip 文件恢复数据',
 			'dataBackup.selectExportDirFailed' => '选择导出目录失败',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.exporting' => '正在导出，请耐心等待…',
 			'dataBackup.exportSuccess' => '导出成功',
 			'dataBackup.savedTo' => ({required Object path}) => '已保存到：${path}',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.exportShareHint' => '请在弹出的分享面板中选择「存储到文件」以保存备份。',
 			'dataBackup.exportFailed' => '导出失败',
 			'dataBackup.processingBackup' => '正在处理备份文件…',

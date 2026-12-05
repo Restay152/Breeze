@@ -960,6 +960,9 @@ class _Translations$reader$en_US extends Translations$reader$zh_CN {
 	@override String get jumpToChapterTitle => 'Jump';
 	@override String jumpToChapterMessage({required Object chapter}) => 'Jump to ${chapter}?';
 	@override String get selectChapter => 'Select chapter';
+	@override String get chapterOrderAsc => 'Asc';
+	@override String get chapterOrderDesc => 'Desc';
+	@override String get locateCurrentChapter => 'Locate current chapter';
 	@override String get enterFullscreen => 'Fullscreen (F11)';
 	@override String get exitFullscreen => 'Exit fullscreen';
 	@override String get chapterTransition => 'Chapter transition';
@@ -2703,6 +2706,9 @@ extension on TranslationsEnUs {
 			'reader.jumpToChapterTitle' => 'Jump',
 			'reader.jumpToChapterMessage' => ({required Object chapter}) => 'Jump to ${chapter}?',
 			'reader.selectChapter' => 'Select chapter',
+			'reader.chapterOrderAsc' => 'Asc',
+			'reader.chapterOrderDesc' => 'Desc',
+			'reader.locateCurrentChapter' => 'Locate current chapter',
 			'reader.enterFullscreen' => 'Fullscreen (F11)',
 			'reader.exitFullscreen' => 'Exit fullscreen',
 			'reader.chapterTransition' => 'Chapter transition',
@@ -2922,11 +2928,11 @@ extension on TranslationsEnUs {
 			'dataBackup.importDataSubtitle' => 'Restore data from zip file',
 			'dataBackup.selectExportDirFailed' => 'Failed to select export directory',
 			'dataBackup.exporting' => 'Exporting, please wait…',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.exportSuccess' => 'Export successful',
 			'dataBackup.savedTo' => ({required Object path}) => 'Saved to: ${path}',
 			'dataBackup.exportShareHint' => 'Use the share sheet and choose "Save to Files" to keep the backup.',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.exportFailed' => 'Export failed',
 			'dataBackup.processingBackup' => 'Processing backup file…',
 			'dataBackup.selectBackupFailed' => 'Failed to select backup file',
