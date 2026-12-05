@@ -64,6 +64,122 @@ class BreezeServerHealth {
   }
 }
 
+/// 服务端运行时网络配置（`GET|PUT /api/v1/runtime/network`）。
+///
+/// 这些开关直接作用于 `breeze-server` 的出站 HTTP 客户端：插件请求、图片代理
+/// 与下载都按它生效。配置持久化在服务端 SQLite（`app_meta`）里，重启保留。
+class ServerRuntimeNetwork {
+  const ServerRuntimeNetwork({
+    this.proxy = '',
+    this.socks5Proxy = '',
+    this.dohEnabled = false,
+    this.dohProviders = const <String>[],
+    this.tlsVerify = false,
+    this.allowPrivateNetwork = true,
+    this.requestsBlocked = false,
+  });
+
+  /// HTTP 代理，例如 `http://127.0.0.1:7890`；空表示不使用。
+  final String proxy;
+
+  /// SOCKS5 代理；非空时优先于 [proxy]。
+  final String socks5Proxy;
+
+  final bool dohEnabled;
+  final List<String> dohProviders;
+
+  /// 是否校验 TLS 证书（默认关闭，与服务端 `tlsVerify` 语义一致）。
+  final bool tlsVerify;
+
+  /// 是否放行内网 / 保留地址段。
+  final bool allowPrivateNetwork;
+
+  /// 是否阻断所有插件 HTTP 请求（离线调试）。
+  final bool requestsBlocked;
+
+  factory ServerRuntimeNetwork.fromJson(Map<String, dynamic> json) {
+    final providers = json['dohProviders'];
+    return ServerRuntimeNetwork(
+      proxy: _string(json['proxy']),
+      socks5Proxy: _string(json['socks5Proxy']),
+      dohEnabled: _bool(json['dohEnabled']),
+      dohProviders: providers is List
+          ? <String>[
+              for (final item in providers)
+                if (_string(item).isNotEmpty) _string(item),
+            ]
+          : const <String>[],
+      tlsVerify: _bool(json['tlsVerify']),
+      allowPrivateNetwork:
+          json['allowPrivateNetwork'] == null ||
+          _bool(json['allowPrivateNetwork']),
+      requestsBlocked: _bool(json['requestsBlocked']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'proxy': proxy,
+    'socks5Proxy': socks5Proxy,
+    'dohEnabled': dohEnabled,
+    'dohProviders': dohProviders,
+    'tlsVerify': tlsVerify,
+    'allowPrivateNetwork': allowPrivateNetwork,
+    'requestsBlocked': requestsBlocked,
+  };
+
+  ServerRuntimeNetwork copyWith({
+    String? proxy,
+    String? socks5Proxy,
+    bool? dohEnabled,
+    List<String>? dohProviders,
+    bool? tlsVerify,
+    bool? allowPrivateNetwork,
+    bool? requestsBlocked,
+  }) {
+    return ServerRuntimeNetwork(
+      proxy: proxy ?? this.proxy,
+      socks5Proxy: socks5Proxy ?? this.socks5Proxy,
+      dohEnabled: dohEnabled ?? this.dohEnabled,
+      dohProviders: dohProviders ?? this.dohProviders,
+      tlsVerify: tlsVerify ?? this.tlsVerify,
+      allowPrivateNetwork: allowPrivateNetwork ?? this.allowPrivateNetwork,
+      requestsBlocked: requestsBlocked ?? this.requestsBlocked,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ServerRuntimeNetwork &&
+      other.proxy == proxy &&
+      other.socks5Proxy == socks5Proxy &&
+      other.dohEnabled == dohEnabled &&
+      other.tlsVerify == tlsVerify &&
+      other.allowPrivateNetwork == allowPrivateNetwork &&
+      other.requestsBlocked == requestsBlocked &&
+      other.dohProviders.length == dohProviders.length &&
+      other.dohProviders.indexed.every(
+        (entry) => dohProviders[entry.$1] == entry.$2,
+      );
+
+  @override
+  int get hashCode => Object.hash(
+    proxy,
+    socks5Proxy,
+    dohEnabled,
+    tlsVerify,
+    allowPrivateNetwork,
+    requestsBlocked,
+    Object.hashAll(dohProviders),
+  );
+
+  @override
+  String toString() =>
+      'ServerRuntimeNetwork(proxy: $proxy, socks5Proxy: $socks5Proxy, '
+      'dohEnabled: $dohEnabled, tlsVerify: $tlsVerify, '
+      'allowPrivateNetwork: $allowPrivateNetwork, '
+      'requestsBlocked: $requestsBlocked)';
+}
+
 /// 服务端下载库里的章节摘要。
 class ServerDownloadedChapterSummary {
   const ServerDownloadedChapterSummary({
@@ -390,9 +506,10 @@ class BreezeServerClient {
   BreezeServerClient({
     required this.baseUrl,
     http.Client? httpClient,
+    bool? ownsHttpClient,
     this.requestTimeout = const Duration(seconds: 20),
   }) : _http = httpClient ?? http.Client(),
-       _ownsClient = httpClient == null;
+       _ownsClient = ownsHttpClient ?? httpClient == null;
 
   /// 用户配置的服务器地址（已规范化）。
   final String baseUrl;
@@ -413,6 +530,32 @@ class BreezeServerClient {
   Future<BreezeServerHealth> health() async {
     final json = await _getJson('$breezeServerApiPrefix/health');
     return BreezeServerHealth.fromJson(json);
+  }
+
+  // ---------------- 运行时网络配置 ----------------
+
+  /// `GET /api/v1/runtime/network`
+  Future<ServerRuntimeNetwork> getRuntimeNetwork() async {
+    final json = await _getJson('$breezeServerApiPrefix/runtime/network');
+    final network = json['network'];
+    if (network is! Map) return const ServerRuntimeNetwork();
+    return ServerRuntimeNetwork.fromJson(Map<String, dynamic>.from(network));
+  }
+
+  /// `PUT /api/v1/runtime/network`
+  ///
+  /// 服务端按字段合并，因此提交完整快照也只会覆盖出现的键；返回生效后的配置。
+  Future<ServerRuntimeNetwork> updateRuntimeNetwork(
+    ServerRuntimeNetwork network,
+  ) async {
+    final response = await _putJson(
+      '$breezeServerApiPrefix/runtime/network',
+      network.toJson(),
+    );
+    final json = _decodeJsonObject(response);
+    final applied = json['network'];
+    if (applied is! Map) return const ServerRuntimeNetwork();
+    return ServerRuntimeNetwork.fromJson(Map<String, dynamic>.from(applied));
   }
 
   // ---------------- 下载库 ----------------

@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
@@ -33,6 +34,29 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
     final cubit = context.watch<GlobalSettingCubit>();
     final state = cubit.state;
     final configuredSync = isSyncServiceConfigured(state);
+
+    // 完整 C/S 模式：数据只在服务端一份，客户端侧的 WebDAV / S3 同步
+    // （浏览器里还会被 CORS 挡住）不启用，避免把本地空库推上去覆盖数据。
+    if (AppClientModeStore.isServerMode) {
+      return SettingPageShell(
+        title: t.settings.sync,
+        child: ListView(
+          padding: kSettingPagePadding,
+          children: [
+            settingSectionTitle(
+              context,
+              t.settings.sync,
+              icon: Icons.sync_outlined,
+            ),
+            CalmStatusBanner(
+              title: t.settings.syncServerModeNotice,
+              tone: CalmTone.info,
+            ),
+            const SizedBox(height: 32),
+          ],
+        ),
+      );
+    }
 
     return SettingPageShell(
       title: t.settings.sync,

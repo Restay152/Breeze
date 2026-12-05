@@ -1,4 +1,6 @@
-/// Web 瘦客户端的 [Database] 实现：数据活在 `breeze-server` 上。
+/// C/S 模式的 [Database] 实现：数据活在 `breeze-server` 上。
+///
+/// Web 瘦客户端恒用它；原生切到 `AppClientMode.server` 后也用它。
 ///
 /// 设计要点：
 /// - 九张用户数据表（收藏 / 历史 / 文件夹 / 链接 / 追更 / 阅读偏好 / 已读章节 /

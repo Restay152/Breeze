@@ -1,11 +1,17 @@
-/// OS / Web 之外的插件桥工厂入口。
+/// 原生平台：按 [AppClientMode] 选择插件 runtime 桥。
 ///
-/// 条件导入在 `plugin_runtime_bridge.dart`：
-/// `plugin_runtime_bridge_factory_stub.dart if (dart.library.io) ..._io.dart`。
-/// 所以本文件只在原生平台被编译，能直接依赖 FRB。
+/// - [AppClientMode.local]：`FrbPluginRuntimeBridge`，插件跑在本进程 Rust QuickJS；
+/// - [AppClientMode.server]：`ServerPluginRuntimeBridge`，插件转发给 `breeze-server`。
 library;
 
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/plugin/plugin_runtime_bridge.dart';
 import 'package:zephyr/plugin/plugin_runtime_bridge_frb.dart';
+import 'package:zephyr/plugin/plugin_runtime_bridge_server.dart';
 
-PluginRuntimeBridge createBridge() => const FrbPluginRuntimeBridge();
+PluginRuntimeBridge createBridge() {
+  if (AppClientModeStore.isServerMode) {
+    return const ServerPluginRuntimeBridge();
+  }
+  return const FrbPluginRuntimeBridge();
+}

@@ -4,16 +4,19 @@
 /// 的顺序确定 `serverUrl`，探活成功后返回 [RemoteDatabase]。
 library;
 
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/database/database.dart';
 import 'package:zephyr/network/server/remote_database.dart';
 
 /// 打开远端数据库。
 ///
-/// [path] 与 [legacyObjectBoxDir] 只为了与原生实现签名一致，Web 上忽略。
+/// [path] / [legacyObjectBoxDir] / [mode] 只为了与原生实现签名一致，Web 上忽略
+/// （浏览器恒为服务端模式，只有 `RemoteDatabase` 这一种实现）。
 Future<Database> openDatabase({
   required String path,
   required String legacyObjectBoxDir,
   bool archiveLegacyData = false,
+  AppClientMode? mode,
 }) {
   return RemoteDatabase.open();
 }

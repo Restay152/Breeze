@@ -36,6 +36,12 @@ impl AppState {
 
         init_qjs_host()?;
 
+        // 持久化的运行时网络配置（代理 / DoH / TLS / 内网放行）在这里落地：
+        // 必须在 init_qjs_host 之后，否则会被它的默认值覆盖。
+        if let Err(error) = crate::routes::runtime::apply_persisted_network(&db) {
+            tracing::warn!("failed to load persisted network config: {error:#}");
+        }
+
         let events = Arc::new(EventBus::new());
         events.attach_db_changes(&db)?;
 

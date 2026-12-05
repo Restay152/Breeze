@@ -5,10 +5,12 @@
 //! - [`Db`]：打开数据库、跑 schema 迁移、按 JSON 参数读写；
 //! - [`plugins`]：`PluginInfo` / `PluginScript` / `PluginConfig`；
 //! - [`downloads`]：`UnifiedComicDownload` 与章节 / 分页元数据；
-//! - [`userdata`]：收藏、历史、文件夹、链接、关注、阅读偏好等通用表。
+//! - [`userdata`]：收藏、历史、文件夹、链接、关注、阅读偏好等通用表；
+//! - [`settings`]：服务端进程级设置（`app_meta` 键值表，例如运行时网络配置）。
 
 pub mod downloads;
 pub mod plugins;
+pub mod settings;
 pub mod userdata;
 
 use std::path::{Path, PathBuf};

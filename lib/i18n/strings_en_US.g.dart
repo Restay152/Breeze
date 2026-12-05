@@ -222,7 +222,7 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get sectionDisplayAndReading => 'Display & Reading';
 	@override String get sectionGeneralAndNetwork => 'General & Network';
 	@override String get sectionDataAndStorage => 'Data & Storage';
-	@override String get sectionRemoteDownload => 'Remote downloads';
+	@override String get sectionRemoteDownload => 'Remote downloads & running mode';
 	@override String get sectionAdvanced => 'Advanced';
 	@override String get appearance => 'Appearance';
 	@override String get theme => 'Theme mode';
@@ -521,6 +521,42 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get debugMode => 'Debug mode';
 	@override String get debugAddress => 'Debug address';
 	@override String get notSet => 'Not set';
+	@override String get clientMode => 'Running mode';
+	@override String get clientModeTitle => 'Running mode & server connection';
+	@override String get clientModeSubtitle => 'Use local data only, or connect to breeze-server for full C/S';
+	@override String get clientModeLocal => 'Standalone (Local)';
+	@override String get clientModeServer => 'Full C/S (Server)';
+	@override String get clientModeLocalDesc => 'Data and plugins run on this device; no server needed';
+	@override String get clientModeServerDesc => 'Data and plugin execution live on breeze-server, easy to share';
+	@override String clientModeCurrent({required Object mode}) => 'Current: ${mode}';
+	@override String get clientModeWebForced => 'The browser build always runs in server mode';
+	@override String get clientModeRestartTitle => 'Restart required';
+	@override String get clientModeRestartBody => 'Running mode saved. Restart the app to apply.';
+	@override String get clientModeRestartNow => 'Restart now';
+	@override String get clientModeRestartLater => 'Later';
+	@override String get clientModeSwitched => 'Running mode saved. Restart the app to apply.';
+	@override String get clientNetwork => 'Client network (local / to reach the server)';
+	@override String get clientNetworkSubtitle => 'Local proxy, DoH and private-network policy; also used to reach a remote server';
+	@override String get serverNetwork => 'Server network (plugins & downloads)';
+	@override String get serverNetworkSubtitle => 'Applies to breeze-server plugin requests, image proxy and downloads';
+	@override String get serverNetworkProxy => 'Server HTTP proxy';
+	@override String get serverNetworkProxyHint => 'http://127.0.0.1:7890';
+	@override String get serverNetworkSocks5 => 'Server SOCKS5 proxy';
+	@override String get serverNetworkSocks5Hint => '127.0.0.1:1080';
+	@override String get serverNetworkTlsVerify => 'Verify server TLS certificates';
+	@override String get serverNetworkTlsVerifySubtitle => 'Off accepts self-signed certificates (matches the client default)';
+	@override String get serverNetworkAllowPrivate => 'Allow server to reach private networks';
+	@override String get serverNetworkAllowPrivateSubtitle => 'Off blocks private / reserved address ranges on the server';
+	@override String get serverNetworkBlockedRequests => 'Block server plugin requests';
+	@override String get serverNetworkBlockedRequestsSubtitle => 'For offline debugging only';
+	@override String serverNetworkLoadFailed({required Object error}) => 'Failed to read server network config: ${error}';
+	@override String get serverNetworkUnavailable => 'Not connected to a server; cannot read its network config';
+	@override String get serverNetworkWebHint => 'The browser handles its own networking; these settings configure the server (plugins and downloads).';
+	@override String get serverSwitchToLocal => 'Switch to Local Mode';
+	@override String get serverSwitchToLocalSubtitle => 'Keep using local data when the server is unreachable';
+	@override String get serverNetworkSaved => 'Server network config saved';
+	@override String get syncServerModeNotice => 'In full C/S mode data lives only on the server and syncing is handled there; client-side WebDAV / S3 sync is disabled.';
+	@override String get downloadBehavior => 'Downloads';
 }
 
 // Path: bookshelf
@@ -1921,7 +1957,7 @@ extension on TranslationsEnUs {
 			'settings.sectionDisplayAndReading' => 'Display & Reading',
 			'settings.sectionGeneralAndNetwork' => 'General & Network',
 			'settings.sectionDataAndStorage' => 'Data & Storage',
-			'settings.sectionRemoteDownload' => 'Remote downloads',
+			'settings.sectionRemoteDownload' => 'Remote downloads & running mode',
 			'settings.sectionAdvanced' => 'Advanced',
 			'settings.appearance' => 'Appearance',
 			'settings.theme' => 'Theme mode',
@@ -2220,6 +2256,42 @@ extension on TranslationsEnUs {
 			'settings.debugMode' => 'Debug mode',
 			'settings.debugAddress' => 'Debug address',
 			'settings.notSet' => 'Not set',
+			'settings.clientMode' => 'Running mode',
+			'settings.clientModeTitle' => 'Running mode & server connection',
+			'settings.clientModeSubtitle' => 'Use local data only, or connect to breeze-server for full C/S',
+			'settings.clientModeLocal' => 'Standalone (Local)',
+			'settings.clientModeServer' => 'Full C/S (Server)',
+			'settings.clientModeLocalDesc' => 'Data and plugins run on this device; no server needed',
+			'settings.clientModeServerDesc' => 'Data and plugin execution live on breeze-server, easy to share',
+			'settings.clientModeCurrent' => ({required Object mode}) => 'Current: ${mode}',
+			'settings.clientModeWebForced' => 'The browser build always runs in server mode',
+			'settings.clientModeRestartTitle' => 'Restart required',
+			'settings.clientModeRestartBody' => 'Running mode saved. Restart the app to apply.',
+			'settings.clientModeRestartNow' => 'Restart now',
+			'settings.clientModeRestartLater' => 'Later',
+			'settings.clientModeSwitched' => 'Running mode saved. Restart the app to apply.',
+			'settings.clientNetwork' => 'Client network (local / to reach the server)',
+			'settings.clientNetworkSubtitle' => 'Local proxy, DoH and private-network policy; also used to reach a remote server',
+			'settings.serverNetwork' => 'Server network (plugins & downloads)',
+			'settings.serverNetworkSubtitle' => 'Applies to breeze-server plugin requests, image proxy and downloads',
+			'settings.serverNetworkProxy' => 'Server HTTP proxy',
+			'settings.serverNetworkProxyHint' => 'http://127.0.0.1:7890',
+			'settings.serverNetworkSocks5' => 'Server SOCKS5 proxy',
+			'settings.serverNetworkSocks5Hint' => '127.0.0.1:1080',
+			'settings.serverNetworkTlsVerify' => 'Verify server TLS certificates',
+			'settings.serverNetworkTlsVerifySubtitle' => 'Off accepts self-signed certificates (matches the client default)',
+			'settings.serverNetworkAllowPrivate' => 'Allow server to reach private networks',
+			'settings.serverNetworkAllowPrivateSubtitle' => 'Off blocks private / reserved address ranges on the server',
+			'settings.serverNetworkBlockedRequests' => 'Block server plugin requests',
+			'settings.serverNetworkBlockedRequestsSubtitle' => 'For offline debugging only',
+			'settings.serverNetworkLoadFailed' => ({required Object error}) => 'Failed to read server network config: ${error}',
+			'settings.serverNetworkUnavailable' => 'Not connected to a server; cannot read its network config',
+			'settings.serverNetworkWebHint' => 'The browser handles its own networking; these settings configure the server (plugins and downloads).',
+			'settings.serverSwitchToLocal' => 'Switch to Local Mode',
+			'settings.serverSwitchToLocalSubtitle' => 'Keep using local data when the server is unreachable',
+			'settings.serverNetworkSaved' => 'Server network config saved',
+			'settings.syncServerModeNotice' => 'In full C/S mode data lives only on the server and syncing is handled there; client-side WebDAV / S3 sync is disabled.',
+			'settings.downloadBehavior' => 'Downloads',
 			'bookshelf.title' => 'Bookshelf',
 			'bookshelf.favorite' => 'Favorites',
 			'bookshelf.history' => 'History',
@@ -2297,6 +2369,8 @@ extension on TranslationsEnUs {
 			'bookshelf.nothingHere' => 'Nothing here',
 			'bookshelf.deleteAllDownloadRecordsAndFiles' => 'Delete all download records and files',
 			'bookshelf.clearHistoryRecords' => 'Clear history records',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.confirmDeleteAllDownloadsContent' => 'Delete all download records and their files? This action cannot be undone!',
 			'bookshelf.confirmClearHistoryContent' => 'Clear all history records? This action cannot be undone!',
 			'bookshelf.allDownloadRecordsAndFilesDeleted' => 'All download records and files deleted',
@@ -2333,8 +2407,6 @@ extension on TranslationsEnUs {
 			'comicEdit.titleHint' => 'Enter a new comic title',
 			'comicEdit.changeCover' => 'Change cover',
 			'comicEdit.chooseFromComic' => 'Choose from comic pages',
-			_ => null,
-		} ?? switch (path) {
 			'comicEdit.chooseCoverImage' => 'Choose cover page',
 			'comicEdit.saveTitle' => 'Save title',
 			'comicEdit.titleEmpty' => 'Title cannot be empty',
@@ -2811,6 +2883,8 @@ extension on TranslationsEnUs {
 			'webdavSync.connectingS3' => 'Connecting to S3 service...',
 			'webdavSync.s3Connected' => 'S3 connected and settings saved.',
 			'webdavSync.s3ConnectFailed' => ({required Object error}) => 'Connection failed. Please check S3 configuration.\n${error}',
+			_ => null,
+		} ?? switch (path) {
 			'webdavSync.close' => 'Close',
 			'webdavSync.success' => 'Success',
 			'webdavSync.error' => 'Error',
@@ -2847,8 +2921,6 @@ extension on TranslationsEnUs {
 			'realSr.desktopNoiseLevelSubtitle' => 'Conservative suits normal comics; higher levels produce stronger smearing',
 			'realSr.modelManagementSection' => 'Model Management',
 			'realSr.downloadingModel' => 'Downloading model',
-			_ => null,
-		} ?? switch (path) {
 			'realSr.modelReady' => 'Model ready',
 			'realSr.redownload' => 'Redownload',
 			'realSr.deleteModel' => 'Delete Model',

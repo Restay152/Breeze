@@ -86,12 +86,15 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
             _leftHandMode(state, cubit),
             _clickCoverToStartReading(state, cubit),
           ]),
-          settingSectionTitle(
-            context,
-            t.settings.appLock,
-            icon: Icons.lock_outline,
-          ),
-          settingCardGroup(_appLockTiles(state, cubit)),
+          // 应用锁依赖原生前后台生命周期与生物识别，浏览器里没有对应能力。
+          if (!isWeb) ...[
+            settingSectionTitle(
+              context,
+              t.settings.appLock,
+              icon: Icons.lock_outline,
+            ),
+            settingCardGroup(_appLockTiles(state, cubit)),
+          ],
           const SizedBox(height: 32),
         ],
       ),

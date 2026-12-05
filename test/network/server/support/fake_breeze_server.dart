@@ -18,6 +18,7 @@ class RecordedRequest {
 ///
 /// 覆盖 Web 瘦客户端真正用到的端点：
 /// - `GET /api/v1/health`
+/// - `GET|PUT /api/v1/runtime/network`（运行时网络配置，PUT 按字段合并）
 /// - `GET|PUT|DELETE /api/v1/{collection}[/{key}]`
 /// - `GET|PUT /api/v1/plugins/{uuid}/config`
 /// - `POST /api/v1/plugins/{uuid}/call`
@@ -33,6 +34,17 @@ class FakeBreezeServer {
       <String, Map<String, dynamic>>{};
 
   final List<RecordedRequest> requests = <RecordedRequest>[];
+
+  /// 运行时网络配置（`/api/v1/runtime/network`）；PUT 只覆盖出现的字段。
+  Map<String, dynamic> network = <String, dynamic>{
+    'proxy': '',
+    'socks5Proxy': '',
+    'dohEnabled': false,
+    'dohProviders': <String>[],
+    'tlsVerify': false,
+    'allowPrivateNetwork': true,
+    'requestsBlocked': false,
+  };
 
   /// 自定义健康检查响应；默认返回 ok + schema 3。
   http.Response Function()? onHealth;
@@ -55,6 +67,17 @@ class FakeBreezeServer {
     final path = recorded.path;
     if (path == '/api/v1/health') {
       return onHealth?.call() ?? _ok(_health());
+    }
+    if (path == '/api/v1/runtime/network') {
+      if (request.method == 'PUT') {
+        final decoded = jsonDecode(body);
+        if (decoded is! Map) return _error(400, 'body must be object');
+        network = <String, dynamic>{
+          ...network,
+          ...decoded.cast<String, dynamic>(),
+        };
+      }
+      return _ok(<String, dynamic>{'network': network});
     }
     if (path == '/api/v1/plugins' && request.method == 'GET') {
       return _ok(<String, dynamic>{'items': const <Object>[]});

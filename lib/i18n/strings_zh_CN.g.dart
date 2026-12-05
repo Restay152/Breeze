@@ -426,8 +426,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '数据与存储'
 	String get sectionDataAndStorage => '数据与存储';
 
-	/// zh-CN: '远程下载'
-	String get sectionRemoteDownload => '远程下载';
+	/// zh-CN: '远程下载与运行模式'
+	String get sectionRemoteDownload => '远程下载与运行模式';
 
 	/// zh-CN: '高级选项'
 	String get sectionAdvanced => '高级选项';
@@ -1319,6 +1319,114 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '未设置'
 	String get notSet => '未设置';
+
+	/// zh-CN: '运行模式'
+	String get clientMode => '运行模式';
+
+	/// zh-CN: '运行模式与服务器连接'
+	String get clientModeTitle => '运行模式与服务器连接';
+
+	/// zh-CN: '纯本地使用本机数据，或连接 breeze-server 使用完整 C/S 能力'
+	String get clientModeSubtitle => '纯本地使用本机数据，或连接 breeze-server 使用完整 C/S 能力';
+
+	/// zh-CN: '纯本地模式'
+	String get clientModeLocal => '纯本地模式';
+
+	/// zh-CN: '完整 C/S 模式'
+	String get clientModeServer => '完整 C/S 模式';
+
+	/// zh-CN: '数据与插件都在本机运行，无需服务器'
+	String get clientModeLocalDesc => '数据与插件都在本机运行，无需服务器';
+
+	/// zh-CN: '数据与插件执行在 breeze-server，便于多端共享'
+	String get clientModeServerDesc => '数据与插件执行在 breeze-server，便于多端共享';
+
+	/// zh-CN: '当前：$mode'
+	String clientModeCurrent({required Object mode}) => '当前：${mode}';
+
+	/// zh-CN: '浏览器端固定使用服务端模式，无法切换到纯本地'
+	String get clientModeWebForced => '浏览器端固定使用服务端模式，无法切换到纯本地';
+
+	/// zh-CN: '需要重启'
+	String get clientModeRestartTitle => '需要重启';
+
+	/// zh-CN: '运行模式已保存，重启应用后生效。'
+	String get clientModeRestartBody => '运行模式已保存，重启应用后生效。';
+
+	/// zh-CN: '立即重启'
+	String get clientModeRestartNow => '立即重启';
+
+	/// zh-CN: '稍后'
+	String get clientModeRestartLater => '稍后';
+
+	/// zh-CN: '运行模式已保存，重启应用后生效'
+	String get clientModeSwitched => '运行模式已保存，重启应用后生效';
+
+	/// zh-CN: '客户端本机网络（本地 / 连服务端用）'
+	String get clientNetwork => '客户端本机网络（本地 / 连服务端用）';
+
+	/// zh-CN: '本机代理、DoH 与内网策略；连接远端服务端时同样生效'
+	String get clientNetworkSubtitle => '本机代理、DoH 与内网策略；连接远端服务端时同样生效';
+
+	/// zh-CN: '服务端网络（插件与下载出站）'
+	String get serverNetwork => '服务端网络（插件与下载出站）';
+
+	/// zh-CN: '作用于 breeze-server 的插件请求、图片代理与下载'
+	String get serverNetworkSubtitle => '作用于 breeze-server 的插件请求、图片代理与下载';
+
+	/// zh-CN: '服务端 HTTP 代理'
+	String get serverNetworkProxy => '服务端 HTTP 代理';
+
+	/// zh-CN: 'http://127.0.0.1:7890'
+	String get serverNetworkProxyHint => 'http://127.0.0.1:7890';
+
+	/// zh-CN: '服务端 SOCKS5 代理'
+	String get serverNetworkSocks5 => '服务端 SOCKS5 代理';
+
+	/// zh-CN: '127.0.0.1:1080'
+	String get serverNetworkSocks5Hint => '127.0.0.1:1080';
+
+	/// zh-CN: '校验服务端 TLS 证书'
+	String get serverNetworkTlsVerify => '校验服务端 TLS 证书';
+
+	/// zh-CN: '关闭后接受自签名证书（与客户端默认一致）'
+	String get serverNetworkTlsVerifySubtitle => '关闭后接受自签名证书（与客户端默认一致）';
+
+	/// zh-CN: '允许服务端访问内网'
+	String get serverNetworkAllowPrivate => '允许服务端访问内网';
+
+	/// zh-CN: '关闭后服务端拦截内网 / 保留地址段'
+	String get serverNetworkAllowPrivateSubtitle => '关闭后服务端拦截内网 / 保留地址段';
+
+	/// zh-CN: '阻断服务端插件请求'
+	String get serverNetworkBlockedRequests => '阻断服务端插件请求';
+
+	/// zh-CN: '仅用于离线调试'
+	String get serverNetworkBlockedRequestsSubtitle => '仅用于离线调试';
+
+	/// zh-CN: '读取服务端网络配置失败：$error'
+	String serverNetworkLoadFailed({required Object error}) => '读取服务端网络配置失败：${error}';
+
+	/// zh-CN: '未连接服务端，无法读取服务端网络配置'
+	String get serverNetworkUnavailable => '未连接服务端，无法读取服务端网络配置';
+
+	/// zh-CN: '浏览器由自身管理网络；这里配置的是服务端（插件与下载出站）的网络。'
+	String get serverNetworkWebHint => '浏览器由自身管理网络；这里配置的是服务端（插件与下载出站）的网络。';
+
+	/// zh-CN: '切换回纯本地模式'
+	String get serverSwitchToLocal => '切换回纯本地模式';
+
+	/// zh-CN: '服务端连不上时仍可继续使用本地数据'
+	String get serverSwitchToLocalSubtitle => '服务端连不上时仍可继续使用本地数据';
+
+	/// zh-CN: '服务端网络配置已保存'
+	String get serverNetworkSaved => '服务端网络配置已保存';
+
+	/// zh-CN: '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。'
+	String get syncServerModeNotice => '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。';
+
+	/// zh-CN: '下载行为'
+	String get downloadBehavior => '下载行为';
 }
 
 // Path: bookshelf
@@ -4711,7 +4819,7 @@ extension on Translations {
 			'settings.sectionDisplayAndReading' => '显示与阅读',
 			'settings.sectionGeneralAndNetwork' => '常规与网络',
 			'settings.sectionDataAndStorage' => '数据与存储',
-			'settings.sectionRemoteDownload' => '远程下载',
+			'settings.sectionRemoteDownload' => '远程下载与运行模式',
 			'settings.sectionAdvanced' => '高级选项',
 			'settings.appearance' => '外观与显示',
 			'settings.theme' => '主题模式',
@@ -5009,6 +5117,42 @@ extension on Translations {
 			'settings.debugMode' => '调试模式',
 			'settings.debugAddress' => '调试地址',
 			'settings.notSet' => '未设置',
+			'settings.clientMode' => '运行模式',
+			'settings.clientModeTitle' => '运行模式与服务器连接',
+			'settings.clientModeSubtitle' => '纯本地使用本机数据，或连接 breeze-server 使用完整 C/S 能力',
+			'settings.clientModeLocal' => '纯本地模式',
+			'settings.clientModeServer' => '完整 C/S 模式',
+			'settings.clientModeLocalDesc' => '数据与插件都在本机运行，无需服务器',
+			'settings.clientModeServerDesc' => '数据与插件执行在 breeze-server，便于多端共享',
+			'settings.clientModeCurrent' => ({required Object mode}) => '当前：${mode}',
+			'settings.clientModeWebForced' => '浏览器端固定使用服务端模式，无法切换到纯本地',
+			'settings.clientModeRestartTitle' => '需要重启',
+			'settings.clientModeRestartBody' => '运行模式已保存，重启应用后生效。',
+			'settings.clientModeRestartNow' => '立即重启',
+			'settings.clientModeRestartLater' => '稍后',
+			'settings.clientModeSwitched' => '运行模式已保存，重启应用后生效',
+			'settings.clientNetwork' => '客户端本机网络（本地 / 连服务端用）',
+			'settings.clientNetworkSubtitle' => '本机代理、DoH 与内网策略；连接远端服务端时同样生效',
+			'settings.serverNetwork' => '服务端网络（插件与下载出站）',
+			'settings.serverNetworkSubtitle' => '作用于 breeze-server 的插件请求、图片代理与下载',
+			'settings.serverNetworkProxy' => '服务端 HTTP 代理',
+			'settings.serverNetworkProxyHint' => 'http://127.0.0.1:7890',
+			'settings.serverNetworkSocks5' => '服务端 SOCKS5 代理',
+			'settings.serverNetworkSocks5Hint' => '127.0.0.1:1080',
+			'settings.serverNetworkTlsVerify' => '校验服务端 TLS 证书',
+			'settings.serverNetworkTlsVerifySubtitle' => '关闭后接受自签名证书（与客户端默认一致）',
+			'settings.serverNetworkAllowPrivate' => '允许服务端访问内网',
+			'settings.serverNetworkAllowPrivateSubtitle' => '关闭后服务端拦截内网 / 保留地址段',
+			'settings.serverNetworkBlockedRequests' => '阻断服务端插件请求',
+			'settings.serverNetworkBlockedRequestsSubtitle' => '仅用于离线调试',
+			'settings.serverNetworkLoadFailed' => ({required Object error}) => '读取服务端网络配置失败：${error}',
+			'settings.serverNetworkUnavailable' => '未连接服务端，无法读取服务端网络配置',
+			'settings.serverNetworkWebHint' => '浏览器由自身管理网络；这里配置的是服务端（插件与下载出站）的网络。',
+			'settings.serverSwitchToLocal' => '切换回纯本地模式',
+			'settings.serverSwitchToLocalSubtitle' => '服务端连不上时仍可继续使用本地数据',
+			'settings.serverNetworkSaved' => '服务端网络配置已保存',
+			'settings.syncServerModeNotice' => '完整 C/S 模式下数据只存在服务端，云同步交由服务端处理；客户端侧的 WebDAV / S3 在此模式下不启用。',
+			'settings.downloadBehavior' => '下载行为',
 			'bookshelf.title' => '书架',
 			'bookshelf.favorite' => '收藏',
 			'bookshelf.history' => '历史',
@@ -5087,6 +5231,8 @@ extension on Translations {
 			'bookshelf.nothingHere' => '啥都没有',
 			'bookshelf.deleteAllDownloadRecordsAndFiles' => '删除所有下载记录及其文件',
 			'bookshelf.clearHistoryRecords' => '清空历史记录',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.confirmDeleteAllDownloadsContent' => '确定要删除所有下载记录及其文件吗？此操作不可恢复！',
 			'bookshelf.confirmClearHistoryContent' => '确定要清空历史记录吗？此操作不可恢复！',
 			'bookshelf.allDownloadRecordsAndFilesDeleted' => '所有下载记录及其文件已删除',
@@ -5123,8 +5269,6 @@ extension on Translations {
 			'comicEdit.titleHint' => '输入新的漫画标题',
 			'comicEdit.changeCover' => '更换封面',
 			'comicEdit.chooseFromComic' => '从漫画图片选择',
-			_ => null,
-		} ?? switch (path) {
 			'comicEdit.chooseCoverImage' => '选择封面图片',
 			'comicEdit.saveTitle' => '保存标题',
 			'comicEdit.titleEmpty' => '标题不能为空',
@@ -5601,6 +5745,8 @@ extension on Translations {
 			'webdavSync.invalidPort' => '端口格式不正确，请输入 0-65535 的数字。',
 			'webdavSync.connectingS3' => '正在连接 S3 服务...',
 			'webdavSync.s3Connected' => 'S3 连接成功，已保存设置。',
+			_ => null,
+		} ?? switch (path) {
 			'webdavSync.s3ConnectFailed' => ({required Object error}) => '连接失败，请检查 S3 配置是否正确。\n${error}',
 			'webdavSync.close' => '关闭',
 			'webdavSync.success' => '成功',
@@ -5637,8 +5783,6 @@ extension on Translations {
 			'realSr.desktopNoiseLevel' => '降噪级别',
 			'realSr.desktopNoiseLevelSubtitle' => '保守适合普通漫画，降噪级别越高涂抹感越强',
 			'realSr.modelManagementSection' => '模型管理',
-			_ => null,
-		} ?? switch (path) {
 			'realSr.downloadingModel' => '正在下载模型',
 			'realSr.modelReady' => '模型已就绪',
 			'realSr.redownload' => '重新下载',

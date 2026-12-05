@@ -8,16 +8,23 @@
 ///
 /// 服务端未配置时所有方法退化为纯本地行为，保证不配置服务器时与 Phase 1
 /// 完全一致。
+///
+/// 完整 C/S 模式（Web，或原生切到 [AppClientMode.server]）下没有第二选择：
+/// [mode] 恒为 [DownloadTargetMode.server]，地址取设备本地的运行模式配置，
+/// 与设置里那份「下载目标」不冲突（UI 会同步隐藏该选项）。
 library;
 
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
 import 'package:zephyr/network/server/breeze_server_ws.dart';
+import 'package:zephyr/network/server/server_endpoint.dart';
+import 'package:zephyr/network/server/server_http_client.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/comic_read/model/normal_comic_ep_info.dart';
 import 'package:zephyr/service/download/download_backend.dart';
@@ -50,8 +57,15 @@ class DownloadServiceManager {
   /// 全局单例；测试可以整体替换。
   static DownloadServiceManager instance = DownloadServiceManager();
 
+  /// 原生用 `WindHttp` 适配器承载：连接远端服务端时沿用本机代理 / DoH /
+  /// 关闭 TLS 校验这些设置（`https` + 自签证书的服务端也能连）；Web 上是标准
+  /// `http.Client()`。
   static BreezeServerClient _defaultClient(String baseUrl) =>
-      BreezeServerClient(baseUrl: baseUrl);
+      BreezeServerClient(
+        baseUrl: baseUrl,
+        httpClient: createServerHttpClient(baseUrl: baseUrl),
+        ownsHttpClient: true,
+      );
 
   static BreezeServerWsClient _defaultWs(String baseUrl) =>
       BreezeServerWsClient(baseUrl: baseUrl);
@@ -70,14 +84,25 @@ class DownloadServiceManager {
   LocalDownloadBackend get local => _local;
 
   /// 当前生效的下载目标。
-  DownloadTargetMode get mode => _setting.downloadTargetMode;
+  ///
+  /// 完整 C/S 模式下恒为 [DownloadTargetMode.server]。
+  DownloadTargetMode get mode => AppClientModeStore.isServerMode
+      ? DownloadTargetMode.server
+      : _setting.downloadTargetMode;
 
   /// 是否配置了服务端地址。
-  bool get hasServer => _setting.hasServerUrl;
+  bool get hasServer => serverUrl.isNotEmpty;
+
+  /// 生效的服务端地址：设备本地运行模式配置优先，其次设置页里的历史值。
+  String get serverUrl {
+    final fromMode = AppClientModeStore.serverUrl;
+    if (fromMode.isNotEmpty) return fromMode;
+    return normalizeServerUrl(_setting.serverUrl);
+  }
 
   /// 服务端后端；未配置地址时返回 null。
   RemoteDownloadBackend? get remote {
-    final url = _setting.serverUrl.trim();
+    final url = serverUrl;
     if (url.isEmpty) {
       _disposeRemote();
       return null;

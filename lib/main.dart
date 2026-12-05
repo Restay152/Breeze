@@ -30,6 +30,7 @@ import 'package:zephyr/i18n/i18n_helper.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/i18n/system_locale_service.dart';
 import 'package:zephyr/network/http/wind_http.dart';
+import 'package:zephyr/network/server/breeze_server_client.dart';
 import 'package:zephyr/network/server/server_bootstrap.dart';
 import 'package:zephyr/util/network/doh_setting.dart';
 import 'package:zephyr/util/network/network_policy.dart';
@@ -266,6 +267,14 @@ Future<void> main(List<String> args) async {
     return;
   }
 
+  await _runNativeClient(args);
+}
+
+/// 原生启动入口：纯本地模式与完整 C/S 模式共用，只是数据层与插件桥不同。
+///
+/// 完整 C/S 模式（[AppClientMode.server]）在网络不通时先展示 [ServerSetupApp]，
+/// 用户既可以改地址重连，也可以一键切回纯本地模式，绝不会被锁在应用外面。
+Future<void> _runNativeClient(List<String> args) async {
   _startupStage = '初始化平台插件';
   try {
     installOhosPlatformPlugins();
@@ -285,6 +294,10 @@ Future<void> main(List<String> args) async {
   if (!kIsWeb && BreezePlatform.isLinux && runWebViewTitleBarWidget(args)) {
     return;
   }
+
+  // 运行模式在打开数据库之前就要定下来：C/S 模式下数据层是远端库。
+  // 连不上服务端时停在设置页，不进入后面的重型初始化。
+  if (!await _prepareNativeClientMode(args)) return;
 
   const sentryDsn = String.fromEnvironment('sentry_dsn', defaultValue: '');
 
@@ -406,6 +419,56 @@ Future<void> main(List<String> args) async {
   }
 }
 
+/// 解析原生启动模式，并在完整 C/S 模式下先确认服务端可用。
+///
+/// 返回 false 表示已经展示了 [ServerSetupApp]（地址无效或服务端离线），
+/// 调用方应直接结束本次启动；页内既可以改地址重连，也可以切回纯本地模式。
+Future<bool> _prepareNativeClientMode(List<String> args) async {
+  _startupStage = '读取运行模式';
+  final boot = await resolveAppClientBoot();
+  if (!boot.isServer) {
+    logger.i('运行模式：纯本地');
+    return true;
+  }
+
+  _startupStage = '连接 breeze-server';
+  try {
+    // 探活前先把 Rust 拉起来并沿用应用默认的 TLS 策略（关闭证书校验），
+    // 否则 https + 自签证书的服务端会在这一步直接失败。
+    // 代理 / DoH 来自本地 SQLite，C/S 模式下启动阶段还没打开，因此首次连接
+    // 走直连；连上之后下载 / 插件等出站请求仍按设置里的代理生效。
+    await initRustLib();
+    setTlsVerifyEnabled(enabled: false);
+
+    final resolution = await resolveServerEndpoint(overrideUrl: boot.serverUrl);
+    logger.i(
+      '运行模式：完整 C/S，已连接 ${resolution.baseUrl} '
+      '(v${resolution.health.version})',
+    );
+    return true;
+  } on RemoteServerUnavailable catch (error) {
+    _startupStage = '等待服务器设置';
+    runApp(
+      ServerSetupApp(
+        initialUrl: error.baseUrl.isEmpty ? boot.serverUrl : error.baseUrl,
+        initialError: error.message,
+        // 探活发生在 `initRustLib()` 之前（代理 / TLS 设置也还没从 SQLite 读出来），
+        // 所以这里用标准 `http.Client()`，不套 WindHttp 适配器。
+        clientFactory: (baseUrl) => BreezeServerClient(
+          baseUrl: baseUrl,
+          requestTimeout: const Duration(seconds: 8),
+        ),
+        onConnected: () => _runNativeClient(args),
+        onSwitchToLocal: () async {
+          await AppClientModeStore.switchMode(AppClientMode.local);
+          await _runNativeClient(args);
+        },
+      ),
+    );
+    return false;
+  }
+}
+
 /// Web 瘦客户端启动入口。
 ///
 /// 浏览器里 `initRustLib()` 是空实现（`rust_loader_web.dart`），这里调用只是
@@ -423,6 +486,11 @@ Future<void> _runWebClient() async {
   // 都在这里，先实例化一次，避免各调用点重复初始化。
   _startupStage = '初始化本地偏好';
   await SharedPreferences.getInstance();
+
+  // Web 恒为服务端模式，这里读一次让缓存（含服务器地址）立即就绪。
+  _startupStage = '读取运行模式';
+  final boot = await resolveAppClientBoot();
+  logger.i('运行模式：${boot.mode.name}（Web） serveUrl=${boot.serverUrl}');
 
   await _startWebClient();
 }
@@ -675,6 +743,8 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
   // Rust 已在本函数开头初始化；快照查询和 Brotli 压缩都在后台 isolate 执行，
   // 再延后到首帧之后，避免启动阶段和 UI 争抢 CPU/磁盘。
   WidgetsBinding.instance.addPostFrameCallback((_) {
+    // C/S 模式的「本地库」其实是远端库，生成快照没有意义且会把整库拉回来。
+    if (AppClientModeStore.isServerMode) return;
     Future<void>.delayed(
       const Duration(seconds: 2),
       saveStartupDatabaseSnapshot,

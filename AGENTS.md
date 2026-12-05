@@ -371,6 +371,9 @@ cargo run -p breeze-server -- --host 0.0.0.0 --port 8080 --data-dir ./breeze_dat
 - 数据库固定为 `<data-dir>/breeze.sqlite3`（v3 schema，与 App 同一个建表脚本）；
   下载资产在 `<data-dir>/downloads`，按 `f_<hash(source)>/f_<hash(comicId)>/f_<hash(chapterId)>/f_<hash(key)>` 布局。
 - 首次启动会把内置插件（Bika / 禁漫）写进 `PluginInfo` + `PluginScript`。
+- 运行时网络配置（HTTP / SOCKS5 代理、DoH、TLS 校验、内网放行、请求阻断）由
+  `PUT /api/v1/runtime/network` 写入服务端 SQLite 的 `app_meta`（键
+  `server.network_config`），`AppState::new` 启动时读回并应用，重启后保留。
 - 不支持鉴权，**不要直接暴露到公网**；仅用于本机或可信局域网。
 
 ### 5.6 调试代理
@@ -475,6 +478,8 @@ cargo run -p breeze-server -- --host 0.0.0.0 --port 8080 --data-dir ./breeze_dat
 | 新增数据源/插件支持 | `lib/network/http/plugin/unified_comic_plugin.dart`、`rust/src/api/qjs.rs` |
 | 修改数据库表结构 / 模型 | `rust/breeze-core/src/db/schema_v3.sql`（表/索引）、`rust/breeze-core/src/db/schema.rs`（schema 版本与迁移）、`rust/breeze-core/src/db/repos/`（领域 SQL）、`rust/breeze-core/src/db/row.rs`（列与模型 JSON 的形状）、`lib/object_box/model.dart`（JSON 模型）、`rust/src/api/database.rs`（FRB 签名）；改 Dart 模型后运行 codegen（§5.1） |
 | 修改全局设置 | `lib/config/global/global_setting.dart` |
+| 修改运行模式 / C/S 引导 | `lib/config/client_mode/app_client_mode.dart`（`SharedPreferences`，先于 `Database.open` 读取）、`lib/network/server/server_bootstrap.dart`、`lib/main.dart`（`_prepareNativeClientMode`） |
+| 修改 HTTP 客户端分层 | `lib/network/http/wind_http.dart`（门面）、`wind_http_io.dart` / `wind_http_web.dart`（平台实现）、`wind_http_client_adapter.dart`（`http.Client` 适配） |
 | 修改图片/下载逻辑 | `lib/service/download/`、`lib/network/http/picture/` |
 | 修改 Rust 侧能力 | `rust/breeze-core/src/`（纯实现）+ `rust/src/api/`（FRB 签名），然后运行 `dart ./script/codegen/code_generate.dart`（§5.1） |
 | 修改后端服务 / HTTP 协议 | `rust/breeze-server/src/{routes,services,db}/`、`rust/breeze-server/README.md`，补 `rust/breeze-server/tests/` 用例 |

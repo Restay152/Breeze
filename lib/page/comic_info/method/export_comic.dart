@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:mime/mime.dart';
 import 'package:path/path.dart' as p;
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global.dart';
 import 'package:zephyr/network/http/picture/picture.dart';
 import 'package:zephyr/service/download/remote_export.dart';
@@ -141,8 +142,13 @@ Future<String> exportComic(
   // 本机没有下载记录、但服务端有时，直接走服务端流式导出：
   // ZIP 直接把字节流写到目标文件，文件夹模式先落临时 ZIP 再解压，
   // 都不再逐张图片回源。
+  //
+  // 完整 C/S 模式下「本地库」本身就是服务端那份库，记录一定存在但文件不在本机，
+  // 因此必须优先走服务端导出。
   final manager = DownloadServiceManager.instance;
-  if (!await manager.isLocalComic(from: from, comicId: comicId)) {
+  final serverBacked = AppClientModeStore.isServerMode;
+  if (serverBacked ||
+      !await manager.isLocalComic(from: from, comicId: comicId)) {
     final client = manager.serverClient;
     if (client != null &&
         await manager.isServerComic(from: from, comicId: comicId)) {

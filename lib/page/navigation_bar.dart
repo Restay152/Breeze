@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:persistent_bottom_nav_bar/persistent_bottom_nav_bar.dart';
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -70,7 +71,10 @@ class _NavigationBarState extends State<NavigationBar> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      checkUpdate(context);
+      // 应用更新检查依赖原生安装包 / dart:io 下载，浏览器里没有对应能力。
+      if (!isWeb) {
+        checkUpdate(context);
+      }
       _autoSync();
       manageCacheSize(context);
       await DownloadQueueManager.instance.resetStuckTasks();
@@ -98,11 +102,16 @@ class _NavigationBarState extends State<NavigationBar> {
     _autoSyncInterval = globalSetting.syncSetting.syncIntervalUnit.durationFor(
       globalSetting.syncSetting.syncInterval,
     );
-    _restartAutoSyncTimer();
+    // 完整 C/S 模式暂时不在客户端跑同步：数据本来就只在服务端一份，
+    // 客户端再推一遍会和服务端侧同步（Phase 6）冲突。
+    if (!AppClientModeStore.isServerMode) {
+      _restartAutoSyncTimer();
+    }
     _globalSettingSubscription = context
         .read<GlobalSettingCubit>()
         .stream
         .listen((state) {
+          if (AppClientModeStore.isServerMode) return;
           final next = state.syncSetting.syncIntervalUnit.durationFor(
             state.syncSetting.syncInterval,
           );
@@ -404,6 +413,10 @@ class _NavigationBarState extends State<NavigationBar> {
 
   Future<void> _autoSync({bool force = false}) async {
     if (!mounted || _autoSyncRunning) {
+      return;
+    }
+    // 完整 C/S 模式：同步由服务端负责，客户端只做展示（Phase 6 落地前跳过）。
+    if (AppClientModeStore.isServerMode) {
       return;
     }
     _autoSyncRunning = true;

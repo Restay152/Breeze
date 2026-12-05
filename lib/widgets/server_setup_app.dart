@@ -5,10 +5,13 @@ import 'package:zephyr/network/server/server_bootstrap.dart';
 import 'package:zephyr/network/server/server_endpoint.dart';
 import 'package:zephyr/ui/ui.dart';
 
-/// Web 瘦客户端的服务器连接引导界面。
+/// 服务器连接引导界面（Web 瘦客户端与原生 C/S 模式共用）。
 ///
 /// 浏览器里没有本地 SQLite 与 QuickJS，所有数据与插件执行都在 `breeze-server`；
 /// 因此地址缺失或连不上时不能进入正常应用，而是先让用户填一个可用的地址。
+///
+/// 原生 App 还有第二条退路：[onSwitchToLocal] 让用户直接切回纯本地模式，
+/// 避免服务端离线时被锁在自己的应用外面。
 ///
 /// 与 [DatabaseIncompatibleApp] 同为「独立最小 MaterialApp」：不依赖
 /// BLoC、路由与业务层，只有地址输入 + 探活 + 保存。
@@ -19,6 +22,7 @@ class ServerSetupApp extends StatelessWidget {
     this.initialUrl = '',
     this.initialError = '',
     this.clientFactory,
+    this.onSwitchToLocal,
   });
 
   /// 探活成功并保存地址后调用，由调用方重新执行一次启动流程。
@@ -33,6 +37,9 @@ class ServerSetupApp extends StatelessWidget {
   /// 可注入的客户端构造器，widget 测试用它替换成假客户端。
   final BreezeServerClient Function(String baseUrl)? clientFactory;
 
+  /// 原生专用退路：切回纯本地模式并重新执行启动流程；Web 传 null（没有本地库）。
+  final Future<void> Function()? onSwitchToLocal;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -44,6 +51,7 @@ class ServerSetupApp extends StatelessWidget {
         initialUrl: initialUrl,
         initialError: initialError,
         clientFactory: clientFactory,
+        onSwitchToLocal: onSwitchToLocal,
       ),
     );
   }
@@ -55,12 +63,14 @@ class _ServerSetupView extends StatefulWidget {
     required this.initialUrl,
     required this.initialError,
     this.clientFactory,
+    this.onSwitchToLocal,
   });
 
   final Future<void> Function() onConnected;
   final String initialUrl;
   final String initialError;
   final BreezeServerClient Function(String baseUrl)? clientFactory;
+  final Future<void> Function()? onSwitchToLocal;
 
   @override
   State<_ServerSetupView> createState() => _ServerSetupViewState();
@@ -120,6 +130,24 @@ class _ServerSetupViewState extends State<_ServerSetupView> {
     }
   }
 
+  /// 切回纯本地模式（仅原生）。
+  Future<void> _switchToLocal() async {
+    final callback = widget.onSwitchToLocal;
+    if (callback == null || _connecting) return;
+    setState(() {
+      _connecting = true;
+      _error = '';
+    });
+    try {
+      await callback();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = t.settings.serverUrlTestFailed(error: '$e'));
+    } finally {
+      if (mounted) setState(() => _connecting = false);
+    }
+  }
+
   /// 页面由 `breeze-server --web-dir` 提供时，同源地址一般可以直接用。
   void _useSameOrigin() {
     final origin = sameOriginServerUrl();
@@ -147,7 +175,10 @@ class _ServerSetupViewState extends State<_ServerSetupView> {
                   CalmEmptyState(
                     icon: Icons.dns_rounded,
                     title: t.settings.serverConnectTitle,
-                    subtitle: t.settings.serverConnectSubtitle,
+                    subtitle: widget.onSwitchToLocal == null
+                        ? t.settings.serverConnectSubtitle
+                        : '${t.settings.serverConnectSubtitle}\n'
+                              '${t.settings.serverSwitchToLocalSubtitle}',
                   ),
                   const SizedBox(height: 18),
                   CalmTextField(
@@ -174,6 +205,16 @@ class _ServerSetupViewState extends State<_ServerSetupView> {
                       variant: CalmButtonVariant.ghost,
                       expand: true,
                       onPressed: _connecting ? null : _useSameOrigin,
+                    ),
+                  ],
+                  if (widget.onSwitchToLocal != null) ...[
+                    const SizedBox(height: 10),
+                    CalmButton(
+                      label: t.settings.serverSwitchToLocal,
+                      icon: Icons.offline_bolt_outlined,
+                      variant: CalmButtonVariant.ghost,
+                      expand: true,
+                      onPressed: _connecting ? null : _switchToLocal,
                     ),
                   ],
                   if (_error.isNotEmpty) ...[

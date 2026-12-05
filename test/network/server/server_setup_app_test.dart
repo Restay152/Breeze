@@ -78,6 +78,39 @@ void main() {
     expect(find.text(t.settings.serverUrlInvalid), findsWidgets);
   });
 
+  testWidgets('原生：切回纯本地模式按钮触发回调', (tester) async {
+    final server = FakeBreezeServer()..failEverything = true;
+    var switched = 0;
+
+    await tester.pumpWidget(
+      ServerSetupApp(
+        initialUrl: 'dead.local:1',
+        onConnected: () async {},
+        clientFactory: (baseUrl) =>
+            BreezeServerClient(baseUrl: baseUrl, httpClient: server.client),
+        onSwitchToLocal: () async => switched++,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 原生才有这条退路，且提示文案一起出现。
+    expect(find.text(t.settings.serverSwitchToLocal), findsOneWidget);
+
+    await tester.tap(find.text(t.settings.serverSwitchToLocal));
+    await tester.pumpAndSettle();
+
+    expect(switched, 1);
+  });
+
+  testWidgets('Web：没有切回本地模式的入口', (tester) async {
+    await tester.pumpWidget(
+      ServerSetupApp(initialUrl: '', onConnected: () async {}),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(t.settings.serverSwitchToLocal), findsNothing);
+  });
+
   testWidgets('启动失败原因在首屏就展示', (tester) async {
     await tester.pumpWidget(
       ServerSetupApp(

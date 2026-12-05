@@ -1,20 +1,42 @@
-/// Web 瘦客户端的服务器连接引导。
+/// `breeze-server` 连接引导（Web 与原生 C/S 模式共用）。
 ///
 /// 启动时按下面的顺序决定 `serverUrl`：
 /// 1. `SharedPreferences` 里保存的地址（用户在设置页填过）；
 /// 2. `Uri.base.origin`（页面由 `breeze-server --web-dir` 提供时的同源地址）；
-/// 3. 都不可用时抛 [RemoteServerUnavailable]，由 `main.dart` 的 Web 分支展示
-///    服务器设置页，让用户手动填写，而不是让启动直接崩掉。
+/// 3. 都不可用时抛 [RemoteServerUnavailable]，由启动分支展示服务器设置页，
+///    让用户手动填写，而不是让启动直接崩掉。
 ///
 /// 只依赖 `package:http` / `shared_preferences` / `Uri`，不引入 `dart:io`。
 library;
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
 import 'package:zephyr/network/server/server_endpoint.dart';
+import 'package:zephyr/network/server/server_http_client.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 
-/// `SharedPreferences` 中保存服务器地址的键。
-const String kServerUrlPreferenceKey = 'breeze_server_url';
+export 'package:zephyr/config/client_mode/app_client_mode.dart'
+    show
+        AppClientMode,
+        AppClientSetting,
+        AppClientModeStore,
+        kAppClientModePreferenceKey,
+        kServerUrlPreferenceKey;
+
+/// 一次启动解析出的运行模式与服务器地址。
+class AppClientBoot {
+  const AppClientBoot({required this.mode, this.serverUrl = ''});
+
+  final AppClientMode mode;
+
+  /// 已规范化的服务器地址；[AppClientMode.local] 或未配置时为空串。
+  final String serverUrl;
+
+  bool get isServer => mode == AppClientMode.server;
+
+  /// 当前模式是否需要先连上 `breeze-server` 才能进入应用。
+  bool get requiresServer => isServer;
+}
 
 /// 一次引导的结果：地址 + 一次性客户端（仅用于探活）。
 class ServerEndpointResolution {
@@ -41,8 +63,7 @@ class RemoteServerUnavailable implements Exception {
 /// 读取已保存的服务器地址（空串表示没配置过）。
 Future<String> readSavedServerUrl() async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    return normalizeServerUrl(prefs.getString(kServerUrlPreferenceKey) ?? '');
+    return (await AppClientModeStore.load()).serverUrl;
   } catch (_) {
     return '';
   }
@@ -50,13 +71,29 @@ Future<String> readSavedServerUrl() async {
 
 /// 保存服务器地址（供设置页 / 设置对话框使用）。
 Future<void> saveServerUrl(String raw) async {
-  final normalized = normalizeServerUrl(raw);
-  final prefs = await SharedPreferences.getInstance();
-  if (normalized.isEmpty) {
-    await prefs.remove(kServerUrlPreferenceKey);
-    return;
+  try {
+    await AppClientModeStore.saveServerUrl(raw);
+  } catch (_) {
+    // 偏好不可写时不影响当前会话继续使用已解析的地址。
   }
-  await prefs.setString(kServerUrlPreferenceKey, normalized);
+}
+
+/// 解析本次启动的客户端模式与服务端地址。
+///
+/// - Web：模式恒为 [AppClientMode.server]，地址可能为空（交给设置页）；
+/// - 原生：读 `SharedPreferences`，默认 [AppClientMode.local]。
+Future<AppClientBoot> resolveAppClientBoot() async {
+  final setting = await AppClientModeStore.load();
+  if (isWeb) {
+    return AppClientBoot(
+      mode: AppClientMode.server,
+      serverUrl: setting.serverUrl,
+    );
+  }
+  return AppClientBoot(
+    mode: setting.mode,
+    serverUrl: setting.isServer ? setting.serverUrl : '',
+  );
 }
 
 /// 当前页面的同源地址（`http://host:port`）。
@@ -99,7 +136,13 @@ Future<ServerEndpointResolution> resolveServerEndpoint({
   for (final candidate in candidates) {
     final client =
         clientFactory?.call(candidate) ??
-        BreezeServerClient(baseUrl: candidate, requestTimeout: healthTimeout);
+        BreezeServerClient(
+          baseUrl: candidate,
+          requestTimeout: healthTimeout,
+          // 原生用 WindHttp 承载，探活也按本机代理 / TLS 设置出站。
+          httpClient: createServerHttpClient(baseUrl: candidate),
+          ownsHttpClient: true,
+        );
     final ownsClient = clientFactory == null;
     try {
       final health = await client.health();

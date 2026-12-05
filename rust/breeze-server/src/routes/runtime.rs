@@ -2,12 +2,18 @@
 //!
 //! 这些开关直接落到 `rquickjs_playground` 的全局 HTTP 客户端配置上，所有插件
 //! 请求与图片拉取都立即按新配置生效。
+//!
+//! 配置持久化在服务端 SQLite 的 `app_meta`（键 [`NETWORK_CONFIG_KEY`]），
+//! `AppState::new` 启动时读回并应用，因此重启 `breeze-server` 不会丢代理 /
+//! DoH / TLS 设置。
 
 use axum::Json;
 use axum::extract::State;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::db::Db;
+use crate::db::settings::{NETWORK_CONFIG_KEY, load_network_config, save_network_config};
 use crate::error::{ApiError, ApiResult};
 use crate::state::AppState;
 
@@ -41,15 +47,18 @@ fn default_true() -> bool {
 }
 
 /// `GET /api/v1/runtime/network`
+///
+/// 返回**当前生效**的配置（不是库里那份）：调用方看到的永远是实际行为。
 pub async fn get_network(State(_state): State<AppState>) -> ApiResult<Json<Value>> {
     Ok(Json(json!({ "network": current_network() })))
 }
 
 /// `PUT /api/v1/runtime/network`
 ///
-/// 只覆盖请求里出现的字段，方便客户端做局部开关。
+/// 只覆盖请求里出现的字段，方便客户端做局部开关；应用成功后立刻落库，
+/// 保证内存与磁盘一致（要么都改，要么都不改）。
 pub async fn put_network(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Json(patch): Json<Value>,
 ) -> ApiResult<Json<Value>> {
     let mut merged = serde_json::to_value(current_network())
@@ -68,7 +77,41 @@ pub async fn put_network(
     let config: NetworkConfig = serde_json::from_value(merged)
         .map_err(|error| ApiError::bad_request(format!("invalid network config: {error}")))?;
     apply(&config).map_err(ApiError::internal)?;
-    Ok(Json(json!({ "network": current_network() })))
+
+    // 落库的是应用后的规范化快照（代理互斥、DoH 端点去空等都已整理过）。
+    let snapshot = current_network();
+    let value = serde_json::to_value(&snapshot)
+        .map_err(|error| ApiError::internal(anyhow::Error::new(error)))?;
+    save_network_config(&state.db, &value).map_err(ApiError::internal)?;
+    Ok(Json(json!({ "network": snapshot })))
+}
+
+/// 启动时应用持久化的网络配置。
+///
+/// 库里没有记录（首次启动）或内容损坏时保持当前默认值，不阻断服务启动。
+pub fn apply_persisted_network(db: &Db) -> anyhow::Result<()> {
+    let Some(value) = load_network_config(db)? else {
+        return Ok(());
+    };
+    let config: NetworkConfig = match serde_json::from_value(value) {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::warn!("persisted network config is invalid, ignored: {error}");
+            return Ok(());
+        }
+    };
+    if let Err(error) = apply(&config) {
+        tracing::warn!("failed to apply persisted network config: {error:#}");
+        return Ok(());
+    }
+    tracing::info!(
+        key = NETWORK_CONFIG_KEY,
+        proxy = %config.proxy,
+        socks5 = %config.socks5_proxy,
+        doh = config.doh_enabled,
+        "applied persisted network config"
+    );
+    Ok(())
 }
 
 fn current_network() -> NetworkConfig {
@@ -141,5 +184,21 @@ mod tests {
         let decoded: NetworkConfig = serde_json::from_value(value).unwrap();
         assert_eq!(decoded.allow_private_network, config.allow_private_network);
         assert_eq!(decoded.requests_blocked, config.requests_blocked);
+    }
+
+    #[test]
+    fn proxy_fields_are_mutually_exclusive() {
+        let previous = rquickjs_playground::current_http_client_config();
+        let with_socks = NetworkConfig {
+            proxy: "http://127.0.0.1:7890".into(),
+            socks5_proxy: "127.0.0.1:1080".into(),
+            ..Default::default()
+        };
+        apply(&with_socks).unwrap();
+        let snapshot = current_network();
+        assert_eq!(snapshot.socks5_proxy, "127.0.0.1:1080");
+        assert!(snapshot.proxy.is_empty());
+        let _ = rquickjs_playground::configure_http_client(previous);
+        let _ = rquickjs_playground::set_http_requests_blocked(false);
     }
 }

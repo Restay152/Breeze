@@ -100,7 +100,11 @@ filename*=UTF-8''<百分号编码原名>`。漫画标题常是中文，只给 `f
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/v1/runtime/network` | 当前代理 / DoH / TLS / 内网放行 / 请求阻断 |
-| PUT | `/api/v1/runtime/network` | 局部覆盖，只改请求里出现的字段 |
+| PUT | `/api/v1/runtime/network` | 局部覆盖，只改请求里出现的字段；立刻落库 |
+
+配置持久化在服务端 SQLite 的 `app_meta`（键 `server.network_config`），
+`AppState::new` 启动时读回并应用，所以重启 `breeze-server` 不会丢代理 / DoH /
+TLS 设置。写入顺序是「先应用到全局 HTTP 客户端，成功后再落库」。
 
 ```json
 {
