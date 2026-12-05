@@ -114,4 +114,25 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets('GlobalSettingPage 在非开发模式下隐藏 C/S 与远程下载入口', (tester) async {
+    await LocaleSettings.setLocale(AppLocale.zhCn);
+    final cubit = _TestGlobalSettingCubit();
+
+    await tester.pumpWidget(
+      BlocProvider<GlobalSettingCubit>.value(
+        value: cubit,
+        child: MaterialApp(
+          theme: ThemeData.light(useMaterial3: true),
+          home: const GlobalSettingPage(showServerEntriesOverride: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(t.settings.sectionRemoteDownload), findsNothing);
+    expect(find.text(t.settings.clientModeTitle), findsNothing);
+    expect(find.text(t.settings.serverUrl), findsNothing);
+    expect(find.text(t.settings.downloadTarget), findsNothing);
+  });
 }

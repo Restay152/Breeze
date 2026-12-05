@@ -44,6 +44,16 @@ AppClientMode resolveAppClientMode({
   required AppClientMode stored,
 }) => isWeb ? AppClientMode.server : stored;
 
+/// 判断设置页是否应该展示 C/S 模式与服务端下载入口。
+///
+/// 原生非开发模式（release / profile）暂不对普通用户开放 C/S 入口；
+/// 开发模式（`kDebugMode`）、Web 端自身以及已经处于服务端模式时保留入口。
+bool shouldExposeClientServerEntry({
+  required bool isDebug,
+  required bool isWeb,
+  required bool isServerMode,
+}) => isDebug || isWeb || isServerMode;
+
 /// 一份已解析的本地配置。
 class AppClientSetting {
   const AppClientSetting({

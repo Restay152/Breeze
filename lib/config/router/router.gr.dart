@@ -957,18 +957,58 @@ class FullRouteImageRouteArgs {
 
 /// generated route for
 /// [_i27.GlobalSettingPage]
-class GlobalSettingRoute extends _i49.PageRouteInfo<void> {
-  const GlobalSettingRoute({List<_i49.PageRouteInfo>? children})
-    : super(GlobalSettingRoute.name, initialChildren: children);
+class GlobalSettingRoute extends _i49.PageRouteInfo<GlobalSettingRouteArgs> {
+  GlobalSettingRoute({
+    _i55.Key? key,
+    bool? showServerEntriesOverride,
+    List<_i49.PageRouteInfo>? children,
+  }) : super(
+         GlobalSettingRoute.name,
+         args: GlobalSettingRouteArgs(
+           key: key,
+           showServerEntriesOverride: showServerEntriesOverride,
+         ),
+         initialChildren: children,
+       );
 
   static const String name = 'GlobalSettingRoute';
 
   static _i49.PageInfo page = _i49.PageInfo(
     name,
     builder: (data) {
-      return const _i27.GlobalSettingPage();
+      final args = data.argsAs<GlobalSettingRouteArgs>(
+        orElse: () => const GlobalSettingRouteArgs(),
+      );
+      return _i27.GlobalSettingPage(
+        key: args.key,
+        showServerEntriesOverride: args.showServerEntriesOverride,
+      );
     },
   );
+}
+
+class GlobalSettingRouteArgs {
+  const GlobalSettingRouteArgs({this.key, this.showServerEntriesOverride});
+
+  final _i55.Key? key;
+
+  final bool? showServerEntriesOverride;
+
+  @override
+  String toString() {
+    return 'GlobalSettingRouteArgs{key: $key, showServerEntriesOverride: $showServerEntriesOverride}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! GlobalSettingRouteArgs) return false;
+    return key == other.key &&
+        showServerEntriesOverride == other.showServerEntriesOverride;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ showServerEntriesOverride.hashCode;
 }
 
 /// generated route for

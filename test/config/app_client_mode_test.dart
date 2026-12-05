@@ -38,6 +38,43 @@ void main() {
     });
   });
 
+  group('shouldExposeClientServerEntry', () {
+    test('原生非开发模式默认隐藏，开发模式、Web 与已处服务端模式保留', () {
+      expect(
+        shouldExposeClientServerEntry(
+          isDebug: false,
+          isWeb: false,
+          isServerMode: false,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldExposeClientServerEntry(
+          isDebug: true,
+          isWeb: false,
+          isServerMode: false,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldExposeClientServerEntry(
+          isDebug: false,
+          isWeb: true,
+          isServerMode: false,
+        ),
+        isTrue,
+      );
+      expect(
+        shouldExposeClientServerEntry(
+          isDebug: false,
+          isWeb: false,
+          isServerMode: true,
+        ),
+        isTrue,
+      );
+    });
+  });
+
   group('AppClientMode 存储值', () {
     test('只把 server 读成服务端模式，其余一律 local', () {
       expect(AppClientMode.fromStorage('server'), AppClientMode.server);

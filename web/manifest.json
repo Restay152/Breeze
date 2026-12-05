@@ -1,11 +1,11 @@
 {
-    "name": "zephyr",
-    "short_name": "zephyr",
+    "name": "Breeze",
+    "short_name": "Breeze",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#E33636",
+    "theme_color": "#E33636",
+    "description": "Breeze 跨平台漫画阅读器",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
