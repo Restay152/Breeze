@@ -6,6 +6,7 @@ import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/comic_info/cubit/episode_download_status_cubit.dart';
 import 'package:zephyr/page/comic_info/cubit/episode_selection_cubit.dart';
+import 'package:zephyr/page/comic_info/widgets/chapter_download_picker.dart';
 import 'package:zephyr/page/download/adapters/download_chapter_adapter.dart';
 import 'package:zephyr/page/download/models/download_chapter.dart';
 import 'package:zephyr/service/download/download_delete_service.dart'
@@ -39,6 +40,10 @@ class EpisodeDownloadController {
   String _comicTitle = '';
   bool _allowDownload = true;
 
+  /// 封面元数据：随任务一起下发，任务列表/下载完成时无需再拉详情。
+  String _coverUrl = '';
+  String _coverPath = '';
+
   StreamSubscription? _recordSubscription;
   StreamSubscription? _taskSubscription;
   StreamSubscription? _serverTaskSubscription;
@@ -59,17 +64,23 @@ class EpisodeDownloadController {
     required String comicId,
     required String comicTitle,
     required bool allowDownload,
+    String coverUrl = '',
+    String coverPath = '',
   }) {
     if (_from == from.trim() &&
         _comicId == comicId.trim() &&
         _comicTitle == comicTitle &&
-        _allowDownload == allowDownload) {
+        _allowDownload == allowDownload &&
+        _coverUrl == coverUrl &&
+        _coverPath == coverPath) {
       return;
     }
     _from = from.trim();
     _comicId = comicId.trim();
     _comicTitle = comicTitle;
     _allowDownload = allowDownload;
+    _coverUrl = coverUrl;
+    _coverPath = coverPath;
     // attach 在 _EpisodeBoard 的 initState/didUpdateWidget 里调用，
     // 这里同步算初值后 emit 一次；后续变化由订阅回调异步 emit。
     _resubscribe();
@@ -143,35 +154,8 @@ class EpisodeDownloadController {
     return tasks.where((task) => task.comicId.trim() == comicId).toList();
   }
 
-  Map<String, ChapterTaskSnap> _buildTaskSnaps(List<DownloadTask> tasks) {
-    final snaps = <String, ChapterTaskSnap>{};
-    for (final task in tasks) {
-      if (task.isCompleted) continue;
-      DownloadTaskJson? payload;
-      try {
-        payload = task.taskInfo;
-      } catch (_) {
-        continue;
-      }
-      if (payload == null || payload.from.trim() != _from) continue;
-      final key = payload.chapterKey;
-      if (key.isEmpty || snaps.containsKey(key)) continue;
-      double? progress;
-      if (payload.totalImages > 0) {
-        progress =
-            (payload.completedImages.clamp(0, payload.totalImages) /
-                    payload.totalImages)
-                .clamp(0.0, 1.0)
-                .toDouble();
-      }
-      snaps[key] = ChapterTaskSnap(
-        isDownloading: task.isDownloading,
-        isFailed: payload.stateCode == 'failed',
-        progress: progress,
-      );
-    }
-    return snaps;
-  }
+  Map<String, ChapterTaskSnap> _buildTaskSnaps(List<DownloadTask> tasks) =>
+      buildChapterTaskSnaps(tasks, from: _from, comicId: _comicId);
 
   bool isDownloaded(DownloadChapter chapter) =>
       statusCubit.state.isDownloaded(chapter);
@@ -230,21 +214,18 @@ class EpisodeDownloadController {
 
   // ---------- 动作 ----------
 
-  DownloadTaskJson _buildTask(DownloadChapter chapter) {
-    return DownloadTaskJson(
+  DownloadTaskJson _buildTask(
+    DownloadChapter chapter, {
+    List<String> targetFolderPaths = const <String>[],
+  }) {
+    return buildChapterDownloadTask(
       from: _from,
       comicId: _comicId,
       comicName: _comicTitle,
-      chapterRef: DownloadChapterTaskRef(
-        chapterId: chapter.id,
-        requestId: chapter.effectiveRequestId,
-        storageChapterId: chapter.effectiveStorageId,
-        logicalKey: chapter.id,
-        title: chapter.displayName,
-        groupTitle: chapter.groupTitle,
-        order: chapter.order,
-        extern: Map<String, dynamic>.from(chapter.extern),
-      ),
+      chapter: chapter,
+      coverUrl: _coverUrl,
+      coverPath: _coverPath,
+      targetFolderPaths: targetFolderPaths,
     );
   }
 
@@ -285,17 +266,35 @@ class EpisodeDownloadController {
     }
   }
 
+  /// 批量下载选中章节。
+  ///
+  /// [targetFolderPaths] 为 null 时按当前下载模式先问一次目标文件夹
+  /// （只有本地下载才会弹窗，服务器模式直接返回「未指定」）。
   Future<void> downloadChapters(
     BuildContext context,
-    List<DownloadChapter> chapters,
-  ) async {
+    List<DownloadChapter> chapters, {
+    List<String>? targetFolderPaths,
+  }) async {
     final targets = downloadableOf(chapters);
     if (targets.isEmpty) {
       showInfoToast(t.download.selectChaptersPrompt);
       return;
     }
+    var folderPaths = targetFolderPaths;
+    if (folderPaths == null) {
+      final target = await showDownloadTargetFolderPicker(
+        context,
+        from: _from,
+        comicId: _comicId,
+      );
+      if (target.cancelled) return;
+      folderPaths = target.taskFolderPaths;
+    }
     try {
-      await startDownloadTasks(targets.map(_buildTask).toList());
+      await startDownloadTasks([
+        for (final chapter in targets)
+          _buildTask(chapter, targetFolderPaths: folderPaths),
+      ]);
       if (context.mounted) {
         showInfoToast(t.download.taskStarted);
       }
@@ -303,6 +302,29 @@ class EpisodeDownloadController {
       logger.e('多选下载启动失败', error: e);
       if (context.mounted) showErrorToast(e.toString());
     }
+  }
+
+  /// 「下载章节」入口：章节多选 -> 目标文件夹 -> 入队。
+  ///
+  /// 与 [downloadChapters] 的区别是它不依赖长按多选，直接把整本目录交给
+  /// 选择器，用户可全选、按组选、切正倒序。
+  Future<bool> pickChaptersAndDownload(
+    BuildContext context,
+    List<DownloadChapter> chapters, {
+    bool descending = false,
+  }) async {
+    return runComicChapterDownloadFlow(
+      context,
+      from: _from,
+      comicId: _comicId,
+      comicName: _comicTitle,
+      chapters: chapters,
+      status: statusCubit.state,
+      statusCubit: statusCubit,
+      coverUrl: _coverUrl,
+      coverPath: _coverPath,
+      descending: descending,
+    );
   }
 
   Future<void> cancelChapter(

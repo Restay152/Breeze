@@ -1,13 +1,16 @@
 import 'package:auto_route/annotations.dart';
-import 'package:material_ui/material_ui.dart' hide Page;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart' hide Page;
+import 'package:zephyr/i18n/strings.g.dart';
+import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/donwload_task/bloc/dowload_task_bloc.dart';
-import 'package:zephyr/i18n/strings.g.dart';
+import 'package:zephyr/page/donwload_task/models/download_task_group.dart';
 import 'package:zephyr/service/download/download_task_progress.dart';
+import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/ui/ui.dart';
+import 'package:zephyr/widgets/comic_simplify_entry/cover.dart';
 import 'package:zephyr/widgets/toast.dart';
-import 'package:zephyr/main.dart';
 
 @RoutePage()
 class DownloadTaskPage extends StatelessWidget {
@@ -22,8 +25,26 @@ class DownloadTaskPage extends StatelessWidget {
   }
 }
 
-class _DownloadTaskView extends StatelessWidget {
+class _DownloadTaskView extends StatefulWidget {
   const _DownloadTaskView();
+
+  @override
+  State<_DownloadTaskView> createState() => _DownloadTaskViewState();
+}
+
+class _DownloadTaskViewState extends State<_DownloadTaskView> {
+  /// 展开状态按 groupKey 存，与任务列表刷新解耦：进度 tick 重建卡片时
+  /// 用户展开过的组不会被收起。
+  final Map<String, bool> _expanded = <String, bool>{};
+
+  bool _isExpanded(String groupKey, {required bool fallback}) =>
+      _expanded[groupKey] ?? fallback;
+
+  void _toggle(String groupKey, {required bool fallback}) {
+    setState(() {
+      _expanded[groupKey] = !_isExpanded(groupKey, fallback: fallback);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,69 +70,28 @@ class _DownloadTaskView extends StatelessWidget {
                   ),
                 );
               }
-
-              final downloadingTasks = tasks
-                  .where((t) => t.isDownloading)
-                  .toList();
-              final pendingTasks = tasks
-                  .where((t) => !t.isDownloading)
-                  .toList();
-
+              final groups = groupDownloadTasks(tasks);
               return CustomScrollView(
                 slivers: [
-                  if (downloadingTasks.isNotEmpty) ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                        child: CalmSectionHeader(
-                          title: t.download.downloading,
-                          countText: '${downloadingTasks.length}',
-                        ),
+                  if (groups.downloadingGroups.isNotEmpty)
+                    ..._buildSection(
+                      context,
+                      title: t.download.downloading,
+                      countText: '${groups.downloadingGroups.length}',
+                      groups: groups.downloadingGroups,
+                      defaultExpanded: true,
+                    ),
+                  if (groups.pendingGroups.isNotEmpty)
+                    ..._buildSection(
+                      context,
+                      title: t.download.pending(
+                        count: groups.pendingGroups.length,
                       ),
+                      countText: null,
+                      groups: groups.pendingGroups,
+                      defaultExpanded: false,
+                      dimHeader: true,
                     ),
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final task = downloadingTasks[index];
-                        return _DownloadingTaskTile(
-                          key: ValueKey(task.id),
-                          task: task,
-                        );
-                      }, childCount: downloadingTasks.length),
-                    ),
-                  ],
-                  if (pendingTasks.isNotEmpty) ...[
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 4),
-                        child: CalmSectionHeader(
-                          title: t.download.pending(count: pendingTasks.length),
-                          accentColor: context.calm.text3,
-                        ),
-                      ),
-                    ),
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final task = pendingTasks[index];
-                        return _PendingTaskTile(
-                          key: ValueKey(task.id),
-                          task: task,
-                          onRetry: task.taskInfo?.stateCode == 'failed'
-                              ? () {
-                                  context.read<DowloadTaskBloc>().add(
-                                    DowloadTaskEvent.taskRetried(task.id),
-                                  );
-                                }
-                              : null,
-                          onDelete: () {
-                            context.read<DowloadTaskBloc>().add(
-                              DowloadTaskEvent.taskDeleted(task.id),
-                            );
-                            showInfoToast(t.download.taskDeleted);
-                          },
-                        );
-                      }, childCount: pendingTasks.length),
-                    ),
-                  ],
                   const SliverToBoxAdapter(child: SizedBox(height: 24)),
                 ],
               );
@@ -121,108 +101,111 @@ class _DownloadTaskView extends StatelessWidget {
       ),
     );
   }
+
+  List<Widget> _buildSection(
+    BuildContext context, {
+    required String title,
+    required String? countText,
+    required List<DownloadTaskGroup> groups,
+    required bool defaultExpanded,
+    bool dimHeader = false,
+  }) {
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: CalmSectionHeader(
+            title: title,
+            countText: countText,
+            accentColor: dimHeader ? context.calm.text3 : null,
+          ),
+        ),
+      ),
+      SliverList(
+        delegate: SliverChildBuilderDelegate((context, index) {
+          final group = groups[index];
+          return _ComicDownloadGroupCard(
+            key: ValueKey(group.groupKey),
+            group: group,
+            expanded: _isExpanded(group.groupKey, fallback: defaultExpanded),
+            onToggle: () => _toggle(group.groupKey, fallback: defaultExpanded),
+          );
+        }, childCount: groups.length),
+      ),
+    ];
+  }
 }
 
-class _DownloadingTaskTile extends StatelessWidget {
-  final DownloadTask task;
+/// 单本漫画的下载分组卡片：头部概览 + 可展开的章节明细。
+class _ComicDownloadGroupCard extends StatelessWidget {
+  const _ComicDownloadGroupCard({
+    super.key,
+    required this.group,
+    required this.expanded,
+    required this.onToggle,
+  });
 
-  const _DownloadingTaskTile({required super.key, required this.task});
+  final DownloadTaskGroup group;
+  final bool expanded;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
-    final payload = task.taskInfo;
-    final progress = payload == null
-        ? null
-        : downloadTaskPayloadProgressFraction(payload);
-    final progressMessage = payload == null
-        ? ''
-        : downloadTaskPayloadProgressMessage(payload);
-    // 任务状态和 checkpoint 进度是分开写入的。下载中只显示结构化进度，
-    // 避免两次数据库更新之间蓝色状态文字短暂出现造成闪烁。
-    final statusMessage = progressMessage.isEmpty ? task.status : '';
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 5, 16, 5),
       child: CalmCard(
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              width: m.isMobile ? 36 : 32,
-              height: m.isMobile ? 36 : 32,
-              decoration: BoxDecoration(
-                color: c.accentSoft,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: SizedBox(
-                width: m.isMobile ? 18 : 15,
-                height: m.isMobile ? 18 : 15,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  strokeCap: StrokeCap.round,
-                  value: progress,
-                  valueColor: AlwaysStoppedAnimation<Color>(c.accent),
-                  backgroundColor: c.accent.withValues(alpha: 0.18),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+            // 整块头部都可点：手机上比只点右侧箭头好按。
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: onToggle,
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _taskTitle(context, task),
-                  if (statusMessage.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      statusMessage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textHeightBehavior: kCalmTextHeightBehavior,
-                      strutStyle: calmStrut(m.caption),
-                      style: TextStyle(
-                        fontSize: m.caption,
-                        color: c.accent,
-                        height: 1.2,
-                        leadingDistribution: TextLeadingDistribution.even,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                  _GroupCover(group: group),
+                  const SizedBox(width: 10),
+                  Expanded(child: _buildHeader(context)),
+                  const SizedBox(width: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: AnimatedRotation(
+                      turns: expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        size: m.isMobile ? 22 : 19,
+                        color: c.text3,
                       ),
                     ),
-                  ],
-                  if (progressMessage.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      progressMessage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textHeightBehavior: kCalmTextHeightBehavior,
-                      strutStyle: calmStrut(m.caption),
-                      style: TextStyle(
-                        fontSize: m.caption,
-                        color: c.text2,
-                        height: 1.2,
-                        leadingDistribution: TextLeadingDistribution.even,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                  if (progress != null) ...[
-                    const SizedBox(height: 7),
-                    CalmProgressBar(value: progress, height: 4),
-                  ],
+                  ),
                 ],
               ),
             ),
-            const SizedBox(width: 6),
-            CalmIconButton(
-              icon: Icons.close_rounded,
-              tooltip: t.download.cancelTask,
-              onPressed: () => _confirmCancel(context),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: expanded
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 8),
+                        CalmDivider(),
+                        const SizedBox(height: 2),
+                        for (final task in group.tasks)
+                          _ChapterTaskRow(
+                            key: ValueKey('task-${task.id}'),
+                            task: task,
+                          ),
+                      ],
+                    )
+                  : const SizedBox(width: double.infinity),
             ),
           ],
         ),
@@ -230,15 +213,417 @@ class _DownloadingTaskTile extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmCancel(BuildContext context) async {
+  Widget _buildHeader(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    final active = group.activeTask;
+    final payload = active == null ? null : readTaskPayload(active);
+    final progressMessage = payload == null
+        ? ''
+        : downloadTaskPayloadProgressMessage(payload);
+    final statusMessage = progressMessage.isNotEmpty
+        ? progressMessage
+        : (active?.status ?? '');
+    final (badgeLabel, badgeTone) = _badgeOf();
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          group.comicName.trim().isEmpty ? group.comicId : group.comicName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textHeightBehavior: kCalmTextHeightBehavior,
+          strutStyle: calmStrut(m.bodyLarge),
+          style: TextStyle(
+            fontSize: m.bodyLarge,
+            fontWeight: FontWeight.w600,
+            color: c.text,
+            height: 1.25,
+            leadingDistribution: TextLeadingDistribution.even,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            CalmBadge(label: badgeLabel, tone: badgeTone),
+            Text(
+              t.download.groupChapterCount(count: group.chapterCount),
+              textHeightBehavior: kCalmTextHeightBehavior,
+              strutStyle: calmStrut(m.caption),
+              style: TextStyle(
+                fontSize: m.caption,
+                color: c.text3,
+                height: 1.2,
+                leadingDistribution: TextLeadingDistribution.even,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            if (group.failedCount > 0)
+              CalmBadge(
+                label: t.download.groupFailedCount(count: group.failedCount),
+                tone: CalmBadgeTone.danger,
+              ),
+          ],
+        ),
+        if (statusMessage.isNotEmpty) ...[
+          const SizedBox(height: 3),
+          Text(
+            statusMessage,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textHeightBehavior: kCalmTextHeightBehavior,
+            strutStyle: calmStrut(m.caption),
+            style: TextStyle(
+              fontSize: m.caption,
+              color: c.text2,
+              height: 1.2,
+              leadingDistribution: TextLeadingDistribution.even,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+        if (group.overallProgress != null || group.hasDownloading) ...[
+          const SizedBox(height: 7),
+          CalmProgressBar(value: group.overallProgress, height: 4),
+        ],
+      ],
+    );
+  }
+
+  (String, CalmBadgeTone) _badgeOf() {
+    if (group.hasDownloading) {
+      return (t.download.downloading, CalmBadgeTone.tonal);
+    }
+    if (group.allFailed) {
+      return (t.download.failed, CalmBadgeTone.danger);
+    }
+    return (t.download.statusWaiting, CalmBadgeTone.warning);
+  }
+}
+
+/// 分组封面：先用任务 payload 里的封面，缺失时回落到本地库轻量查询。
+class _GroupCover extends StatefulWidget {
+  const _GroupCover({required this.group});
+
+  final DownloadTaskGroup group;
+
+  @override
+  State<_GroupCover> createState() => _GroupCoverState();
+}
+
+class _GroupCoverState extends State<_GroupCover> {
+  /// groupKey -> 库里查到的 (url, path)（null 表示查过但没有，用占位图）。
+  static final Map<String, ({String url, String path})?> _coverCache =
+      <String, ({String url, String path})?>{};
+
+  String _coverUrl = '';
+  String _coverPath = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _syncFromGroup();
+  }
+
+  @override
+  void didUpdateWidget(covariant _GroupCover oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.group.groupKey != widget.group.groupKey ||
+        oldWidget.group.coverUrl != widget.group.coverUrl ||
+        oldWidget.group.coverPath != widget.group.coverPath) {
+      _syncFromGroup();
+    }
+  }
+
+  void _syncFromGroup() {
+    final url = widget.group.coverUrl.trim();
+    final path = widget.group.coverPath.trim();
+    if (url.isNotEmpty || path.isNotEmpty) {
+      _coverUrl = url;
+      _coverPath = path;
+      return;
+    }
+    _coverUrl = '';
+    _coverPath = '';
+    _resolveFromDatabase();
+  }
+
+  Future<void> _resolveFromDatabase() async {
+    final key = widget.group.groupKey;
+    if (_coverCache.containsKey(key)) {
+      final cached = _coverCache[key];
+      if (cached != null && mounted) {
+        setState(() {
+          _coverUrl = cached.url;
+          _coverPath = cached.path;
+        });
+      }
+      return;
+    }
+    ({String url, String path})? resolved;
+    try {
+      // 下载表只读轻量书架投影，避免把大 JSON（chapters/detailJson）拉进 UI isolate。
+      final downloadRows = await database.downloads.getShelfByKeys([key]);
+      if (downloadRows.isNotEmpty) {
+        final cover = downloadRows.first.cover;
+        final u = cover.url.trim();
+        final p = cover.path.trim();
+        if (u.isNotEmpty || p.isNotEmpty) resolved = (url: u, path: p);
+      }
+      if (resolved == null) {
+        final fav = await database.favorites.getByKey(key);
+        if (fav != null) {
+          final u = fav.cover.url.trim();
+          final p = fav.cover.path.trim();
+          if (u.isNotEmpty || p.isNotEmpty) resolved = (url: u, path: p);
+        }
+      }
+      if (resolved == null) {
+        final hist = await database.histories.getByKey(key);
+        if (hist != null) {
+          final u = hist.cover.url.trim();
+          final p = hist.cover.path.trim();
+          if (u.isNotEmpty || p.isNotEmpty) resolved = (url: u, path: p);
+        }
+      }
+    } catch (e, st) {
+      logger.w('下载任务封面回落查询失败: $key', error: e, stackTrace: st);
+      resolved = null;
+    }
+    _coverCache[key] = resolved;
+    if (!mounted || resolved == null || widget.group.groupKey != key) return;
+    setState(() {
+      _coverUrl = resolved!.url;
+      _coverPath = resolved.path;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    final width = m.isMobile ? 48.0 : 52.0;
+    final height = m.isMobile ? 64.0 : 70.0;
+    final radius = BorderRadius.circular(8);
+    final hasCover = _coverUrl.isNotEmpty || _coverPath.isNotEmpty;
+    return ClipRRect(
+      borderRadius: radius,
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: !hasCover
+            ? Container(
+                decoration: BoxDecoration(
+                  color: c.surface2,
+                  borderRadius: radius,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.auto_stories_outlined,
+                  size: m.isMobile ? 22 : 20,
+                  color: c.text3,
+                ),
+              )
+            : CoverWidget(
+                fileServer: _coverUrl,
+                path: _coverPath,
+                id: widget.group.comicId,
+                pictureType: PictureType.cover,
+                from: widget.group.from,
+                roundedCorner: false,
+                width: width,
+                height: height,
+              ),
+      ),
+    );
+  }
+}
+
+/// 单章节任务行：状态图标 + 标题 + 进度/失败详情 + 行内操作。
+class _ChapterTaskRow extends StatelessWidget {
+  const _ChapterTaskRow({super.key, required this.task});
+
+  final DownloadTask task;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    final payload = readTaskPayload(task);
+    final progress = payload == null
+        ? null
+        : downloadTaskPayloadProgressFraction(payload);
+    final progressMessage = payload == null
+        ? ''
+        : downloadTaskPayloadProgressMessage(payload);
+    final failed = payload?.stateCode == 'failed';
+    final failureMessage = failed
+        ? (payload?.lastErrorMessage.trim() ?? '')
+        : '';
+    final chapterTitle = payload?.chapterRef.title.trim() ?? '';
+    final statusMessage = progressMessage.isNotEmpty
+        ? progressMessage
+        : task.status;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: task.isDownloading
+                ? SizedBox.square(
+                    dimension: m.isMobile ? 16 : 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      strokeCap: StrokeCap.round,
+                      value: progress,
+                      valueColor: AlwaysStoppedAnimation<Color>(c.accent),
+                      backgroundColor: c.accent.withValues(alpha: 0.18),
+                    ),
+                  )
+                : Icon(
+                    _statusIcon(),
+                    size: m.isMobile ? 18 : 16,
+                    color: _statusColor(c),
+                  ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  chapterTitle.isEmpty ? task.comicName : chapterTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textHeightBehavior: kCalmTextHeightBehavior,
+                  strutStyle: calmStrut(m.bodyCompact),
+                  style: TextStyle(
+                    fontSize: m.bodyCompact,
+                    fontWeight: FontWeight.w500,
+                    color: failed ? c.danger : c.text,
+                    height: 1.25,
+                    leadingDistribution: TextLeadingDistribution.even,
+                  ),
+                ),
+                if (statusMessage.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    statusMessage,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textHeightBehavior: kCalmTextHeightBehavior,
+                    strutStyle: calmStrut(m.caption),
+                    style: TextStyle(
+                      fontSize: m.caption,
+                      color: failed ? c.danger : c.text3,
+                      height: 1.2,
+                      leadingDistribution: TextLeadingDistribution.even,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+                if (failureMessage.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () =>
+                          _showDownloadFailureDetails(context, failureMessage),
+                      child: Text(
+                        failureMessage,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: m.caption,
+                          color: c.danger,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (progress != null) ...[
+                  const SizedBox(height: 5),
+                  CalmProgressBar(value: progress, height: 3),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          if (task.isDownloading)
+            CalmIconButton(
+              icon: Icons.close_rounded,
+              tooltip: t.download.cancelTask,
+              size: m.isMobile ? 30 : 26,
+              iconSize: m.isMobile ? 16 : 14,
+              onPressed: () => _confirmCancelChapter(context),
+            )
+          else ...[
+            if (failed)
+              CalmIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: t.common.retry,
+                size: m.isMobile ? 30 : 26,
+                iconSize: m.isMobile ? 16 : 14,
+                onPressed: () => context.read<DowloadTaskBloc>().add(
+                  DowloadTaskEvent.taskRetried(task.id),
+                ),
+              ),
+            CalmIconButton(
+              icon: Icons.delete_outline_rounded,
+              tooltip: t.common.delete,
+              size: m.isMobile ? 30 : 26,
+              iconSize: m.isMobile ? 16 : 14,
+              onPressed: () {
+                context.read<DowloadTaskBloc>().add(
+                  DowloadTaskEvent.taskDeleted(task.id),
+                );
+                showInfoToast(t.download.taskDeleted);
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  IconData _statusIcon() {
+    if (task.isDownloading) return Icons.downloading_rounded;
+    final payload = readTaskPayload(task);
+    if (payload?.stateCode == 'failed') return Icons.error_outline_rounded;
+    return Icons.hourglass_empty_rounded;
+  }
+
+  Color _statusColor(CalmColors c) {
+    if (task.isDownloading) return c.accent;
+    final payload = readTaskPayload(task);
+    if (payload?.stateCode == 'failed') return c.danger;
+    return c.warning;
+  }
+
+  Future<void> _confirmCancelChapter(BuildContext context) async {
     final bloc = context.read<DowloadTaskBloc>();
+    final chapterTitle = readTaskPayload(task)?.chapterRef.title.trim() ?? '';
+    final targetLabel = chapterTitle.isEmpty
+        ? task.comicName
+        : '${task.comicName} $chapterTitle';
     final confirmed = await showCalmDialog<bool>(
       context,
       title: t.download.cancelTask,
       icon: Icons.cancel_outlined,
       tone: CalmTone.danger,
       bodyBuilder: (dialogContext) => Text(
-        t.download.cancelTaskConfirm(comicName: task.comicName),
+        t.download.cancelTaskConfirm(comicName: targetLabel),
         style: TextStyle(
           fontSize: dialogContext.calmMetrics.body,
           color: dialogContext.calm.text2,
@@ -259,188 +644,9 @@ class _DownloadingTaskTile extends StatelessWidget {
       ],
     );
     if (confirmed == true) {
-      bloc.add(const DowloadTaskEvent.cancelCurrentTask());
+      bloc.add(DowloadTaskEvent.taskCancelled(task.id));
     }
   }
-}
-
-class _PendingTaskTile extends StatelessWidget {
-  final DownloadTask task;
-  final VoidCallback? onRetry;
-  final VoidCallback onDelete;
-
-  const _PendingTaskTile({
-    required super.key,
-    required this.task,
-    this.onRetry,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.calm;
-    final m = context.calmMetrics;
-    final payload = task.taskInfo;
-    final progressMessage = payload == null
-        ? ''
-        : downloadTaskPayloadProgressMessage(payload);
-    final statusMessage = task.status == progressMessage ? '' : task.status;
-    final failed = payload?.stateCode == 'failed';
-    final failureMessage = failed ? payload?.lastErrorMessage.trim() ?? '' : '';
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 5, 16, 5),
-      child: CalmCard(
-        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: m.isMobile ? 36 : 32,
-              height: m.isMobile ? 36 : 32,
-              decoration: BoxDecoration(
-                color: failed ? c.dangerSoft : c.warningSoft,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                failed
-                    ? Icons.error_outline_rounded
-                    : Icons.hourglass_empty_rounded,
-                size: m.isMobile ? 20 : 16,
-                color: failed ? c.danger : c.warning,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _taskTitle(context, task),
-                  if (statusMessage.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      statusMessage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textHeightBehavior: kCalmTextHeightBehavior,
-                      strutStyle: calmStrut(m.caption),
-                      style: TextStyle(
-                        fontSize: m.caption,
-                        color: c.text3,
-                        height: 1.2,
-                        leadingDistribution: TextLeadingDistribution.even,
-                      ),
-                    ),
-                  ],
-                  if (progressMessage.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      progressMessage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textHeightBehavior: kCalmTextHeightBehavior,
-                      strutStyle: calmStrut(m.caption),
-                      style: TextStyle(
-                        fontSize: m.caption,
-                        color: c.text2,
-                        height: 1.2,
-                        leadingDistribution: TextLeadingDistribution.even,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                  if (failureMessage.isNotEmpty) ...[
-                    const SizedBox(height: 5),
-                    MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _showDownloadFailureDetails(
-                          context,
-                          failureMessage,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CalmBadge(
-                              label: t.common.detail,
-                              tone: CalmBadgeTone.danger,
-                              icon: Icons.info_outline_rounded,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                failureMessage,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: m.caption,
-                                  color: c.danger,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            if (onRetry != null)
-              CalmIconButton(
-                icon: Icons.refresh_rounded,
-                tooltip: t.common.retry,
-                onPressed: onRetry,
-              ),
-            const SizedBox(width: 4),
-            CalmIconButton(
-              icon: Icons.delete_outline_rounded,
-              tooltip: t.common.delete,
-              onPressed: onDelete,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 单行任务标题：漫画名 + 章节名（宽度不足时省略，不再撑高整张卡片）。
-Widget _taskTitle(BuildContext context, DownloadTask task) {
-  final c = context.calm;
-  final m = context.calmMetrics;
-  return Text(
-    _chapterTaskTitle(task),
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    textHeightBehavior: kCalmTextHeightBehavior,
-    strutStyle: calmStrut(m.bodyLarge),
-    style: TextStyle(
-      fontSize: m.bodyLarge,
-      fontWeight: FontWeight.w600,
-      color: c.text,
-      height: 1.25,
-      leadingDistribution: TextLeadingDistribution.even,
-    ),
-  );
-}
-
-/// 单章节任务标题：漫画名 + 章节名（老任务无章节名时只显示漫画名）。
-String _chapterTaskTitle(DownloadTask task) {
-  String? chapterTitle;
-  try {
-    chapterTitle = task.taskInfo?.chapterRef.title.trim();
-  } catch (e, st) {
-    logger.e(e, stackTrace: st);
-    chapterTitle = null;
-  }
-  if (chapterTitle == null || chapterTitle.isEmpty) return task.comicName;
-  return '${task.comicName} $chapterTitle';
 }
 
 void _showDownloadFailureDetails(BuildContext context, String message) {

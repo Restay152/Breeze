@@ -260,6 +260,12 @@ class ComicSimplifyEntry extends StatelessWidget {
   final String? collectionTargetName;
   final bool detailed;
 
+  /// 一键下载入口（目前只给收藏页用）。
+  ///
+  /// 单本下载要选章节 + 选目标文件夹，卡片上只留一个轻量触发点，
+  /// 真正的流程由调用方在收藏页内完成，不跳详情页。
+  final VoidCallback? onDownload;
+
   const ComicSimplifyEntry({
     super.key,
     required this.info,
@@ -278,6 +284,7 @@ class ComicSimplifyEntry extends StatelessWidget {
     this.detailed = false,
     this.collectionTargetId,
     this.collectionTargetName,
+    this.onDownload,
   });
 
   @override
@@ -340,6 +347,7 @@ class ComicSimplifyEntry extends StatelessWidget {
         selectionMode: selectionMode,
         isHighlighted: isHighlighted,
         showFavoriteBadge: type != ComicEntryType.favorite,
+        onDownload: selectionMode ? null : onDownload,
       ),
     );
   }
@@ -638,6 +646,7 @@ class _DetailedRowBody extends StatelessWidget {
     required this.selectionMode,
     this.isHighlighted = false,
     this.showFavoriteBadge = true,
+    this.onDownload,
   });
 
   final ComicSimplifyEntryInfo info;
@@ -646,6 +655,7 @@ class _DetailedRowBody extends StatelessWidget {
   final bool selectionMode;
   final bool isHighlighted;
   final bool showFavoriteBadge;
+  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) {
@@ -752,6 +762,14 @@ class _DetailedRowBody extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onDownload != null) ...[
+                const SizedBox(width: 6),
+                CalmIconButton(
+                  icon: Icons.download_outlined,
+                  tooltip: t.download.downloadChapters,
+                  onPressed: onDownload,
+                ),
+              ],
             ],
           ),
         ),

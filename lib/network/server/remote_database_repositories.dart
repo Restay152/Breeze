@@ -1531,6 +1531,16 @@ class RemoteDownloadTaskRepository implements DownloadTaskRepository {
   }
 
   @override
+  Future<int> saveDownloadRecordWithLinks({
+    required UnifiedComicDownload record,
+    required String linkComicKey,
+    required List<String?> targetFolderSyncIds,
+    required String deviceId,
+  }) {
+    throw UnsupportedError('Web 端的下载记录由 breeze-server 负责写入');
+  }
+
+  @override
   Stream<List<DownloadTask>> watchIncomplete() async* {
     yield _incomplete;
     await for (final tasks in _changes.stream) {

@@ -35,6 +35,8 @@ class DowloadTaskBloc extends Bloc<DowloadTaskEvent, DowloadTaskState> {
       taskDeleted: (taskId) => unawaited(_deleteTask(taskId)),
       taskRetried: (taskId) => unawaited(_retryTask(taskId)),
       cancelCurrentTask: () => _cancelCurrentTask(),
+      taskCancelled: (taskId) =>
+          unawaited(DownloadServiceManager.instance.cancelTaskById(taskId)),
       clearCompleted: () => unawaited(_clearCompletedTasks()),
     );
   }

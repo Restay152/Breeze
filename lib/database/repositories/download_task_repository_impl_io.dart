@@ -10,6 +10,7 @@ import 'package:zephyr/database/db.dart';
 import 'package:zephyr/database/repo_json.dart';
 import 'package:zephyr/database/repositories/download_task_repository.dart';
 import 'package:zephyr/object_box/model.dart';
+import 'package:zephyr/object_box/model_json_codec.dart';
 import 'package:zephyr/src/rust/api/database.dart' as rust;
 
 class SqliteDownloadTaskRepository implements DownloadTaskRepository {
@@ -122,6 +123,96 @@ class SqliteDownloadTaskRepository implements DownloadTaskRepository {
     );
     record.id = id;
     return id;
+  }
+
+  /// 下载记录 + 用户选择的目标文件夹链接同事务提交。
+  ///
+  /// 与 [saveDownloadRecordWithRootLink] 的区别：这里尊重用户选择的下载
+  /// 文件夹，`targetFolderSyncIds` 非空时只保证这些位置存在链接，不再额外
+  /// 补根目录链接（否则用户在子文件夹里下载的漫画会同时挂在根目录）。
+  /// 空列表则保持旧语义：已有 active 链接不动，没有才补根目录。
+  @override
+  Future<int> saveDownloadRecordWithLinks({
+    required UnifiedComicDownload record,
+    required String linkComicKey,
+    required List<String?> targetFolderSyncIds,
+    required String deviceId,
+  }) async {
+    var recordId = 0;
+    await db.transaction((_) async {
+      // 事务内必须用 `activeHandle` 取事务连接，事务外的句柄会绕过事务。
+      recordId = await rust.dbDownloadsPut(
+        handle: db.activeHandle,
+        recordJson: jsonEncode(record.toJson()),
+      );
+      final activeLinks = decodeRecordsJson(
+        await rust.dbLinksListActiveByComic(
+          handle: db.activeHandle,
+          comicUniqueKey: linkComicKey,
+          typeData: 'download',
+        ),
+        ComicLink.fromJson,
+      );
+
+      // 去重：同一 syncId 只处理一次，null 表示根目录。
+      final wanted = <String?>{...targetFolderSyncIds};
+      if (wanted.isEmpty) {
+        if (activeLinks.isNotEmpty) return;
+        wanted.add(null);
+      }
+      for (final syncId in wanted) {
+        await _ensureDownloadLink(
+          comicKey: linkComicKey,
+          folderSyncId: syncId,
+          deviceId: deviceId,
+        );
+      }
+    });
+    record.id = recordId;
+    return recordId;
+  }
+
+  /// 创建 / 复活某漫画在指定下载文件夹下的链接。
+  Future<void> _ensureDownloadLink({
+    required String comicKey,
+    required String? folderSyncId,
+    required String deviceId,
+  }) async {
+    final uniqueKey = '$comicKey|${folderSyncId ?? ''}|download';
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final raw = await rust.dbLinksGetByUniqueKey(
+      handle: db.activeHandle,
+      uniqueKey: uniqueKey,
+    );
+    final existing = decodeRecordJson(raw, ComicLink.fromJson);
+    if (existing == null) {
+      await rust.dbLinksPut(
+        handle: db.activeHandle,
+        recordJson: jsonEncode(
+          ComicLink(
+            uniqueKey: uniqueKey,
+            comicUniqueKey: comicKey,
+            folderSyncId: folderSyncId,
+            typeData: 'download',
+            versionVector: {deviceId: 1},
+            createdAt: now,
+            updatedAt: now,
+          ).toJson(),
+        ),
+      );
+      return;
+    }
+    if (existing.deletedAt == null) return;
+    // Tombstone 复活：重置删除标记与创建时间，并 bump 版本向量避免同步冲突。
+    existing
+      ..deletedAt = null
+      ..createdAt = now
+      ..updatedAt = now
+      ..versionVector = bumpVersionVector(existing.versionVector, deviceId);
+    await rust.dbLinksPut(
+      handle: db.activeHandle,
+      recordJson: jsonEncode(existing.toJson()),
+    );
   }
 
   @override

@@ -157,6 +157,7 @@ class _Translations$common$en_US extends Translations$common$zh_CN {
 	@override String get selected => 'Selected';
 	@override String get deselect => 'Deselect';
 	@override String get selectAll => 'Select all';
+	@override String selectedCount({required Object count}) => '${count} selected';
 	@override String get yes => 'Yes';
 	@override String get no => 'No';
 	@override String get on => 'On';
@@ -670,6 +671,7 @@ class _Translations$bookshelf$en_US extends Translations$bookshelf$zh_CN {
 	@override String get moveTo => 'Move to';
 	@override String get addToFolder => 'Add to folder';
 	@override String get folderName => 'Folder name';
+	@override String get createSubfolder => 'Create a subfolder here';
 	@override String get helpContent => '• Favorites and bookshelf are linked: favoriting a comic adds it to the bookshelf; only removing it from all favorite folders unfavorites it.\n• On comic detail page, unfavorite removes it from all favorite folders at once.\n• Same for downloads: only removing a comic from all download folders deletes its downloaded files.';
 	@override String get folderCreated => 'Folder created';
 	@override String get noComic => 'No comics yet';
@@ -1822,6 +1824,26 @@ class _Translations$download$en_US extends Translations$download$zh_CN {
 	@override String toastDownloadComplete({required Object comicName}) => '${comicName} download complete';
 	@override String toastDownloadFailed({required Object comicName, required Object error}) => '${comicName} download failed ${error}';
 	@override String toastTaskAlreadyExists({required Object comicName}) => '${comicName} task already exists';
+	@override String get downloadChapters => 'Download chapters';
+	@override String downloadedProgress({required Object done, required Object total}) => 'Downloaded ${done} / ${total}';
+	@override String get allDownloaded => 'All chapters downloaded';
+	@override String get noDownloadableChapters => 'No downloadable chapters';
+	@override String get downloadNotAllowed => 'This comic does not support downloading';
+	@override String get orderAscending => 'Ascending';
+	@override String get orderDescending => 'Descending';
+	@override String get chapterDownloading => 'Downloading';
+	@override String get chapterQueued => 'Queued';
+	@override String get chapterFailed => 'Failed';
+	@override String get chapterDownloaded => 'Downloaded';
+	@override String nextWithCount({required Object count}) => 'Next (${count})';
+	@override String get selectTargetFolder => 'Select download folder';
+	@override String get fetchingComicDetail => 'Fetching comic info...';
+	@override String batchQueued({required Object count}) => 'Queued downloads for ${count} comics';
+	@override String taskQueued({required Object count}) => 'Queued ${count} chapters';
+	@override String get selectGroup => 'Select group';
+	@override String get deselectGroup => 'Deselect group';
+	@override String groupChapterCount({required Object count}) => '${count} chapters';
+	@override String groupFailedCount({required Object count}) => '${count} failed';
 	@override String get notificationCompleteTitle => 'Download complete';
 	@override String get notificationFailedTitle => 'Download failed';
 }
@@ -1964,6 +1986,7 @@ extension on TranslationsEnUs {
 			'common.selected' => 'Selected',
 			'common.deselect' => 'Deselect',
 			'common.selectAll' => 'Select all',
+			'common.selectedCount' => ({required Object count}) => '${count} selected',
 			'common.yes' => 'Yes',
 			'common.no' => 'No',
 			'common.on' => 'On',
@@ -2413,9 +2436,9 @@ extension on TranslationsEnUs {
 			'bookshelf.source' => 'Comic source',
 			'bookshelf.deselectAll' => 'Deselect all',
 			'bookshelf.renameFolder' => 'Rename folder',
-			'bookshelf.createFolder' => 'Create folder',
 			_ => null,
 		} ?? switch (path) {
+			'bookshelf.createFolder' => 'Create folder',
 			'bookshelf.multiSelect' => 'Multi-select',
 			'bookshelf.copyTo' => 'Copy to',
 			'bookshelf.batchExport' => 'Batch export',
@@ -2443,6 +2466,7 @@ extension on TranslationsEnUs {
 			'bookshelf.moveTo' => 'Move to',
 			'bookshelf.addToFolder' => 'Add to folder',
 			'bookshelf.folderName' => 'Folder name',
+			'bookshelf.createSubfolder' => 'Create a subfolder here',
 			'bookshelf.helpContent' => '• Favorites and bookshelf are linked: favoriting a comic adds it to the bookshelf; only removing it from all favorite folders unfavorites it.\n• On comic detail page, unfavorite removes it from all favorite folders at once.\n• Same for downloads: only removing a comic from all download folders deletes its downloaded files.',
 			'bookshelf.folderCreated' => 'Folder created',
 			'bookshelf.noComic' => 'No comics yet',
@@ -2926,10 +2950,10 @@ extension on TranslationsEnUs {
 			'dataBackup.exportDataSubtitle' => 'Pack settings and data into zip',
 			'dataBackup.importData' => 'Import data',
 			'dataBackup.importDataSubtitle' => 'Restore data from zip file',
-			'dataBackup.selectExportDirFailed' => 'Failed to select export directory',
-			'dataBackup.exporting' => 'Exporting, please wait…',
 			_ => null,
 		} ?? switch (path) {
+			'dataBackup.selectExportDirFailed' => 'Failed to select export directory',
+			'dataBackup.exporting' => 'Exporting, please wait…',
 			'dataBackup.exportSuccess' => 'Export successful',
 			'dataBackup.savedTo' => ({required Object path}) => 'Saved to: ${path}',
 			'dataBackup.exportShareHint' => 'Use the share sheet and choose "Save to Files" to keep the backup.',
@@ -3354,6 +3378,26 @@ extension on TranslationsEnUs {
 			'download.toastDownloadComplete' => ({required Object comicName}) => '${comicName} download complete',
 			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} download failed ${error}',
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} task already exists',
+			'download.downloadChapters' => 'Download chapters',
+			'download.downloadedProgress' => ({required Object done, required Object total}) => 'Downloaded ${done} / ${total}',
+			'download.allDownloaded' => 'All chapters downloaded',
+			'download.noDownloadableChapters' => 'No downloadable chapters',
+			'download.downloadNotAllowed' => 'This comic does not support downloading',
+			'download.orderAscending' => 'Ascending',
+			'download.orderDescending' => 'Descending',
+			'download.chapterDownloading' => 'Downloading',
+			'download.chapterQueued' => 'Queued',
+			'download.chapterFailed' => 'Failed',
+			'download.chapterDownloaded' => 'Downloaded',
+			'download.nextWithCount' => ({required Object count}) => 'Next (${count})',
+			'download.selectTargetFolder' => 'Select download folder',
+			'download.fetchingComicDetail' => 'Fetching comic info...',
+			'download.batchQueued' => ({required Object count}) => 'Queued downloads for ${count} comics',
+			'download.taskQueued' => ({required Object count}) => 'Queued ${count} chapters',
+			'download.selectGroup' => 'Select group',
+			'download.deselectGroup' => 'Deselect group',
+			'download.groupChapterCount' => ({required Object count}) => '${count} chapters',
+			'download.groupFailedCount' => ({required Object count}) => '${count} failed',
 			'download.notificationCompleteTitle' => 'Download complete',
 			'download.notificationFailedTitle' => 'Download failed',
 			'foregroundTask.channelName' => 'Foreground task',

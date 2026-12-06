@@ -1086,84 +1086,39 @@ class _ImageGridPaneState extends State<_ImageGridPane> {
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
+                    child: CalmBatchActionBar(
+                      selectedLabel: t.comicEdit.selectedCount(
+                        count: state.selectedImagePaths.length,
                       ),
-                      decoration: BoxDecoration(
-                        color: c.surface,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: c.borderStrong),
-                        boxShadow: c.shadowMd,
-                      ),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Text(
-                              t.comicEdit.selectedCount(
-                                count: state.selectedImagePaths.length,
-                              ),
-                              textHeightBehavior: kCalmTextHeightBehavior,
-                              strutStyle: calmStrut(m.bodyCompact),
-                              style: TextStyle(
-                                fontSize: m.bodyCompact,
-                                fontWeight: FontWeight.w600,
-                                color: c.accent,
-                                height: 1.2,
-                                leadingDistribution:
-                                    TextLeadingDistribution.even,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Container(
-                            width: 1,
-                            height: 16,
-                            color: c.borderStrong,
-                          ),
-                          CalmButton(
-                            label: t.comicEdit.selectAll,
-                            icon: Icons.select_all_rounded,
-                            variant: CalmButtonVariant.ghost,
-                            size: CalmButtonSize.xs,
-                            onPressed: state.busy
-                                ? null
-                                : cubit.selectAllImages,
-                          ),
-                          CalmButton(
-                            label: t.comicEdit.moveToChapter,
-                            icon: Icons.drive_file_move_outline,
-                            variant: CalmButtonVariant.secondary,
-                            size: CalmButtonSize.xs,
-                            onPressed: state.busy
-                                ? null
-                                : () => _moveSelected(context, cubit, state),
-                          ),
-                          CalmButton(
-                            label: t.common.delete,
-                            icon: Icons.delete_outline,
-                            variant: CalmButtonVariant.danger,
-                            size: CalmButtonSize.xs,
-                            onPressed: state.busy
-                                ? null
-                                : () => _deleteSelected(context, cubit, state),
-                          ),
-                          CalmIconButton(
-                            icon: Icons.close_rounded,
-                            tooltip: t.comicEdit.clearSelection,
-                            size: m.isMobile ? 36 : 26,
-                            iconSize: m.isMobile ? 20 : 14,
-                            onPressed: cubit.clearSelection,
-                          ),
-                        ],
-                      ),
+                      selectedCount: state.selectedImagePaths.length,
+                      onClose: cubit.clearSelection,
+                      actions: [
+                        CalmButton(
+                          label: t.comicEdit.selectAll,
+                          icon: Icons.select_all_rounded,
+                          variant: CalmButtonVariant.ghost,
+                          size: CalmButtonSize.xs,
+                          onPressed: state.busy ? null : cubit.selectAllImages,
+                        ),
+                        CalmButton(
+                          label: t.comicEdit.moveToChapter,
+                          icon: Icons.drive_file_move_outline,
+                          variant: CalmButtonVariant.secondary,
+                          size: CalmButtonSize.xs,
+                          onPressed: state.busy
+                              ? null
+                              : () => _moveSelected(context, cubit, state),
+                        ),
+                        CalmButton(
+                          label: t.common.delete,
+                          icon: Icons.delete_outline,
+                          variant: CalmButtonVariant.danger,
+                          size: CalmButtonSize.xs,
+                          onPressed: state.busy
+                              ? null
+                              : () => _deleteSelected(context, cubit, state),
+                        ),
+                      ],
                     ),
                   ),
                 ),

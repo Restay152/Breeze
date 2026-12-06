@@ -12,5 +12,8 @@ class DowloadTaskEvent with _$DowloadTaskEvent {
   const factory DowloadTaskEvent.taskDeleted(int taskId) = _TaskDeleted;
   const factory DowloadTaskEvent.taskRetried(int taskId) = _TaskRetried;
   const factory DowloadTaskEvent.cancelCurrentTask() = _CancelCurrentTask;
+
+  /// 取消指定任务（本地按队列语义取消当前任务，服务端按 taskKey 取消）。
+  const factory DowloadTaskEvent.taskCancelled(int taskId) = _TaskCancelled;
   const factory DowloadTaskEvent.clearCompleted() = _ClearCompleted;
 }

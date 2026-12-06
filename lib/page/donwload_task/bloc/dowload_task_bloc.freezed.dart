@@ -56,7 +56,7 @@ extension DowloadTaskEventPatterns on DowloadTaskEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _Started value)?  started,TResult Function( _TasksUpdated value)?  tasksUpdated,TResult Function( _ServerTasksUpdated value)?  serverTasksUpdated,TResult Function( _TaskDeleted value)?  taskDeleted,TResult Function( _TaskRetried value)?  taskRetried,TResult Function( _CancelCurrentTask value)?  cancelCurrentTask,TResult Function( _ClearCompleted value)?  clearCompleted,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( _Started value)?  started,TResult Function( _TasksUpdated value)?  tasksUpdated,TResult Function( _ServerTasksUpdated value)?  serverTasksUpdated,TResult Function( _TaskDeleted value)?  taskDeleted,TResult Function( _TaskRetried value)?  taskRetried,TResult Function( _CancelCurrentTask value)?  cancelCurrentTask,TResult Function( _TaskCancelled value)?  taskCancelled,TResult Function( _ClearCompleted value)?  clearCompleted,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case _Started() when started != null:
@@ -65,7 +65,8 @@ return tasksUpdated(_that);case _ServerTasksUpdated() when serverTasksUpdated !=
 return serverTasksUpdated(_that);case _TaskDeleted() when taskDeleted != null:
 return taskDeleted(_that);case _TaskRetried() when taskRetried != null:
 return taskRetried(_that);case _CancelCurrentTask() when cancelCurrentTask != null:
-return cancelCurrentTask(_that);case _ClearCompleted() when clearCompleted != null:
+return cancelCurrentTask(_that);case _TaskCancelled() when taskCancelled != null:
+return taskCancelled(_that);case _ClearCompleted() when clearCompleted != null:
 return clearCompleted(_that);case _:
   return orElse();
 
@@ -84,7 +85,7 @@ return clearCompleted(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _Started value)  started,required TResult Function( _TasksUpdated value)  tasksUpdated,required TResult Function( _ServerTasksUpdated value)  serverTasksUpdated,required TResult Function( _TaskDeleted value)  taskDeleted,required TResult Function( _TaskRetried value)  taskRetried,required TResult Function( _CancelCurrentTask value)  cancelCurrentTask,required TResult Function( _ClearCompleted value)  clearCompleted,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( _Started value)  started,required TResult Function( _TasksUpdated value)  tasksUpdated,required TResult Function( _ServerTasksUpdated value)  serverTasksUpdated,required TResult Function( _TaskDeleted value)  taskDeleted,required TResult Function( _TaskRetried value)  taskRetried,required TResult Function( _CancelCurrentTask value)  cancelCurrentTask,required TResult Function( _TaskCancelled value)  taskCancelled,required TResult Function( _ClearCompleted value)  clearCompleted,}){
 final _that = this;
 switch (_that) {
 case _Started():
@@ -93,7 +94,8 @@ return tasksUpdated(_that);case _ServerTasksUpdated():
 return serverTasksUpdated(_that);case _TaskDeleted():
 return taskDeleted(_that);case _TaskRetried():
 return taskRetried(_that);case _CancelCurrentTask():
-return cancelCurrentTask(_that);case _ClearCompleted():
+return cancelCurrentTask(_that);case _TaskCancelled():
+return taskCancelled(_that);case _ClearCompleted():
 return clearCompleted(_that);case _:
   throw StateError('Unexpected subclass');
 
@@ -111,7 +113,7 @@ return clearCompleted(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _Started value)?  started,TResult? Function( _TasksUpdated value)?  tasksUpdated,TResult? Function( _ServerTasksUpdated value)?  serverTasksUpdated,TResult? Function( _TaskDeleted value)?  taskDeleted,TResult? Function( _TaskRetried value)?  taskRetried,TResult? Function( _CancelCurrentTask value)?  cancelCurrentTask,TResult? Function( _ClearCompleted value)?  clearCompleted,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( _Started value)?  started,TResult? Function( _TasksUpdated value)?  tasksUpdated,TResult? Function( _ServerTasksUpdated value)?  serverTasksUpdated,TResult? Function( _TaskDeleted value)?  taskDeleted,TResult? Function( _TaskRetried value)?  taskRetried,TResult? Function( _CancelCurrentTask value)?  cancelCurrentTask,TResult? Function( _TaskCancelled value)?  taskCancelled,TResult? Function( _ClearCompleted value)?  clearCompleted,}){
 final _that = this;
 switch (_that) {
 case _Started() when started != null:
@@ -120,7 +122,8 @@ return tasksUpdated(_that);case _ServerTasksUpdated() when serverTasksUpdated !=
 return serverTasksUpdated(_that);case _TaskDeleted() when taskDeleted != null:
 return taskDeleted(_that);case _TaskRetried() when taskRetried != null:
 return taskRetried(_that);case _CancelCurrentTask() when cancelCurrentTask != null:
-return cancelCurrentTask(_that);case _ClearCompleted() when clearCompleted != null:
+return cancelCurrentTask(_that);case _TaskCancelled() when taskCancelled != null:
+return taskCancelled(_that);case _ClearCompleted() when clearCompleted != null:
 return clearCompleted(_that);case _:
   return null;
 
@@ -138,7 +141,7 @@ return clearCompleted(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  started,TResult Function( List<DownloadTask> tasks)?  tasksUpdated,TResult Function( List<DownloadTask> tasks)?  serverTasksUpdated,TResult Function( int taskId)?  taskDeleted,TResult Function( int taskId)?  taskRetried,TResult Function()?  cancelCurrentTask,TResult Function()?  clearCompleted,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  started,TResult Function( List<DownloadTask> tasks)?  tasksUpdated,TResult Function( List<DownloadTask> tasks)?  serverTasksUpdated,TResult Function( int taskId)?  taskDeleted,TResult Function( int taskId)?  taskRetried,TResult Function()?  cancelCurrentTask,TResult Function( int taskId)?  taskCancelled,TResult Function()?  clearCompleted,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Started() when started != null:
 return started();case _TasksUpdated() when tasksUpdated != null:
@@ -146,7 +149,8 @@ return tasksUpdated(_that.tasks);case _ServerTasksUpdated() when serverTasksUpda
 return serverTasksUpdated(_that.tasks);case _TaskDeleted() when taskDeleted != null:
 return taskDeleted(_that.taskId);case _TaskRetried() when taskRetried != null:
 return taskRetried(_that.taskId);case _CancelCurrentTask() when cancelCurrentTask != null:
-return cancelCurrentTask();case _ClearCompleted() when clearCompleted != null:
+return cancelCurrentTask();case _TaskCancelled() when taskCancelled != null:
+return taskCancelled(_that.taskId);case _ClearCompleted() when clearCompleted != null:
 return clearCompleted();case _:
   return orElse();
 
@@ -165,7 +169,7 @@ return clearCompleted();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  started,required TResult Function( List<DownloadTask> tasks)  tasksUpdated,required TResult Function( List<DownloadTask> tasks)  serverTasksUpdated,required TResult Function( int taskId)  taskDeleted,required TResult Function( int taskId)  taskRetried,required TResult Function()  cancelCurrentTask,required TResult Function()  clearCompleted,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  started,required TResult Function( List<DownloadTask> tasks)  tasksUpdated,required TResult Function( List<DownloadTask> tasks)  serverTasksUpdated,required TResult Function( int taskId)  taskDeleted,required TResult Function( int taskId)  taskRetried,required TResult Function()  cancelCurrentTask,required TResult Function( int taskId)  taskCancelled,required TResult Function()  clearCompleted,}) {final _that = this;
 switch (_that) {
 case _Started():
 return started();case _TasksUpdated():
@@ -173,7 +177,8 @@ return tasksUpdated(_that.tasks);case _ServerTasksUpdated():
 return serverTasksUpdated(_that.tasks);case _TaskDeleted():
 return taskDeleted(_that.taskId);case _TaskRetried():
 return taskRetried(_that.taskId);case _CancelCurrentTask():
-return cancelCurrentTask();case _ClearCompleted():
+return cancelCurrentTask();case _TaskCancelled():
+return taskCancelled(_that.taskId);case _ClearCompleted():
 return clearCompleted();case _:
   throw StateError('Unexpected subclass');
 
@@ -191,7 +196,7 @@ return clearCompleted();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  started,TResult? Function( List<DownloadTask> tasks)?  tasksUpdated,TResult? Function( List<DownloadTask> tasks)?  serverTasksUpdated,TResult? Function( int taskId)?  taskDeleted,TResult? Function( int taskId)?  taskRetried,TResult? Function()?  cancelCurrentTask,TResult? Function()?  clearCompleted,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  started,TResult? Function( List<DownloadTask> tasks)?  tasksUpdated,TResult? Function( List<DownloadTask> tasks)?  serverTasksUpdated,TResult? Function( int taskId)?  taskDeleted,TResult? Function( int taskId)?  taskRetried,TResult? Function()?  cancelCurrentTask,TResult? Function( int taskId)?  taskCancelled,TResult? Function()?  clearCompleted,}) {final _that = this;
 switch (_that) {
 case _Started() when started != null:
 return started();case _TasksUpdated() when tasksUpdated != null:
@@ -199,7 +204,8 @@ return tasksUpdated(_that.tasks);case _ServerTasksUpdated() when serverTasksUpda
 return serverTasksUpdated(_that.tasks);case _TaskDeleted() when taskDeleted != null:
 return taskDeleted(_that.taskId);case _TaskRetried() when taskRetried != null:
 return taskRetried(_that.taskId);case _CancelCurrentTask() when cancelCurrentTask != null:
-return cancelCurrentTask();case _ClearCompleted() when clearCompleted != null:
+return cancelCurrentTask();case _TaskCancelled() when taskCancelled != null:
+return taskCancelled(_that.taskId);case _ClearCompleted() when clearCompleted != null:
 return clearCompleted();case _:
   return null;
 
@@ -555,6 +561,74 @@ String toString() {
 
 
 
+
+/// @nodoc
+
+
+class _TaskCancelled implements DowloadTaskEvent {
+  const _TaskCancelled(this.taskId);
+  
+
+ final  int taskId;
+
+/// Create a copy of DowloadTaskEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$TaskCancelledCopyWith<_TaskCancelled> get copyWith => __$TaskCancelledCopyWithImpl<_TaskCancelled>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TaskCancelled&&(identical(other.taskId, taskId) || other.taskId == taskId));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,taskId);
+}
+
+@override
+String toString() {
+    return 'DowloadTaskEvent.taskCancelled(taskId: $taskId)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$TaskCancelledCopyWith<$Res> implements $DowloadTaskEventCopyWith<$Res> {
+  factory _$TaskCancelledCopyWith(_TaskCancelled value, $Res Function(_TaskCancelled) _then) = __$TaskCancelledCopyWithImpl;
+@useResult
+$Res call({
+ int taskId
+});
+
+
+
+
+}
+/// @nodoc
+class __$TaskCancelledCopyWithImpl<$Res>
+    implements _$TaskCancelledCopyWith<$Res> {
+  __$TaskCancelledCopyWithImpl(this._self, this._then);
+
+  final _TaskCancelled _self;
+  final $Res Function(_TaskCancelled) _then;
+
+/// Create a copy of DowloadTaskEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? taskId = null,}) {
+  return _then(_TaskCancelled(
+null == taskId ? _self.taskId : taskId // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
 
 /// @nodoc
 

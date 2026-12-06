@@ -285,6 +285,9 @@ class Translations$common$zh_CN {
 	/// zh-CN: '全选'
 	String get selectAll => '全选';
 
+	/// zh-CN: '已选 $count 项'
+	String selectedCount({required Object count}) => '已选 ${count} 项';
+
 	/// zh-CN: '是'
 	String get yes => '是';
 
@@ -1751,6 +1754,9 @@ class Translations$bookshelf$zh_CN {
 
 	/// zh-CN: '文件夹名称'
 	String get folderName => '文件夹名称';
+
+	/// zh-CN: '在此文件夹下新建子文件夹'
+	String get createSubfolder => '在此文件夹下新建子文件夹';
 
 	/// zh-CN: '• 收藏和书架是联动的：收藏一本漫画，它会出现在书架里；只有把这本漫画从所有收藏文件夹里都删除，才会自动取消收藏。 • 在漫画详情页“取消收藏”，会一次性从所有收藏文件夹里移除这本漫画。 • 下载也是一样：只有把一本漫画从所有下载文件夹里都删除，才会自动删除它的下载文件。'
 	String get helpContent => '• 收藏和书架是联动的：收藏一本漫画，它会出现在书架里；只有把这本漫画从所有收藏文件夹里都删除，才会自动取消收藏。\n• 在漫画详情页“取消收藏”，会一次性从所有收藏文件夹里移除这本漫画。\n• 下载也是一样：只有把一本漫画从所有下载文件夹里都删除，才会自动删除它的下载文件。';
@@ -4725,6 +4731,66 @@ class Translations$download$zh_CN {
 	/// zh-CN: '$comicName 任务已存在'
 	String toastTaskAlreadyExists({required Object comicName}) => '${comicName} 任务已存在';
 
+	/// zh-CN: '下载章节'
+	String get downloadChapters => '下载章节';
+
+	/// zh-CN: '已下载 $done / $total'
+	String downloadedProgress({required Object done, required Object total}) => '已下载 ${done} / ${total}';
+
+	/// zh-CN: '全部章节已下载'
+	String get allDownloaded => '全部章节已下载';
+
+	/// zh-CN: '没有可下载的章节'
+	String get noDownloadableChapters => '没有可下载的章节';
+
+	/// zh-CN: '该漫画不支持下载'
+	String get downloadNotAllowed => '该漫画不支持下载';
+
+	/// zh-CN: '正序'
+	String get orderAscending => '正序';
+
+	/// zh-CN: '倒序'
+	String get orderDescending => '倒序';
+
+	/// zh-CN: '下载中'
+	String get chapterDownloading => '下载中';
+
+	/// zh-CN: '排队中'
+	String get chapterQueued => '排队中';
+
+	/// zh-CN: '失败'
+	String get chapterFailed => '失败';
+
+	/// zh-CN: '已下载'
+	String get chapterDownloaded => '已下载';
+
+	/// zh-CN: '下一步 ($count)'
+	String nextWithCount({required Object count}) => '下一步 (${count})';
+
+	/// zh-CN: '选择下载文件夹'
+	String get selectTargetFolder => '选择下载文件夹';
+
+	/// zh-CN: '获取漫画信息中...'
+	String get fetchingComicDetail => '获取漫画信息中...';
+
+	/// zh-CN: '已加入 $count 部漫画的下载队列'
+	String batchQueued({required Object count}) => '已加入 ${count} 部漫画的下载队列';
+
+	/// zh-CN: '已加入 $count 章的下载队列'
+	String taskQueued({required Object count}) => '已加入 ${count} 章的下载队列';
+
+	/// zh-CN: '全选本组'
+	String get selectGroup => '全选本组';
+
+	/// zh-CN: '取消本组'
+	String get deselectGroup => '取消本组';
+
+	/// zh-CN: '共 $count 章'
+	String groupChapterCount({required Object count}) => '共 ${count} 章';
+
+	/// zh-CN: '失败 $count'
+	String groupFailedCount({required Object count}) => '失败 ${count}';
+
 	/// zh-CN: '下载完成'
 	String get notificationCompleteTitle => '下载完成';
 
@@ -4916,6 +4982,7 @@ extension on Translations {
 			'common.selected' => '已选择',
 			'common.deselect' => '取消选择',
 			'common.selectAll' => '全选',
+			'common.selectedCount' => ({required Object count}) => '已选 ${count} 项',
 			'common.yes' => '是',
 			'common.no' => '否',
 			'common.on' => '开',
@@ -5365,9 +5432,9 @@ extension on Translations {
 			'bookshelf.deselectAll' => '取消全选',
 			'bookshelf.renameFolder' => '重命名收藏夹',
 			'bookshelf.createFolder' => '新建收藏夹',
-			'bookshelf.multiSelect' => '多选',
 			_ => null,
 		} ?? switch (path) {
+			'bookshelf.multiSelect' => '多选',
 			'bookshelf.copyTo' => '复制到',
 			'bookshelf.batchExport' => '批量导出',
 			'bookshelf.batchDeleteFailed' => '批量删除失败',
@@ -5395,6 +5462,7 @@ extension on Translations {
 			'bookshelf.moveTo' => '移动到',
 			'bookshelf.addToFolder' => '加入文件夹',
 			'bookshelf.folderName' => '文件夹名称',
+			'bookshelf.createSubfolder' => '在此文件夹下新建子文件夹',
 			'bookshelf.helpContent' => '• 收藏和书架是联动的：收藏一本漫画，它会出现在书架里；只有把这本漫画从所有收藏文件夹里都删除，才会自动取消收藏。\n• 在漫画详情页“取消收藏”，会一次性从所有收藏文件夹里移除这本漫画。\n• 下载也是一样：只有把一本漫画从所有下载文件夹里都删除，才会自动删除它的下载文件。',
 			'bookshelf.folderCreated' => '文件夹创建成功',
 			'bookshelf.noComic' => '还没有漫画',
@@ -5878,10 +5946,10 @@ extension on Translations {
 			'dataBackup.exportData' => '导出数据',
 			'dataBackup.exportDataSubtitle' => '将设置与数据打包为 zip',
 			'dataBackup.importData' => '导入数据',
-			'dataBackup.importDataSubtitle' => '从 zip 文件恢复数据',
-			'dataBackup.selectExportDirFailed' => '选择导出目录失败',
 			_ => null,
 		} ?? switch (path) {
+			'dataBackup.importDataSubtitle' => '从 zip 文件恢复数据',
+			'dataBackup.selectExportDirFailed' => '选择导出目录失败',
 			'dataBackup.exporting' => '正在导出，请耐心等待…',
 			'dataBackup.exportSuccess' => '导出成功',
 			'dataBackup.savedTo' => ({required Object path}) => '已保存到：${path}',
@@ -6307,6 +6375,26 @@ extension on Translations {
 			'download.toastDownloadComplete' => ({required Object comicName}) => '${comicName} 下载完成',
 			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} 下载失败 ${error}',
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} 任务已存在',
+			'download.downloadChapters' => '下载章节',
+			'download.downloadedProgress' => ({required Object done, required Object total}) => '已下载 ${done} / ${total}',
+			'download.allDownloaded' => '全部章节已下载',
+			'download.noDownloadableChapters' => '没有可下载的章节',
+			'download.downloadNotAllowed' => '该漫画不支持下载',
+			'download.orderAscending' => '正序',
+			'download.orderDescending' => '倒序',
+			'download.chapterDownloading' => '下载中',
+			'download.chapterQueued' => '排队中',
+			'download.chapterFailed' => '失败',
+			'download.chapterDownloaded' => '已下载',
+			'download.nextWithCount' => ({required Object count}) => '下一步 (${count})',
+			'download.selectTargetFolder' => '选择下载文件夹',
+			'download.fetchingComicDetail' => '获取漫画信息中...',
+			'download.batchQueued' => ({required Object count}) => '已加入 ${count} 部漫画的下载队列',
+			'download.taskQueued' => ({required Object count}) => '已加入 ${count} 章的下载队列',
+			'download.selectGroup' => '全选本组',
+			'download.deselectGroup' => '取消本组',
+			'download.groupChapterCount' => ({required Object count}) => '共 ${count} 章',
+			'download.groupFailedCount' => ({required Object count}) => '失败 ${count}',
 			'download.notificationCompleteTitle' => '下载完成',
 			'download.notificationFailedTitle' => '下载失败',
 			'foregroundTask.channelName' => '前台任务',

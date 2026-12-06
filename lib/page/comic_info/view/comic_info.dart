@@ -474,6 +474,10 @@ class _ComicInfoState extends State<_ComicInfo>
       comicId: _comicId,
       comicTitle: comicInfo.title,
       allowDownload: showDownloadUi,
+      // 封面随任务一起入队：批量下载时用户可能还没进过详情页，
+      // 任务卡片与下载记录都能直接拿到封面。
+      coverUrl: comicInfo.cover.url,
+      coverPath: comicInfo.cover.path,
     );
     final comicKey = '${widget.from}:$_comicId';
     if (_collapsedForComic != comicKey) {
@@ -651,6 +655,14 @@ class _ComicInfoState extends State<_ComicInfo>
                             ? Icons.south_rounded
                             : Icons.north_rounded,
                         onToggleOrder: _toggleOrder,
+                        // 批量下载入口只在在线漫画且插件允许下载时出现；
+                        // 下载类型本身已是本地记录，没有「再下载整本」的语义。
+                        onDownloadChapters:
+                            _type != ComicEntryType.download &&
+                                normalComicAllInfo.allowDownload &&
+                                displayEps.isNotEmpty
+                            ? () => _openChapterDownloadPicker(displayEps)
+                            : null,
                       ),
                     ],
                   ),
@@ -1263,6 +1275,20 @@ class _ComicInfoState extends State<_ComicInfo>
     return _dlController.downloadChapters(context, groupChapters);
   }
 
+  /// 打开批量章节下载选择器（章节多选 -> 目标文件夹 -> 入队）。
+  ///
+  /// 选择器内部自带正/倒序切换（`descending == false` 时按传入顺序显示），
+  /// 因此这里始终传入正序章节列表，避免详情页已倒序时发生二次翻转。
+  Future<void> _openChapterDownloadPicker(List<dynamic> displayEps) {
+    final adapted = _dlController.adaptEps(displayEps);
+    final ascending = _isReversed ? adapted.reversed.toList() : adapted;
+    return _dlController.pickChaptersAndDownload(
+      context,
+      ascending,
+      descending: _isReversed,
+    );
+  }
+
   /// 按下标分组：返回与 displayEps 对齐的下标组（组顺序=首次出现顺序）。
   ///
   /// 带引用缓存：displayEps 同引用时直接复用上次切段。下载进度 tick、
@@ -1508,19 +1534,23 @@ bool _isWideDesktop(double viewportWidth) {
   return contentWidth >= 820;
 }
 
-/// 章节列表头：轻盈分组头 + 计数 + 倒序切换。
+/// 章节列表头：轻盈分组头 + 计数 + 批量下载 + 倒序切换。
 class _EpisodeHeader extends StatelessWidget {
   const _EpisodeHeader({
     required this.title,
     required this.countText,
     required this.icon,
     required this.onToggleOrder,
+    this.onDownloadChapters,
   });
 
   final String title;
   final String countText;
   final IconData icon;
   final VoidCallback onToggleOrder;
+
+  /// 「下载章节」入口；为 null 时不渲染（插件不允许下载 / 下载类型页面）。
+  final VoidCallback? onDownloadChapters;
 
   @override
   Widget build(BuildContext context) {
@@ -1529,10 +1559,25 @@ class _EpisodeHeader extends StatelessWidget {
       child: CalmSectionHeader(
         title: title,
         countText: countText,
-        trailing: CalmIconButton(
-          icon: icon,
-          tooltip: t.bookshelf.sort,
-          onPressed: onToggleOrder,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (onDownloadChapters != null) ...[
+              CalmButton(
+                label: t.download.downloadChapters,
+                icon: Icons.download_outlined,
+                variant: CalmButtonVariant.tonal,
+                size: CalmButtonSize.xs,
+                onPressed: onDownloadChapters,
+              ),
+              const SizedBox(width: 6),
+            ],
+            CalmIconButton(
+              icon: icon,
+              tooltip: t.bookshelf.sort,
+              onPressed: onToggleOrder,
+            ),
+          ],
         ),
       ),
     );
@@ -1693,8 +1738,10 @@ class _SelectionActionBar extends StatelessWidget {
         chapters.isNotEmpty && selected.length >= chapters.length;
 
     final inSelection = controller.selectionMode;
+    // 悬浮胶囊条跟随系统手势区，避免被底部安全区压住。
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Positioned(
-      bottom: 8,
+      bottom: 8 + bottomInset,
       left: 8,
       right: 8,
       child: IgnorePointer(
