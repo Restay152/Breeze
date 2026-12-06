@@ -17,6 +17,7 @@ class SearchQueryField extends StatefulWidget {
     this.onTap,
     this.autoExpand = false,
     this.editInPlace = false,
+    this.animateEntrance = false,
     this.hintText,
     this.semanticLabel,
     this.focusNode,
@@ -31,6 +32,9 @@ class SearchQueryField extends StatefulWidget {
 
   /// Keep the editor in the toolbar so focusing it preserves the text layout.
   final bool editInPlace;
+
+  /// Fade in the inline field when it replaces the mobile toolbar tabs.
+  final bool animateEntrance;
   final String? hintText;
   final String? semanticLabel;
 
@@ -516,7 +520,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
   Widget _buildEditor(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
-    final field = TextFieldTapRegion(
+    Widget field = TextFieldTapRegion(
       // TextField 内部的选词菜单、复制粘贴手柄等也在 EditableText 组里；
       // 同组点按不算 outside，不触发 _dismissOverlay，菜单才点得开。
       // 真正点到浮层外部仍走 onTapOutside 收起。
@@ -609,13 +613,14 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       ),
     );
     if (widget.editInPlace) {
-      return Focus(
+      field = Focus(
         canRequestFocus: false,
         onFocusChange: (focused) {
           if (focused && _focusNode.hasFocus) _openEditor(syncQuery: false);
         },
         child: GestureDetector(onTap: _focusNode.requestFocus, child: field),
       );
+      if (!widget.animateEntrance) return field;
     }
     return TweenAnimationBuilder<double>(
       duration: MediaQuery.disableAnimationsOf(context)
