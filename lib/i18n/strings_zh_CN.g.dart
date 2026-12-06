@@ -651,6 +651,12 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '下载失败时持续重试直到成功；返回 404 或空数据时停止重试'
 	String get retryDownloadUntilSuccessSubtitle => '下载失败时持续重试直到成功；返回 404 或空数据时停止重试';
 
+	/// zh-CN: '保留下载历史'
+	String get keepDownloadHistory => '保留下载历史';
+
+	/// zh-CN: '下载完成后保留任务记录；关闭后自动清理，不影响已下载的漫画'
+	String get keepDownloadHistorySubtitle => '下载完成后保留任务记录；关闭后自动清理，不影响已下载的漫画';
+
 	/// zh-CN: '服务器地址'
 	String get serverUrl => '服务器地址';
 
@@ -4674,6 +4680,18 @@ class Translations$download$zh_CN {
 	/// zh-CN: '漫画名称'
 	String get sortComicName => '漫画名称';
 
+	/// zh-CN: '确定清除所有已完成的下载任务记录吗？不会删除书架中的漫画或已下载的图片。'
+	String get clearCompletedConfirm => '确定清除所有已完成的下载任务记录吗？不会删除书架中的漫画或已下载的图片。';
+
+	/// zh-CN: '已清除已完成记录'
+	String get completedCleared => '已清除已完成记录';
+
+	/// zh-CN: '已关闭保留下载历史，任务完成后将自动清理'
+	String get historyDisabledHint => '已关闭保留下载历史，任务完成后将自动清理';
+
+	/// zh-CN: '移除该漫画的记录'
+	String get removeGroupRecords => '移除该漫画的记录';
+
 	/// zh-CN: '暂无下载任务'
 	String get noTasks => '暂无下载任务';
 
@@ -5122,6 +5140,8 @@ extension on Translations {
 			'settings.updateAccelerateSubtitle' => '开启后优先使用代理加速 GitHub 更新链接',
 			'settings.retryDownloadUntilSuccess' => '下载失败后持续重试',
 			'settings.retryDownloadUntilSuccessSubtitle' => '下载失败时持续重试直到成功；返回 404 或空数据时停止重试',
+			'settings.keepDownloadHistory' => '保留下载历史',
+			'settings.keepDownloadHistorySubtitle' => '下载完成后保留任务记录；关闭后自动清理，不影响已下载的漫画',
 			'settings.serverUrl' => '服务器地址',
 			'settings.serverUrlSubtitle' => 'breeze-server 的 HTTP 地址，留空表示不使用远程下载',
 			'settings.serverUrlHint' => 'http://192.168.1.10:8080',
@@ -5457,10 +5477,10 @@ extension on Translations {
 			'bookshelf.viewSortAsc' => '观看时间(早→晚)',
 			'bookshelf.source' => '漫画源',
 			'bookshelf.deselectAll' => '取消全选',
-			'bookshelf.renameFolder' => '重命名收藏夹',
-			'bookshelf.createFolder' => '新建收藏夹',
 			_ => null,
 		} ?? switch (path) {
+			'bookshelf.renameFolder' => '重命名收藏夹',
+			'bookshelf.createFolder' => '新建收藏夹',
 			'bookshelf.multiSelect' => '多选',
 			'bookshelf.copyTo' => '复制到',
 			'bookshelf.batchExport' => '批量导出',
@@ -5971,10 +5991,10 @@ extension on Translations {
 			'dataBackup.includeDownloads' => '包含下载的漫画',
 			'dataBackup.includeDownloadsSubtitle' => '导出时一并打包已下载的漫画文件',
 			'dataBackup.exportData' => '导出数据',
-			'dataBackup.exportDataSubtitle' => '将设置与数据打包为 zip',
-			'dataBackup.importData' => '导入数据',
 			_ => null,
 		} ?? switch (path) {
+			'dataBackup.exportDataSubtitle' => '将设置与数据打包为 zip',
+			'dataBackup.importData' => '导入数据',
 			'dataBackup.importDataSubtitle' => '从 zip 文件恢复数据',
 			'dataBackup.selectExportDirFailed' => '选择导出目录失败',
 			'dataBackup.exporting' => '正在导出，请耐心等待…',
@@ -6383,6 +6403,10 @@ extension on Translations {
 			'download.queue' => '下载队列',
 			'download.noCompletedTasks' => '暂无已完成任务',
 			'download.sortComicName' => '漫画名称',
+			'download.clearCompletedConfirm' => '确定清除所有已完成的下载任务记录吗？不会删除书架中的漫画或已下载的图片。',
+			'download.completedCleared' => '已清除已完成记录',
+			'download.historyDisabledHint' => '已关闭保留下载历史，任务完成后将自动清理',
+			'download.removeGroupRecords' => '移除该漫画的记录',
 			'download.noTasks' => '暂无下载任务',
 			'download.downloading' => '正在下载',
 			'download.pending' => ({required Object count}) => '等待中 (${count})',

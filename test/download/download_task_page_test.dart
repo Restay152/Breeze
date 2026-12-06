@@ -1,5 +1,7 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
@@ -15,16 +17,18 @@ DownloadTask _task({
   required String comicName,
   required String chapterTitle,
   bool downloading = false,
+  bool isCompleted = false,
   int completed = 0,
   int total = 0,
   String stateCode = 'running',
+  String phaseCode = 'downloadingChapter',
 }) {
   return DownloadTask()
     ..comicId = comicId
     ..comicName = comicName
-    ..isCompleted = false
+    ..isCompleted = isCompleted
     ..isDownloading = downloading
-    ..status = 'running'
+    ..status = isCompleted ? '下载完成' : 'running'
     ..taskInfo = DownloadTaskJson(
       from: 'plugin-a',
       comicId: comicId,
@@ -36,9 +40,21 @@ DownloadTask _task({
         order: id,
       ),
       stateCode: stateCode,
+      phaseCode: phaseCode,
       completedImages: completed,
       totalImages: total,
     );
+}
+
+Future<void> _flushDbAndUi(WidgetTester tester) async {
+  // FakeAsync 与真实 FFI（写库 → db.changes → asyncMap 重查 → setState）需要交替推进。
+  for (var i = 0; i < 4; i++) {
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+  }
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -110,6 +126,100 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('第 1 话'), findsOneWidget);
     expect(find.text('第 2 话'), findsOneWidget);
+
+    await tester.runAsync(TestDatabaseHelper.tearDownTestDatabase);
+  });
+
+  testWidgets('已完成页展示历史记录，支持清空按钮与关闭保留下载历史开关', (tester) async {
+    tester.view.physicalSize = const Size(420, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    late GlobalSettingCubit settingCubit;
+    await tester.runAsync(() async {
+      await TestDatabaseHelper.setUpTestDatabase();
+      settingCubit = GlobalSettingCubit();
+      await database.downloadTasks.putMany([
+        _task(
+          id: 1,
+          comicId: 'comic-done',
+          comicName: '已完成漫画',
+          chapterTitle: '第 1 话',
+          isCompleted: true,
+          completed: 10,
+          total: 10,
+          stateCode: 'completed',
+          phaseCode: 'completed',
+        ),
+      ]);
+    });
+    addTearDown(() => settingCubit.close());
+
+    await tester.pumpWidget(
+      BlocProvider<GlobalSettingCubit>.value(
+        value: settingCubit,
+        child: MaterialApp(
+          theme: CalmTheme.build(
+            brightness: Brightness.light,
+            layoutMode: CalmLayoutMode.phone,
+          ),
+          home: const DownloadTaskPage(),
+        ),
+      ),
+    );
+    await _flushDbAndUi(tester);
+
+    // 切到「已完成」Tab，看到历史记录与「保留下载历史」开关（默认开启）。
+    await tester.tap(find.text(t.download.completed));
+    await tester.pumpAndSettle();
+    expect(find.text('已完成漫画'), findsOneWidget);
+    expect(find.text(t.settings.keepDownloadHistory), findsOneWidget);
+    expect(settingCubit.state.keepDownloadHistory, isTrue);
+
+    // 关闭「保留下载历史」开关后，设置变为 false 且自动清空已完成记录。
+    await tester.tap(find.byType(CalmSwitch));
+    await _flushDbAndUi(tester);
+
+    expect(settingCubit.state.keepDownloadHistory, isFalse);
+    expect(
+      await tester.runAsync(() => database.downloadTasks.listCompleted()),
+      isEmpty,
+    );
+    expect(find.text('已完成漫画'), findsNothing);
+    expect(find.text(t.download.noCompletedTasks), findsOneWidget);
+    expect(find.text(t.download.historyDisabledHint), findsOneWidget);
+
+    // 重新开启开关并写入一条已完成记录，验证顶部「清除已完成」按钮弹窗可清空。
+    await tester.tap(find.byType(CalmSwitch));
+    await tester.runAsync(() async {
+      await database.downloadTasks.put(
+        _task(
+          id: 2,
+          comicId: 'comic-done-2',
+          comicName: '第二本已完成',
+          chapterTitle: '第 1 话',
+          isCompleted: true,
+          completed: 5,
+          total: 5,
+          stateCode: 'completed',
+          phaseCode: 'completed',
+        ),
+      );
+    });
+    await _flushDbAndUi(tester);
+    expect(find.text('第二本已完成'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.delete_sweep_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text(t.download.clearCompletedConfirm), findsOneWidget);
+
+    await tester.tap(find.text(t.common.delete));
+    // 手机布局下弹窗是底部抽屉，需先 pumpAndSettle 完成退场动画让 showCalmDialog 返回结果。
+    await tester.pumpAndSettle();
+    await _flushDbAndUi(tester);
+
+    expect(find.text('第二本已完成'), findsNothing);
+    expect(find.text(t.download.noCompletedTasks), findsOneWidget);
 
     await tester.runAsync(TestDatabaseHelper.tearDownTestDatabase);
   });

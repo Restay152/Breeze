@@ -851,6 +851,7 @@ Map<String, Map<String, dynamic>> _extractSyncableSettingsBlocks(
       'disableBika': json['disableBika'],
       'updateAccelerate': json['updateAccelerate'],
       'retryDownloadUntilSuccess': json['retryDownloadUntilSuccess'],
+      'keepDownloadHistory': json['keepDownloadHistory'],
       'searchHistory': json['searchHistory'],
     },
     _readerBlockName: _toJsonMap(json['readSetting']),

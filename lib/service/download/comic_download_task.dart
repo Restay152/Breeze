@@ -403,17 +403,19 @@ Future<void> unifiedDownloadTask(
       targetFolderPaths: task.targetFolderPaths,
     );
 
-    await updateCheckpoint(
-      (payload) => payload.copyWith(
-        stateCode: 'completed',
-        phaseCode: 'completed',
-        completedImages: jobs.length,
-        totalImages: jobs.length,
-        imagePaths: completedPaths.toList(),
-      ),
-    );
     reporter.updateMessage(t.download.statusDownloadProgressComplete);
-    await _markTaskCompleted(taskId, taskKey);
+    final keepDownloadHistory =
+        (await database.userSettings.get())
+            ?.globalSetting
+            .keepDownloadHistory ??
+        true;
+    await finalizeCompletedDownloadTask(
+      taskId: taskId,
+      taskKey: taskKey,
+      completedImages: jobs.length,
+      totalImages: jobs.length,
+      keepDownloadHistory: keepDownloadHistory,
+    );
   } on DownloadTaskCancelledException {
     // 检查点之间的取消同样要清理散图。
     await deleteChapterFiles();
@@ -897,12 +899,23 @@ Map<String, dynamic> _normalizeStoredCreatorMap(Map<String, dynamic> creator) {
   return map;
 }
 
-Future<void> _markTaskCompleted(int taskId, String taskKey) async {
+/// 落库下载任务完成态；关闭保留下载历史时直接删除记录，避免闪现到历史列表。
+Future<void> finalizeCompletedDownloadTask({
+  required int taskId,
+  required String taskKey,
+  required int completedImages,
+  required int totalImages,
+  required bool keepDownloadHistory,
+}) async {
   const repository = DownloadTaskRepository();
   // 先排空在途的 checkpoint 写，再落完成态，防止旧写覆盖。
   await repository.flushTaskWrites(taskKey);
   final task = await database.downloadTasks.getById(taskId);
   if (task == null || task.isCompleted) return;
+  if (!keepDownloadHistory) {
+    await database.downloadTasks.removeById(taskId);
+    return;
+  }
   final payload = repository.readPayload(task);
   task
     ..isCompleted = true
@@ -912,6 +925,8 @@ Future<void> _markTaskCompleted(int taskId, String taskKey) async {
     task.taskInfo = payload.copyWith(
       stateCode: 'completed',
       phaseCode: 'completed',
+      completedImages: completedImages,
+      totalImages: totalImages,
       imagePaths: const [],
     );
   }

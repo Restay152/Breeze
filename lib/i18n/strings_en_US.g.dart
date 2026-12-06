@@ -297,6 +297,8 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get updateAccelerateSubtitle => 'Use proxy to accelerate GitHub update links';
 	@override String get retryDownloadUntilSuccess => 'Keep retrying failed downloads';
 	@override String get retryDownloadUntilSuccessSubtitle => 'Retry failed downloads until they succeed; stop on 404 or empty data';
+	@override String get keepDownloadHistory => 'Keep download history';
+	@override String get keepDownloadHistorySubtitle => 'Keep completed task records after downloads finish; disabling clears them automatically without deleting downloaded comics';
 	@override String get serverUrl => 'Server URL';
 	@override String get serverUrlSubtitle => 'HTTP address of breeze-server; leave empty to disable remote downloads';
 	@override String get serverUrlHint => 'http://192.168.1.10:8080';
@@ -1805,6 +1807,10 @@ class _Translations$download$en_US extends Translations$download$zh_CN {
 	@override String get queue => 'Queue';
 	@override String get noCompletedTasks => 'No completed downloads';
 	@override String get sortComicName => 'Comic title';
+	@override String get clearCompletedConfirm => 'Clear all completed download task records? Downloaded comics and images will not be deleted.';
+	@override String get completedCleared => 'Cleared completed records';
+	@override String get historyDisabledHint => 'Download history is disabled; completed tasks are cleared automatically';
+	@override String get removeGroupRecords => 'Remove records for this comic';
 	@override String get noTasks => 'No download tasks';
 	@override String get downloading => 'Downloading';
 	@override String pending({required Object count}) => 'Pending (${count})';
@@ -2108,6 +2114,8 @@ extension on TranslationsEnUs {
 			'settings.updateAccelerateSubtitle' => 'Use proxy to accelerate GitHub update links',
 			'settings.retryDownloadUntilSuccess' => 'Keep retrying failed downloads',
 			'settings.retryDownloadUntilSuccessSubtitle' => 'Retry failed downloads until they succeed; stop on 404 or empty data',
+			'settings.keepDownloadHistory' => 'Keep download history',
+			'settings.keepDownloadHistorySubtitle' => 'Keep completed task records after downloads finish; disabling clears them automatically without deleting downloaded comics',
 			'settings.serverUrl' => 'Server URL',
 			'settings.serverUrlSubtitle' => 'HTTP address of breeze-server; leave empty to disable remote downloads',
 			'settings.serverUrlHint' => 'http://192.168.1.10:8080',
@@ -2443,10 +2451,10 @@ extension on TranslationsEnUs {
 			'bookshelf.viewSortDesc' => 'View time (newest first)',
 			'bookshelf.viewSortAsc' => 'View time (oldest first)',
 			'bookshelf.source' => 'Comic source',
-			'bookshelf.deselectAll' => 'Deselect all',
-			'bookshelf.renameFolder' => 'Rename folder',
 			_ => null,
 		} ?? switch (path) {
+			'bookshelf.deselectAll' => 'Deselect all',
+			'bookshelf.renameFolder' => 'Rename folder',
 			'bookshelf.createFolder' => 'Create folder',
 			'bookshelf.multiSelect' => 'Multi-select',
 			'bookshelf.copyTo' => 'Copy to',
@@ -2957,10 +2965,10 @@ extension on TranslationsEnUs {
 			'dataBackup.includeDownloadsSubtitle' => 'Pack downloaded comic files when exporting',
 			'dataBackup.exportData' => 'Export data',
 			'dataBackup.exportDataSubtitle' => 'Pack settings and data into zip',
-			'dataBackup.importData' => 'Import data',
-			'dataBackup.importDataSubtitle' => 'Restore data from zip file',
 			_ => null,
 		} ?? switch (path) {
+			'dataBackup.importData' => 'Import data',
+			'dataBackup.importDataSubtitle' => 'Restore data from zip file',
 			'dataBackup.selectExportDirFailed' => 'Failed to select export directory',
 			'dataBackup.exporting' => 'Exporting, please wait…',
 			'dataBackup.exportSuccess' => 'Export successful',
@@ -3368,6 +3376,10 @@ extension on TranslationsEnUs {
 			'download.queue' => 'Queue',
 			'download.noCompletedTasks' => 'No completed downloads',
 			'download.sortComicName' => 'Comic title',
+			'download.clearCompletedConfirm' => 'Clear all completed download task records? Downloaded comics and images will not be deleted.',
+			'download.completedCleared' => 'Cleared completed records',
+			'download.historyDisabledHint' => 'Download history is disabled; completed tasks are cleared automatically',
+			'download.removeGroupRecords' => 'Remove records for this comic',
 			'download.noTasks' => 'No download tasks',
 			'download.downloading' => 'Downloading',
 			'download.pending' => ({required Object count}) => 'Pending (${count})',

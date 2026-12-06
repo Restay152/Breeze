@@ -233,6 +233,7 @@ abstract class GlobalSettingState with _$GlobalSettingState {
     @Default(false) bool backPressExitEnabled,
     @Default(true) bool updateAccelerate,
     @Default(true) bool retryDownloadUntilSuccess,
+    @Default(true) bool keepDownloadHistory,
     @Default(false) bool autoFollowOnCollect,
     @Default(false) bool autoCloudCollectOnLocalFavorite,
     @Default(false) bool leftHandModeEnabled,

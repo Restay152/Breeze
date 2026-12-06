@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/network/http/plugin/qjs_download_runtime.dart';
 import 'package:zephyr/object_box/model.dart';
@@ -246,9 +247,8 @@ class DownloadQueueManager {
     );
 
     if (task == null) {
-      logger.w("任务 ${dbTask.comicName} 无任务信息，跳过");
-      dbTask.isCompleted = true;
-      await database.downloadTasks.put(dbTask);
+      logger.w("任务 ${dbTask.comicName} 无任务信息，直接清理");
+      await database.downloadTasks.removeById(dbTask.id);
       Future.microtask(() => _processQueue());
       return;
     }
@@ -307,6 +307,11 @@ class DownloadQueueManager {
         t.download.notificationCompleteTitle,
         t.download.toastDownloadComplete(comicName: displayName),
       );
+
+      if (!(await shouldKeepDownloadHistory())) {
+        await clearCompletedTasks();
+        logger.d('_processQueue: 任务完成并按设置清理历史');
+      }
     } catch (e, s) {
       if (await _isTaskCancelledOrMarked(dbTask.id, e)) {
         logger.i('任务已取消: $displayName');
@@ -581,6 +586,36 @@ class DownloadQueueManager {
   void dispose() {
     _progressController.close();
     stopWatchingTasks();
+  }
+
+  /// 读取当前是否保留下载历史设置（默认保留）。
+  Future<bool> shouldKeepDownloadHistory() async {
+    final userSetting = await database.userSettings.get();
+    return userSetting?.globalSetting.keepDownloadHistory ??
+        globalSetting.keepDownloadHistory;
+  }
+
+  /// 清理所有本地已完成的任务记录（不影响已下载的漫画和图片）。
+  ///
+  /// 跳过正在取消流程中临时置位 `isCompleted` 的任务，避免与取消清理竞争。
+  Future<void> clearCompletedTasks() async {
+    final completedTasks = await database.downloadTasks.listCompleted();
+    final removableIds = <int>[];
+    for (final task in completedTasks) {
+      final payload = _taskRepository.readPayload(task);
+      if (payload == null) {
+        removableIds.add(task.id);
+        continue;
+      }
+      if (payload.stateCode == 'completed' &&
+          payload.phaseCode != 'cancelled') {
+        removableIds.add(task.id);
+      }
+    }
+    if (removableIds.isNotEmpty) {
+      await database.downloadTasks.removeByIds(removableIds);
+      logger.d('清理了 ${removableIds.length} 个已完成的任务记录');
+    }
   }
 
   Future<void> _removeCancelledTaskRecord(int id, String taskKey) async {

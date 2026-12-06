@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,6 +9,7 @@ import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/setting/global/widgets.dart';
+import 'package:zephyr/service/download/download_queue_manager.dart';
 import 'package:zephyr/util/network/network_policy.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
@@ -118,6 +121,22 @@ class ContentNetworkSettingPage extends StatelessWidget {
                   (current) =>
                       current.copyWith(retryDownloadUntilSuccess: value),
                 );
+              },
+            ),
+            settingSwitchTile(
+              icon: Icons.history_rounded,
+              title: t.settings.keepDownloadHistory,
+              subtitle: t.settings.keepDownloadHistorySubtitle,
+              value: state.keepDownloadHistory,
+              onChanged: (value) {
+                cubit.updateState(
+                  (current) => current.copyWith(keepDownloadHistory: value),
+                );
+                if (!value) {
+                  unawaited(
+                    DownloadQueueManager.instance.clearCompletedTasks(),
+                  );
+                }
               },
             ),
           ]),

@@ -118,11 +118,16 @@ class DowloadTaskBloc extends Bloc<DowloadTaskEvent, DowloadTaskState> {
   }
 
   Future<void> _clearCompletedTasks() async {
-    final completedTasks = await database.downloadTasks.listCompleted();
-    if (completedTasks.isEmpty) return;
-    await database.downloadTasks.removeByIds(
-      completedTasks.map((task) => task.id).toList(),
-    );
+    await DownloadQueueManager.instance.clearCompletedTasks();
+    final completedServerTasks = _serverTasks.where((task) {
+      final payload = task.taskInfo;
+      return task.isCompleted &&
+          payload?.stateCode == 'completed' &&
+          payload?.phaseCode != 'cancelled';
+    }).toList();
+    for (final task in completedServerTasks) {
+      await DownloadServiceManager.instance.deleteTaskById(task.id);
+    }
   }
 
   @override

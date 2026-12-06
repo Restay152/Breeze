@@ -59,6 +59,7 @@ _GlobalSettingState _$GlobalSettingStateFromJson(
   backPressExitEnabled: json['backPressExitEnabled'] as bool? ?? false,
   updateAccelerate: json['updateAccelerate'] as bool? ?? true,
   retryDownloadUntilSuccess: json['retryDownloadUntilSuccess'] as bool? ?? true,
+  keepDownloadHistory: json['keepDownloadHistory'] as bool? ?? true,
   autoFollowOnCollect: json['autoFollowOnCollect'] as bool? ?? false,
   autoCloudCollectOnLocalFavorite:
       json['autoCloudCollectOnLocalFavorite'] as bool? ?? false,
@@ -160,6 +161,7 @@ Map<String, dynamic> _$GlobalSettingStateToJson(
   'backPressExitEnabled': instance.backPressExitEnabled,
   'updateAccelerate': instance.updateAccelerate,
   'retryDownloadUntilSuccess': instance.retryDownloadUntilSuccess,
+  'keepDownloadHistory': instance.keepDownloadHistory,
   'autoFollowOnCollect': instance.autoFollowOnCollect,
   'autoCloudCollectOnLocalFavorite': instance.autoCloudCollectOnLocalFavorite,
   'leftHandModeEnabled': instance.leftHandModeEnabled,
