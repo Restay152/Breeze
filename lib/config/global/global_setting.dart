@@ -6,12 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/color_theme_types.dart';
 import 'package:zephyr/config/global/setting_updated_at.dart';
 import 'package:zephyr/i18n/i18n_helper.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/network/server/server_endpoint.dart';
+import 'package:zephyr/ui/theme/calm_theme.dart';
 import 'package:zephyr/util/json/converter.dart';
 
 part 'global_setting.freezed.dart';
@@ -201,7 +201,7 @@ abstract class GlobalSettingState with _$GlobalSettingState {
     @Default(false) bool dynamicColor,
     @Default(ThemeMode.system) ThemeMode themeMode,
     @Default(true) bool isAMOLED,
-    @ColorConverter() @Default(Color(0xFFEF5350)) Color seedColor,
+    @ColorConverter() @Default(Color(0xFF2B8CEE)) Color seedColor,
     @Default(0) int themeInitState,
     @LocaleConverter() @Default(Locale('zh', 'CN')) Locale locale,
     @Default(true) bool localeFollowsSystem,
@@ -546,8 +546,8 @@ class GlobalSettingCubit extends Cubit<GlobalSettingState> {
 
   // 用于获取 freezed 中定义的默认值的便捷实例
   static const _defaults = GlobalSettingState();
-  // colorThemeList[6].color 是动态的，不能在 const 中，单独处理
-  late final Color _defaultSeedColor = colorThemeList[6].color;
+  // CalmSeed.sky.swatch 是 enum 字段，不能直接放进 const 构造函数默认值里，单独处理
+  late final Color _defaultSeedColor = CalmSeed.sky.swatch;
 
   Future<void> initBox() async {
     final userSetting = await database.userSettings.getOrCreate();

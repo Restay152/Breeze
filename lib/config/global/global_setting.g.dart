@@ -15,7 +15,7 @@ _GlobalSettingState _$GlobalSettingStateFromJson(
       ThemeMode.system,
   isAMOLED: json['isAMOLED'] as bool? ?? true,
   seedColor: json['seedColor'] == null
-      ? const Color(0xFFEF5350)
+      ? const Color(0xFF2B8CEE)
       : const ColorConverter().fromJson((json['seedColor'] as num).toInt()),
   themeInitState: (json['themeInitState'] as num?)?.toInt() ?? 0,
   locale: json['locale'] == null
