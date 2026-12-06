@@ -1,6 +1,146 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/ui/theme/calm_theme.dart';
 
+/// 将外部选中值同步到 TabBar 与 TabBarView 共用的控制器。
+class CalmControlledTabs extends StatefulWidget {
+  const CalmControlledTabs({
+    super.key,
+    required this.length,
+    required this.index,
+    required this.builder,
+  });
+  final int length;
+  final int index;
+  final Widget Function(BuildContext, TabController) builder;
+  @override
+  State<CalmControlledTabs> createState() => _CalmControlledTabsState();
+}
+
+class _CalmControlledTabsState extends State<CalmControlledTabs>
+    with TickerProviderStateMixin {
+  TabController _createController() => TabController(
+    length: widget.length,
+    initialIndex: widget.index.clamp(0, widget.length - 1),
+    animationDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : kTabScrollDuration,
+    vsync: this,
+  );
+  late TabController _controller = _createController();
+
+  @override
+  void didUpdateWidget(CalmControlledTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.length != widget.length) {
+      _controller.dispose();
+      _controller = _createController();
+    } else if (widget.index >= 0 && _controller.index != widget.index) {
+      _controller.animateTo(
+        widget.index,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : null,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _controller);
+}
+
+class CalmSegmentedTabBar<T> extends StatelessWidget {
+  const CalmSegmentedTabBar({
+    super.key,
+    required this.options,
+    this.controller,
+    this.onChanged,
+  });
+  final List<({T value, String label, IconData? icon})> options;
+  final TabController? controller;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    final tabs = controller ?? DefaultTabController.of(context);
+    final radius = BorderRadius.circular(999);
+    final horizontalPadding = m.isPhone ? 14.0 : 12.0;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: c.surface2, borderRadius: radius),
+      child: TabBar(
+        controller: tabs,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        dividerHeight: 0,
+        // 胶囊填满整格，不需要 TabBar 为底部下划线预留空间。
+        indicatorWeight: 0,
+        indicatorSize: TabBarIndicatorSize.tab,
+        indicator: BoxDecoration(
+          color: c.surface,
+          borderRadius: radius,
+          boxShadow: c.shadowSm,
+        ),
+        labelColor: c.text,
+        unselectedLabelColor: c.text2,
+        labelStyle: TextStyle(
+          fontSize: m.label,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
+        ),
+        unselectedLabelStyle: TextStyle(
+          fontSize: m.label,
+          fontWeight: FontWeight.w400,
+          height: 1.2,
+        ),
+        labelPadding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 1),
+        splashBorderRadius: radius,
+        onTap: onChanged == null ? null : (i) => onChanged!(options[i].value),
+        tabs: [
+          for (final (i, option) in options.indexed)
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: m.chipHeight),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (option.icon case final icon?) ...[
+                    AnimatedBuilder(
+                      animation: tabs.animation!,
+                      builder: (_, _) => Icon(
+                        icon,
+                        size: m.label + 2,
+                        color: Color.lerp(
+                          c.accent,
+                          c.text2,
+                          (tabs.animation!.value - i).abs().clamp(0, 1),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(width: 5),
+                  ],
+                  Text(
+                    option.label,
+                    maxLines: 1,
+                    textHeightBehavior: kCalmTextHeightBehavior,
+                    strutStyle: calmStrut(m.label),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 enum CalmBadgeTone { accent, tonal, neutral, success, warning, danger }
 
 /// 严格垂直居中的胶囊徽章（支持等宽数字与可选前缀图标）。
