@@ -35,7 +35,9 @@ class _CalmControlledTabsState extends State<CalmControlledTabs>
     if (oldWidget.length != widget.length) {
       _controller.dispose();
       _controller = _createController();
-    } else if (widget.index >= 0 && _controller.index != widget.index) {
+    } else if (widget.index >= 0 &&
+        widget.index < widget.length &&
+        _controller.index != widget.index) {
       _controller.animateTo(
         widget.index,
         duration: MediaQuery.disableAnimationsOf(context)
@@ -61,10 +63,12 @@ class CalmSegmentedTabBar<T> extends StatelessWidget {
     required this.options,
     this.controller,
     this.onChanged,
+    this.hasSelection = true,
   });
   final List<({T value, String label, IconData? icon})> options;
   final TabController? controller;
   final ValueChanged<T>? onChanged;
+  final bool hasSelection;
 
   @override
   Widget build(BuildContext context) {
@@ -76,67 +80,76 @@ class CalmSegmentedTabBar<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(color: c.surface2, borderRadius: radius),
-      child: TabBar(
-        controller: tabs,
-        isScrollable: true,
-        tabAlignment: TabAlignment.start,
-        dividerHeight: 0,
-        // 胶囊填满整格，不需要 TabBar 为底部下划线预留空间。
-        indicatorWeight: 0,
-        indicatorSize: TabBarIndicatorSize.tab,
-        indicator: BoxDecoration(
-          color: c.surface,
-          borderRadius: radius,
-          boxShadow: c.shadowSm,
-        ),
-        labelColor: c.text,
-        unselectedLabelColor: c.text2,
-        labelStyle: TextStyle(
-          fontSize: m.label,
-          fontWeight: FontWeight.w600,
-          height: 1.2,
-        ),
-        unselectedLabelStyle: TextStyle(
-          fontSize: m.label,
-          fontWeight: FontWeight.w400,
-          height: 1.2,
-        ),
-        labelPadding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 1),
-        splashBorderRadius: radius,
-        onTap: onChanged == null ? null : (i) => onChanged!(options[i].value),
-        tabs: [
-          for (final (i, option) in options.indexed)
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: m.chipHeight),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (option.icon case final icon?) ...[
-                    AnimatedBuilder(
-                      animation: tabs.animation!,
-                      builder: (_, _) => Icon(
-                        icon,
-                        size: m.label + 2,
-                        color: Color.lerp(
-                          c.accent,
-                          c.text2,
-                          (tabs.animation!.value - i).abs().clamp(0, 1),
+      child: Material(
+        type: MaterialType.transparency,
+        child: TabBar(
+          controller: tabs,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          dividerHeight: 0,
+          // 胶囊填满整格，不需要 TabBar 为底部下划线预留空间。
+          indicatorWeight: 0,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: hasSelection
+              ? BoxDecoration(
+                  color: c.surface,
+                  borderRadius: radius,
+                  boxShadow: c.shadowSm,
+                )
+              : const BoxDecoration(),
+          labelColor: hasSelection ? c.text : c.text2,
+          unselectedLabelColor: c.text2,
+          labelStyle: TextStyle(
+            fontSize: m.label,
+            fontWeight: hasSelection ? FontWeight.w600 : FontWeight.w400,
+            height: 1.2,
+          ),
+          unselectedLabelStyle: TextStyle(
+            fontSize: m.label,
+            fontWeight: FontWeight.w400,
+            height: 1.2,
+          ),
+          labelPadding: EdgeInsets.symmetric(
+            horizontal: horizontalPadding,
+            vertical: 1,
+          ),
+          splashBorderRadius: radius,
+          onTap: onChanged == null ? null : (i) => onChanged!(options[i].value),
+          tabs: [
+            for (final (i, option) in options.indexed)
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: m.chipHeight),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (option.icon case final icon?) ...[
+                      AnimatedBuilder(
+                        animation: tabs.animation!,
+                        builder: (_, _) => Icon(
+                          icon,
+                          size: m.label + 2,
+                          color: hasSelection
+                              ? Color.lerp(
+                                  c.accent,
+                                  c.text2,
+                                  (tabs.animation!.value - i).abs().clamp(0, 1),
+                                )
+                              : c.text2,
                         ),
                       ),
+                      const SizedBox(width: 5),
+                    ],
+                    Text(
+                      option.label,
+                      maxLines: 1,
+                      textHeightBehavior: kCalmTextHeightBehavior,
+                      strutStyle: calmStrut(m.label),
                     ),
-
-                    const SizedBox(width: 5),
                   ],
-                  Text(
-                    option.label,
-                    maxLines: 1,
-                    textHeightBehavior: kCalmTextHeightBehavior,
-                    strutStyle: calmStrut(m.label),
-                  ),
-                ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -396,12 +409,14 @@ class CalmSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (options.isEmpty) return const SizedBox.shrink();
+    final selectedIndex = options.indexWhere((option) => option.value == value);
     return CalmControlledTabs(
       length: options.length,
-      index: options.indexWhere((option) => option.value == value),
+      index: selectedIndex,
       builder: (context, controller) => CalmSegmentedTabBar(
         options: options,
         controller: controller,
+        hasSelection: selectedIndex >= 0,
         onChanged: onChanged,
       ),
     );

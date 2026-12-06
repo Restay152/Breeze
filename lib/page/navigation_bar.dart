@@ -177,11 +177,12 @@ class _NavigationBarState extends State<NavigationBar> {
               visibleBaseIndexes: visibleBaseIndexes,
             );
           } else {
+            final visibleIndex = visibleBaseIndexes.indexOf(_selectedBaseIndex);
             return MobileTabScaffold(
               key: ValueKey(Object.hashAll(visibleBaseIndexes)),
               pages: pageList,
               items: navItems,
-              index: visibleBaseIndexes.indexOf(_selectedBaseIndex),
+              index: visibleIndex < 0 ? 0 : visibleIndex,
               onChanged: (index) => setState(() {
                 _selectedBaseIndex = visibleBaseIndexes[index];
               }),
@@ -297,6 +298,7 @@ class _NavigationBarState extends State<NavigationBar> {
       CalmNavItem(
         label: t.navigation.bookshelf,
         icon: Icons.menu_book_outlined,
+        activeIcon: Icons.menu_book_rounded,
       ),
       CalmNavItem(
         label: t.navigation.discover,

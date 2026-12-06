@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/ui/ui.dart';
 
 class MobileTabScaffold extends StatefulWidget {
@@ -23,26 +24,40 @@ class MobileTabScaffold extends StatefulWidget {
 }
 
 class _MobileTabScaffoldState extends State<MobileTabScaffold> {
-  late final _pages = PageController(initialPage: widget.index, keepPage: false);
+  late final _pages = PageController(
+    initialPage: widget.index,
+    keepPage: false,
+  );
   late final _navigators = List.generate(
     widget.pages.length,
     (_) => GlobalKey<NavigatorState>(),
   );
 
+  bool get _instant =>
+      eInkInstantRoutes || MediaQuery.disableAnimationsOf(context);
+
   @override
   void didUpdateWidget(MobileTabScaffold oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.index == oldWidget.index) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    // 跨页切换与墨水屏/减弱动画模式直接跳转，避免滑过中间 tab 触发多余挂载与请求。
+    final crossTab = (widget.index - oldWidget.index).abs() > 1;
+    if (_instant || crossTab) {
       _pages.jumpToPage(widget.index);
     } else {
-      _pages.animateToPage(widget.index, duration: kTabScrollDuration, curve: Curves.ease);
+      _pages.animateToPage(
+        widget.index,
+        duration: kTabScrollDuration,
+        curve: Curves.ease,
+      );
     }
   }
 
   void _select(int index) {
     if (index == widget.index) {
-      _navigators[index].currentState?.popUntil(ModalRoute.withName(Navigator.defaultRouteName));
+      _navigators[index].currentState?.popUntil(
+        ModalRoute.withName(Navigator.defaultRouteName),
+      );
     } else {
       widget.onChanged(index);
     }
@@ -69,7 +84,10 @@ class _MobileTabScaffoldState extends State<MobileTabScaffold> {
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
-    final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : kTabScrollDuration;
+    final duration = _instant ? Duration.zero : kTabScrollDuration;
+    final indicatorAlignX = widget.items.length <= 1
+        ? 0.0
+        : 2 * widget.index / (widget.items.length - 1) - 1;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -93,50 +111,51 @@ class _MobileTabScaffoldState extends State<MobileTabScaffold> {
             ),
           ),
         ),
-        bottomNavigationBar: ColoredBox(
-          color: c.surface,
-          child: Stack(
-            children: [
-              BottomNavigationBar(
-                type: BottomNavigationBarType.fixed,
-                elevation: 0,
-                backgroundColor: c.surface,
-                selectedItemColor: c.accent,
-                unselectedItemColor: c.text3,
-                selectedFontSize: 12,
-                unselectedFontSize: 12,
-                currentIndex: widget.index,
-                onTap: _select,
-                items: [
-                  for (final item in widget.items)
-                    BottomNavigationBarItem(
-                      icon: Icon(item.icon),
-                      activeIcon: Icon(item.activeIcon ?? item.icon),
-                      label: item.label,
-                    ),
-                ],
-              ),
-              IgnorePointer(
-                child: AnimatedAlign(
-                  duration: duration,
-                  curve: Curves.ease,
-                  heightFactor: 1,
-                  alignment: AlignmentDirectional(
-                    2 * widget.index / (widget.items.length - 1) - 1, -1,
-                  ),
-                  child: FractionallySizedBox(
-                    widthFactor: 1 / widget.items.length,
-                    child: Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: c.accent,
-                        borderRadius: BorderRadius.circular(2),
+        bottomNavigationBar: MediaQuery.withNoTextScaling(
+          child: ColoredBox(
+            color: c.surface,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IgnorePointer(
+                  child: AnimatedAlign(
+                    duration: duration,
+                    curve: Curves.ease,
+                    heightFactor: 1,
+                    alignment: AlignmentDirectional(indicatorAlignX, -1),
+                    child: FractionallySizedBox(
+                      widthFactor: 1 / widget.items.length,
+                      child: Container(
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: c.accent,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+                BottomNavigationBar(
+                  type: BottomNavigationBarType.fixed,
+                  elevation: 0,
+                  backgroundColor: c.surface,
+                  selectedItemColor: c.accent,
+                  unselectedItemColor: c.text3,
+                  selectedFontSize: 12,
+                  unselectedFontSize: 12,
+                  currentIndex: widget.index,
+                  onTap: _select,
+                  items: [
+                    for (final item in widget.items)
+                      BottomNavigationBarItem(
+                        icon: Icon(item.icon),
+                        activeIcon: Icon(item.activeIcon ?? item.icon),
+                        label: item.label,
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

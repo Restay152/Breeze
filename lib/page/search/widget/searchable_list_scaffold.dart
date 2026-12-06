@@ -29,42 +29,63 @@ class _SearchableListScaffoldState extends State<SearchableListScaffold> {
 
   void _setQuery(String text) => setState(() => _query = text);
 
+  void _closeSearch() => setState(() {
+    _searching = false;
+    _query = '';
+  });
+
   @override
   Widget build(BuildContext context) {
-    return CalmPageScaffold(
-      title: widget.title,
-      badge: widget.badge,
-      maxContentWidth: widget.maxContentWidth,
-      actions: [
-        CalmIconButton(
-          icon: _searching ? Icons.close_rounded : Icons.search_rounded,
-          tooltip: _searching ? t.common.close : t.common.search,
-          onPressed: () => setState(() {
-            _searching = !_searching;
-            _query = '';
-          }),
-        ),
-        ...widget.actions,
-      ],
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_searching)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: SearchQueryField(
-                query: _query,
-                autoExpand: true,
-                editInPlace: true,
-                hintText: t.bookshelf.searchList,
-                semanticLabel: t.bookshelf.searchList,
-                closeOnSubmit: false,
-                onChanged: _setQuery,
-                onSubmitted: _setQuery,
-              ),
-            ),
-          Expanded(child: widget.builder(context, _query.trim().toLowerCase())),
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _searching) {
+          _closeSearch();
+        }
+      },
+      child: CalmPageScaffold(
+        title: widget.title,
+        badge: widget.badge,
+        maxContentWidth: widget.maxContentWidth,
+        actions: [
+          CalmIconButton(
+            icon: _searching ? Icons.close_rounded : Icons.search_rounded,
+            tooltip: _searching ? t.common.close : t.common.search,
+            onPressed: () {
+              if (_searching) {
+                _closeSearch();
+              } else {
+                setState(() {
+                  _searching = true;
+                  _query = '';
+                });
+              }
+            },
+          ),
+          ...widget.actions,
         ],
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_searching)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: SearchQueryField(
+                  query: _query,
+                  autoExpand: true,
+                  editInPlace: true,
+                  hintText: t.bookshelf.searchList,
+                  semanticLabel: t.bookshelf.searchList,
+                  closeOnSubmit: false,
+                  onChanged: _setQuery,
+                  onSubmitted: _setQuery,
+                ),
+              ),
+            Expanded(
+              child: widget.builder(context, _query.trim().toLowerCase()),
+            ),
+          ],
+        ),
       ),
     );
   }
