@@ -99,8 +99,11 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
-      await tester.pump();
-      if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
+      await tester.pump(const Duration(milliseconds: 100));
+      if (find.byType(CircularProgressIndicator).evaluate().isEmpty &&
+          find.byType(CalmProgressBar).evaluate().isEmpty) {
+        break;
+      }
     }
     await tester.pumpAndSettle();
   }
@@ -172,7 +175,7 @@ void main() {
 
     await tester.tap(find.text('图片'));
     await settleImages(tester);
-    await tester.tap(find.byKey(const ValueKey('p1')));
+    await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('p1'))));
     await tester.pumpAndSettle();
     expect(find.text('已选 1 张'), findsOneWidget);
     expect(find.byIcon(Icons.drive_file_move_outline), findsOneWidget);
