@@ -1349,7 +1349,11 @@
     "subCategory": "子分类",
     "levelCategory": "第$level级分类",
     "missingListConfig": "缺少列表请求配置",
-    "missingFnPath": "列表请求缺少 fnPath"
+    "missingFnPath": "列表请求缺少 fnPath",
+    "jumpToPage": "跳转页面",
+    "currentPage": "当前第 $page 页",
+    "jumpPageHint": "输入目标页码",
+    "invalidPageNumber": "请输入大于 0 的页码"
   },
   "comicEntry": {
     "updatedAt": "更新: $time",

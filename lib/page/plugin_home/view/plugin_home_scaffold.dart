@@ -411,7 +411,7 @@ class _PluginHomeScaffoldState extends State<PluginHomeScaffold>
           value: sceneCubit,
           child: BlocBuilder<ComicListCubit, ComicListState>(
             builder: (context, sceneState) {
-              if (sceneState.scene?.filter == null) {
+              if (!sceneState.canOpenFilter) {
                 return const SizedBox.shrink();
               }
               return Padding(
@@ -419,6 +419,7 @@ class _PluginHomeScaffoldState extends State<PluginHomeScaffold>
                 child: CalmIconButton(
                   icon: Icons.tune_rounded,
                   tooltip: t.comicList.filter,
+                  selected: sceneState.hasActiveFilter,
                   onPressed: () =>
                       openPluginHomeFilterDialog(context, sceneCubit),
                 ),

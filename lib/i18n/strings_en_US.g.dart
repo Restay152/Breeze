@@ -1602,6 +1602,10 @@ class _Translations$comicList$en_US extends Translations$comicList$zh_CN {
 	@override String levelCategory({required Object level}) => 'Level ${level}';
 	@override String get missingListConfig => 'Missing list request configuration';
 	@override String get missingFnPath => 'List request missing fnPath';
+	@override String get jumpToPage => 'Jump to page';
+	@override String currentPage({required Object page}) => 'Page ${page}';
+	@override String get jumpPageHint => 'Enter target page';
+	@override String get invalidPageNumber => 'Please enter a page number greater than 0';
 }
 
 // Path: comicEntry
@@ -3228,6 +3232,10 @@ extension on TranslationsEnUs {
 			'comicList.levelCategory' => ({required Object level}) => 'Level ${level}',
 			'comicList.missingListConfig' => 'Missing list request configuration',
 			'comicList.missingFnPath' => 'List request missing fnPath',
+			'comicList.jumpToPage' => 'Jump to page',
+			'comicList.currentPage' => ({required Object page}) => 'Page ${page}',
+			'comicList.jumpPageHint' => 'Enter target page',
+			'comicList.invalidPageNumber' => 'Please enter a page number greater than 0',
 			'comicEntry.updatedAt' => ({required Object time}) => 'Updated: ${time}',
 			'comicEntry.finished' => 'Finished',
 			'comicEntry.ongoing' => 'Ongoing',

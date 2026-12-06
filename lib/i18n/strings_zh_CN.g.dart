@@ -4208,6 +4208,18 @@ class Translations$comicList$zh_CN {
 
 	/// zh-CN: '列表请求缺少 fnPath'
 	String get missingFnPath => '列表请求缺少 fnPath';
+
+	/// zh-CN: '跳转页面'
+	String get jumpToPage => '跳转页面';
+
+	/// zh-CN: '当前第 $page 页'
+	String currentPage({required Object page}) => '当前第 ${page} 页';
+
+	/// zh-CN: '输入目标页码'
+	String get jumpPageHint => '输入目标页码';
+
+	/// zh-CN: '请输入大于 0 的页码'
+	String get invalidPageNumber => '请输入大于 0 的页码';
 }
 
 // Path: comicEntry
@@ -6225,6 +6237,10 @@ extension on Translations {
 			'comicList.levelCategory' => ({required Object level}) => '第${level}级分类',
 			'comicList.missingListConfig' => '缺少列表请求配置',
 			'comicList.missingFnPath' => '列表请求缺少 fnPath',
+			'comicList.jumpToPage' => '跳转页面',
+			'comicList.currentPage' => ({required Object page}) => '当前第 ${page} 页',
+			'comicList.jumpPageHint' => '输入目标页码',
+			'comicList.invalidPageNumber' => '请输入大于 0 的页码',
 			'comicEntry.updatedAt' => ({required Object time}) => '更新: ${time}',
 			'comicEntry.finished' => '完结',
 			'comicEntry.ongoing' => '连载中',
