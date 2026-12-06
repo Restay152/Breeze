@@ -1321,6 +1321,8 @@ class _Translations$realSr$en_US extends Translations$realSr$zh_CN {
 	@override String get concurrencySubtitle => 'Higher values suit high-end GPUs; mobile/low-end devices should keep it at 1';
 	@override String get tileSize => 'Tile Size';
 	@override String get tileSizeSubtitle => 'Set smaller if crashes occur; 0 means no tiling; desktop can try 0';
+	@override String get ohosUseCpu => 'Use CPU super-resolution';
+	@override String get ohosUseCpuSubtitle => 'Uses Vulkan GPU acceleration by default; enable this if crashes occur during upscaling';
 	@override String get modelSection => 'Model';
 	@override String get model => 'Model';
 	@override String get modelSubtitle => 'Switching model family resets variant options';
@@ -3023,6 +3025,8 @@ extension on TranslationsEnUs {
 			'realSr.concurrencySubtitle' => 'Higher values suit high-end GPUs; mobile/low-end devices should keep it at 1',
 			'realSr.tileSize' => 'Tile Size',
 			'realSr.tileSizeSubtitle' => 'Set smaller if crashes occur; 0 means no tiling; desktop can try 0',
+			'realSr.ohosUseCpu' => 'Use CPU super-resolution',
+			'realSr.ohosUseCpuSubtitle' => 'Uses Vulkan GPU acceleration by default; enable this if crashes occur during upscaling',
 			'realSr.modelSection' => 'Model',
 			'realSr.model' => 'Model',
 			'realSr.modelSubtitle' => 'Switching model family resets variant options',

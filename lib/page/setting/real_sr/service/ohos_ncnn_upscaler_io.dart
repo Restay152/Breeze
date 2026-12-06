@@ -56,6 +56,7 @@ class OhosNcnnUpscaler {
     required int tileSize,
     required String paramPath,
     required String modelPath,
+    bool useVulkan = true,
   }) async {
     final input = await _decodeRgb(inputPath);
     final param = await File(paramPath).readAsBytes();
@@ -70,6 +71,7 @@ class OhosNcnnUpscaler {
       'tileSize': tileSize,
       'param': param,
       'model': model,
+      'useVulkan': useVulkan,
     });
     await _writePng(outputPath, rgb, input.width * 2, input.height * 2);
   }
@@ -161,10 +163,17 @@ Uint8List _upscaleRgbInIsolate(Map<String, Object> args) {
   final tileSize = args['tileSize']! as int;
   final param = args['param']! as Uint8List;
   final model = args['model']! as Uint8List;
+  final useVulkan = args['useVulkan'] as bool? ?? true;
 
   final ncnn = Ncnn.open();
-  // 先走 CPU：ncnn Vulkan 在驱动异常的设备上可能直接 SIGSEGV，无法降级。
-  final session = ncnn.openWaifu2x(param: param, model: model);
+  // 默认优先使用 Vulkan；若当前库未编入 Vulkan、设备无可用 Vulkan GPU（如模拟器），
+  // 或用户在设置页开启了「使用 CPU 超分」，则回退到 CPU 推理。
+  final canUseVulkan = useVulkan && ncnn.supportsVulkan && ncnn.gpuCount != 0;
+  final session = ncnn.openWaifu2x(
+    param: param,
+    model: model,
+    useVulkan: canUseVulkan,
+  );
   try {
     return _upscaleTiles(
       upscale: session.infer,

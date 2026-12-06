@@ -51,6 +51,7 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
       RealSrResolutionThreshold.p720;
   int _concurrency = 2;
   int _tileSize = 0;
+  bool _ohosUseCpu = false;
   AndroidNcnnMode _desktopNcnnMode = DesktopNcnnModelConfig.defaultMode;
   AndroidNcnnNoise _desktopNcnnNoise = DesktopNcnnModelConfig.defaultNoise;
   CoreMLModelFamily _coreMLFamily = CoreMLModelConfig.defaultFamily;
@@ -99,6 +100,7 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
       RealSrSettings.loadDesktopNcnnMode(),
       RealSrSettings.loadDesktopNcnnNoise(),
       RealSrSuperResolution.isAvailable,
+      RealSrSettings.loadOhosUseCpu(),
     ]);
 
     if (!mounted) return;
@@ -110,6 +112,7 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
       _desktopNcnnMode = results[4] as AndroidNcnnMode;
       _desktopNcnnNoise = results[5] as AndroidNcnnNoise;
       _isAvailable = results[6] as bool;
+      _ohosUseCpu = results[7] as bool;
       _coreMLFamily = family;
       _coreMLVariant = variant;
       _loading = false;
@@ -134,6 +137,11 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
   Future<void> _setTileSize(int value) async {
     await RealSrSettings.saveTileSize(value);
     setState(() => _tileSize = value);
+  }
+
+  Future<void> _setOhosUseCpu(bool value) async {
+    await RealSrSettings.saveOhosUseCpu(value);
+    setState(() => _ohosUseCpu = value);
   }
 
   Future<void> _setDesktopNcnnMode(AndroidNcnnMode value) async {
@@ -565,6 +573,14 @@ class _RealSrSettingPageState extends State<RealSrSettingPage> {
                           ),
                         );
                       },
+                    ),
+                  if (isOhos)
+                    settingSwitchTile(
+                      icon: Icons.memory_outlined,
+                      title: t.realSr.ohosUseCpu,
+                      subtitle: t.realSr.ohosUseCpuSubtitle,
+                      value: _ohosUseCpu,
+                      onChanged: _setOhosUseCpu,
                     ),
                 ]),
 

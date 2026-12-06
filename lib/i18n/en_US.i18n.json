@@ -1124,6 +1124,8 @@
     "concurrencySubtitle": "Higher values suit high-end GPUs; mobile/low-end devices should keep it at 1",
     "tileSize": "Tile Size",
     "tileSizeSubtitle": "Set smaller if crashes occur; 0 means no tiling; desktop can try 0",
+    "ohosUseCpu": "Use CPU super-resolution",
+    "ohosUseCpuSubtitle": "Uses Vulkan GPU acceleration by default; enable this if crashes occur during upscaling",
     "modelSection": "Model",
     "model": "Model",
     "modelSubtitle": "Switching model family resets variant options",

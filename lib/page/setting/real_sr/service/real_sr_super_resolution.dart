@@ -791,12 +791,14 @@ class RealSrSuperResolution {
           );
           final modelRoot = await _modelDirectory;
           final modelFiles = _androidModelFilesFor(variant);
+          final useCpu = await RealSrSettings.loadOhosUseCpu();
           await OhosNcnnUpscaler.upscale(
             inputPath: pngInputPath,
             outputPath: out,
             tileSize: tileSize,
             paramPath: p.join(modelRoot, variant.modelDir, modelFiles[0]),
             modelPath: p.join(modelRoot, variant.modelDir, modelFiles[1]),
+            useVulkan: !useCpu,
           );
         } else if (BreezePlatform.isIOS || BreezePlatform.isMacOS) {
           await _upscaleCoreML(inputPath: pngInputPath, outputPath: out);

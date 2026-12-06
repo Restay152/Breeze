@@ -27,6 +27,7 @@ class RealSrSettings {
   static const _keyAndroidNcnnNoise = 'realsr_android_ncnn_noise';
   static const _keyDesktopNcnnMode = 'realsr_desktop_ncnn_mode';
   static const _keyDesktopNcnnNoise = 'realsr_desktop_ncnn_noise';
+  static const _keyOhosUseCpu = 'realsr_ohos_use_cpu';
 
   /// 根据当前运行平台返回推荐的默认并发数。
   ///
@@ -200,5 +201,16 @@ class RealSrSettings {
   static Future<void> saveDesktopNcnnNoise(AndroidNcnnNoise value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyDesktopNcnnNoise, value.name);
+  }
+
+  /// OHOS 是否使用 CPU 超分（默认 false，优先使用 Vulkan GPU）。
+  static Future<bool> loadOhosUseCpu() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_keyOhosUseCpu) ?? false;
+  }
+
+  static Future<void> saveOhosUseCpu(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyOhosUseCpu, value);
   }
 }

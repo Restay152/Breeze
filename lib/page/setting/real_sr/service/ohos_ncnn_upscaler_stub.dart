@@ -32,6 +32,7 @@ class OhosNcnnUpscaler {
     required int tileSize,
     required String paramPath,
     required String modelPath,
+    bool useVulkan = true,
   }) {
     throw UnsupportedError('ncnn upscale is only available on OHOS');
   }

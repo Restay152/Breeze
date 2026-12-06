@@ -3510,6 +3510,12 @@ class Translations$realSr$zh_CN {
 	/// zh-CN: '遇到崩溃可设置较小值，0为不分块，桌面端可尝试设置为0'
 	String get tileSizeSubtitle => '遇到崩溃可设置较小值，0为不分块，桌面端可尝试设置为0';
 
+	/// zh-CN: '使用 CPU 超分'
+	String get ohosUseCpu => '使用 CPU 超分';
+
+	/// zh-CN: '默认使用 Vulkan GPU 加速，如果超分时出现闪退可以打开此开关'
+	String get ohosUseCpuSubtitle => '默认使用 Vulkan GPU 加速，如果超分时出现闪退可以打开此开关';
+
 	/// zh-CN: '模型'
 	String get modelSection => '模型';
 
@@ -6028,6 +6034,8 @@ extension on Translations {
 			'realSr.concurrencySubtitle' => '高端显卡可适当提高，移动设备或性能较低时不建议设置高于1的并发量',
 			'realSr.tileSize' => '分块大小',
 			'realSr.tileSizeSubtitle' => '遇到崩溃可设置较小值，0为不分块，桌面端可尝试设置为0',
+			'realSr.ohosUseCpu' => '使用 CPU 超分',
+			'realSr.ohosUseCpuSubtitle' => '默认使用 Vulkan GPU 加速，如果超分时出现闪退可以打开此开关',
 			'realSr.modelSection' => '模型',
 			'realSr.model' => '模型',
 			'realSr.modelSubtitle' => '切换模型族会重置对应的变体选项',
