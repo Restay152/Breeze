@@ -1802,6 +1802,9 @@ class _Translations$download$en_US extends Translations$download$zh_CN {
 	@override String get selectChaptersPrompt => 'Please select chapters to download';
 	@override String get taskStarted => 'Download task started';
 	@override String taskStartFailed({required Object error}) => 'Failed to start download task: ${error}';
+	@override String get queue => 'Queue';
+	@override String get noCompletedTasks => 'No completed downloads';
+	@override String get sortComicName => 'Comic title';
 	@override String get noTasks => 'No download tasks';
 	@override String get downloading => 'Downloading';
 	@override String pending({required Object count}) => 'Pending (${count})';
@@ -3362,6 +3365,9 @@ extension on TranslationsEnUs {
 			'download.selectChaptersPrompt' => 'Please select chapters to download',
 			'download.taskStarted' => 'Download task started',
 			'download.taskStartFailed' => ({required Object error}) => 'Failed to start download task: ${error}',
+			'download.queue' => 'Queue',
+			'download.noCompletedTasks' => 'No completed downloads',
+			'download.sortComicName' => 'Comic title',
 			'download.noTasks' => 'No download tasks',
 			'download.downloading' => 'Downloading',
 			'download.pending' => ({required Object count}) => 'Pending (${count})',
