@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart' hide Page;
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
+import 'package:zephyr/page/search/widget/searchable_list_scaffold.dart';
 import 'package:zephyr/page/donwload_task/bloc/dowload_task_bloc.dart';
 import 'package:zephyr/page/donwload_task/models/download_task_group.dart';
 import 'package:zephyr/service/download/download_task_progress.dart';
@@ -48,29 +49,34 @@ class _DownloadTaskViewState extends State<_DownloadTaskView> {
 
   @override
   Widget build(BuildContext context) {
-    return CalmPageScaffold(
+    return SearchableListScaffold(
       title: t.download.title,
-      maxContentWidth: 768,
-      body: BlocBuilder<DowloadTaskBloc, DowloadTaskState>(
+      builder: (context, query) => BlocBuilder<DowloadTaskBloc, DowloadTaskState>(
         builder: (context, state) {
           return state.when(
             initial: () => const Center(child: CalmLoading()),
             loaded: (tasks, pendingCount) {
-              if (tasks.isEmpty) {
+              final visible = query.isEmpty
+                  ? tasks
+                  : tasks.where((task) =>
+                      task.comicName.toLowerCase().contains(query) ||
+                      (readTaskPayload(task)?.chapterRef.title.toLowerCase().contains(query) ?? false),
+                    ).toList();
+              if (visible.isEmpty) {
                 return Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
                       child: CalmEmptyState(
-                        icon: Icons.download_outlined,
-                        title: t.download.noTasks,
+                        icon: query.isEmpty ? Icons.download_outlined : Icons.search_off_rounded,
+                        title: query.isEmpty ? t.download.noTasks : t.search.noResults,
                       ),
                     ),
                   ),
                 );
               }
-              final groups = groupDownloadTasks(tasks);
+              final groups = groupDownloadTasks(visible);
               return CustomScrollView(
                 slivers: [
                   if (groups.downloadingGroups.isNotEmpty)
@@ -89,7 +95,7 @@ class _DownloadTaskViewState extends State<_DownloadTaskView> {
                       ),
                       countText: null,
                       groups: groups.pendingGroups,
-                      defaultExpanded: false,
+                      defaultExpanded: query.isNotEmpty,
                       dimHeader: true,
                     ),
                   const SliverToBoxAdapter(child: SizedBox(height: 24)),
