@@ -266,7 +266,7 @@ class _HoverablePreviewImageState extends State<_HoverablePreviewImage> {
             color: c.surface2,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: _hovered ? c.accentBorder : Colors.transparent,
+              color: _hovered ? c.accentBorder : c.accentBorder.withValues(alpha: 0),
               width: 1.5,
             ),
           ),

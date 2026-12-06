@@ -90,7 +90,7 @@ class _CalmButtonState extends State<CalmButton> {
         const <BoxShadow>[],
       ),
       CalmButtonVariant.ghost => (
-        _hovered ? c.surface2 : Colors.transparent,
+        _hovered ? c.surface2 : c.surface2.withValues(alpha: 0),
         _hovered ? c.text : c.text2,
         const <BoxShadow>[],
       ),
@@ -215,7 +215,7 @@ class _CalmIconButtonState extends State<CalmIconButton> {
         ? c.accentSoft
         : _hovered && enabled
         ? (widget.ghost ? c.surface2 : c.surfaceHover)
-        : (widget.ghost ? Colors.transparent : c.surface2);
+        : (widget.ghost ? c.surface2.withValues(alpha: 0) : c.surface2);
     final fg = widget.selected
         ? c.accent
         : (_hovered && enabled ? c.text : (widget.ghost ? c.text3 : c.text2));
