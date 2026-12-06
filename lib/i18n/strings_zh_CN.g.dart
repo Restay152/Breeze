@@ -1902,6 +1902,15 @@ class Translations$comicEdit$zh_CN {
 	/// zh-CN: '选择封面图片'
 	String get chooseCoverImage => '选择封面图片';
 
+	/// zh-CN: '放弃未保存的修改？'
+	String get discardChanges => '放弃未保存的修改？';
+
+	/// zh-CN: '继续编辑'
+	String get keepEditing => '继续编辑';
+
+	/// zh-CN: '放弃并退出'
+	String get discardAndExit => '放弃并退出';
+
 	/// zh-CN: '保存标题'
 	String get saveTitle => '保存标题';
 
@@ -5526,6 +5535,9 @@ extension on Translations {
 			'comicEdit.changeCover' => '更换封面',
 			'comicEdit.chooseFromComic' => '从漫画图片选择',
 			'comicEdit.chooseCoverImage' => '选择封面图片',
+			'comicEdit.discardChanges' => '放弃未保存的修改？',
+			'comicEdit.keepEditing' => '继续编辑',
+			'comicEdit.discardAndExit' => '放弃并退出',
 			'comicEdit.saveTitle' => '保存标题',
 			'comicEdit.titleEmpty' => '标题不能为空',
 			'comicEdit.chapterName' => '章节名称',

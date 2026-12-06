@@ -593,6 +593,47 @@ class _MenuActionRowState extends State<_MenuActionRow> {
   }
 }
 
+/// 放在 Stack 中，始终保留操作栏以便播放进入和退出动画。
+class CalmBatchActionOverlay extends StatelessWidget {
+  const CalmBatchActionOverlay({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.maxWidth = 620,
+  });
+  final bool visible;
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    bottom: 8 + MediaQuery.paddingOf(context).bottom,
+    left: 8,
+    right: 8,
+    child: IgnorePointer(
+      ignoring: !visible,
+      child: ExcludeFocus(
+        excluding: !visible,
+        child: AnimatedSlide(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          offset: visible ? Offset.zero : const Offset(0, 1),
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 160),
+            opacity: visible ? 1 : 0,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// 多选态底部悬浮批量操作胶囊栏。
 ///
 /// 布局契约：**永远单行**。左侧选中计数、右侧关闭按钮固定可见，
@@ -607,9 +648,15 @@ class CalmBatchActionBar extends StatefulWidget {
     required this.actions,
     this.onClose,
     this.selectedLabel,
+    this.closeTooltip,
+    this.selectAllLabel,
+    this.onSelectAll,
   });
 
   final int selectedCount;
+  final String? closeTooltip;
+  final String? selectAllLabel;
+  final VoidCallback? onSelectAll;
   final List<Widget> actions;
   final VoidCallback? onClose;
 
@@ -716,6 +763,15 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.selectAllLabel != null) ...[
+                CalmButton(
+                  label: widget.selectAllLabel!,
+                  variant: CalmButtonVariant.ghost,
+                  size: CalmButtonSize.xs,
+                  onPressed: widget.onSelectAll,
+                ),
+                const SizedBox(width: 6),
+              ],
               for (var i = 0; i < widget.actions.length; i++) ...[
                 if (i > 0) const SizedBox(width: 6),
                 widget.actions[i],
@@ -810,6 +866,7 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
                     icon: Icons.close_rounded,
                     size: m.isPhone ? 30 : 26,
                     iconSize: m.isPhone ? 16 : 14,
+                    tooltip: widget.closeTooltip,
                     onPressed: widget.onClose,
                   ),
                 ],
