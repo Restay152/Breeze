@@ -171,14 +171,12 @@ void main() {
       'breeze_edit_export_',
     );
     try {
-      final draft = ComicEditDraft((await database.downloads.getAll()).single);
-      draft.document = draft.document.reorderChapters(<String>[
-        'local:empty',
-        'ch1',
-        'local:manual',
-      ]);
-
-      await draft.save();
+      const service = ComicEditService();
+      await service.reorderChapters(
+        from: 'test',
+        comicId: 'c1',
+        orderedChapterIds: <String>['local:empty', 'ch1', 'local:manual'],
+      );
 
       final exportedDir = await exportComic(
         'c1',

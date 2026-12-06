@@ -229,23 +229,24 @@ class ComicEditDocument {
     return ComicEditDocument._(nextDetail, nextChapters);
   }
 
+  /// 按章节身份删除一章，同步移除 `eps` 中对应条目并更新镜像。
   ComicEditDocument removeChapter(String chapterId) {
-    final nextChapters = chapterMaps;
-    final index = nextChapters.indexWhere(
-      (chapter) => comicEditChapterId(chapter) == chapterId,
-    );
-    if (index < 0) throw StateError('chapter not found: $chapterId');
+    final key = chapterId.trim();
+    final index = _findChapterIndex(chapters, key);
+    if (index < 0) {
+      throw StateError('chapter not found: $chapterId');
+    }
+    final nextChapters = _deepCopyList(chapters);
     final removed = nextChapters.removeAt(index);
+    final removedKeys = _chapterKeys(removed)..add(key);
+
     final nextDetail = _deepCopyMap(detail);
     final nextEps = _asList(nextDetail['eps']);
-    final epIndex = _findEpIndex(nextEps, chapterId);
+    final epIndex = nextEps.indexWhere(
+      (ep) => _epKeys(ep).any(removedKeys.contains),
+    );
     if (epIndex >= 0) {
       nextEps.removeAt(epIndex);
-    } else {
-      // 部分旧记录的 eps 只含请求 id。
-      final requestId = _string(removed['taskChapterId']);
-      final legacyIndex = _findEpIndex(nextEps, requestId);
-      if (legacyIndex >= 0) nextEps.removeAt(legacyIndex);
     }
     nextDetail['eps'] = nextEps;
     _syncMirror(nextDetail, nextChapters);

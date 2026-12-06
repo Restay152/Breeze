@@ -150,6 +150,7 @@ void main() {
     await settleImages(tester);
 
     expect(find.text('编辑漫画'), findsOneWidget);
+    expect(find.text('保存标题'), findsOneWidget);
     expect(find.text('基本信息'), findsOneWidget);
     expect(find.text('章节'), findsOneWidget);
     expect(find.text('图片'), findsOneWidget);
@@ -172,6 +173,7 @@ void main() {
     expect(find.text('导入章节'), findsOneWidget);
     expect(find.text('导入图片'), findsOneWidget);
     expect(find.byIcon(Icons.book_outlined), findsWidgets);
+    expect(find.byTooltip('删除章节'), findsNWidgets(2));
 
     await tester.tap(find.text('图片'));
     await settleImages(tester);
@@ -179,6 +181,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('已选 1 张'), findsOneWidget);
     expect(find.byIcon(Icons.drive_file_move_outline), findsOneWidget);
+  });
+
+  testWidgets('删除章节即时生效并弹出确认对话框', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ComicEditPage(from: 'test', comicId: 'c1'),
+      ),
+    );
+    await settleImages(tester);
+
+    await tester.tap(find.text('章节'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('删除章节').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('删除章节'), findsOneWidget);
+    await tester.tap(find.widgetWithText(CalmButton, '删除'));
+    await tester.pump();
+    for (var i = 0; i < 40; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      if (find.text('第1话').evaluate().isEmpty &&
+          find.byType(CircularProgressIndicator).evaluate().isEmpty &&
+          find.byType(CalmProgressBar).evaluate().isEmpty) {
+        break;
+      }
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('第1话'), findsNothing);
+    expect(find.text('第2话'), findsWidgets);
+
+    final record = (await tester.runAsync(() => database.downloads.getAll()))!
+        .single;
+    final chapters = jsonDecode(record.chapters) as List;
+    expect(chapters.length, 1);
+    expect((chapters.single as Map)['logicalKey'], 'ch2');
   });
 
   testWidgets('导入图片先选择章节并默认当前章节', (tester) async {

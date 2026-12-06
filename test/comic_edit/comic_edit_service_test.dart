@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/model/comic_info_meta.dart';
 import 'package:zephyr/object_box/model.dart';
@@ -116,18 +115,6 @@ Future<UnifiedComicDownload> _insertRecord({
 Future<UnifiedComicDownload> _readRecord() async =>
     (await database.downloads.getAll()).single;
 
-DownloadAssetStore _pageStore(String path) => DownloadAssetStore(
-  from: 'test',
-  cartoonId: 'c1',
-  chapterId: '',
-  storageChapterId: 's1',
-  pictureType: PictureType.page,
-  path: path,
-);
-
-Future<File> _writePage(String path) async =>
-    _writePng(await _pageStore(path).canonicalDownloadPath());
-
 Future<File> _writePng(String path) async {
   final file = File(path);
   await file.parent.create(recursive: true);
@@ -146,17 +133,7 @@ Future<File> _writeZip(String path, Map<String, List<int>> entries) async {
   return file;
 }
 
-class _TestPathProvider extends PathProviderPlatform {
-  _TestPathProvider(this.cachePath);
-
-  final String cachePath;
-
-  @override
-  Future<String?> getApplicationCachePath() async => cachePath;
-}
-
 void main() {
-  final originalPaths = PathProviderPlatform.instance;
   late Directory downloadRoot;
 
   setUpAll(() async {
@@ -166,13 +143,9 @@ void main() {
       'breeze_edit_downloads_',
     );
     debugDownloadRootPath = downloadRoot.path;
-    PathProviderPlatform.instance = _TestPathProvider(
-      p.join(downloadRoot.path, 'cache'),
-    );
   });
 
   tearDownAll(() async {
-    PathProviderPlatform.instance = originalPaths;
     debugDownloadRootPath = null;
     if (await downloadRoot.exists()) {
       await downloadRoot.delete(recursive: true);
@@ -187,51 +160,11 @@ void main() {
     await database.favorites.removeAll();
   });
 
-  test('退出混合草稿保留原文件和记录，清理导入的预览', () async {
-    final record = await _insertRecord();
-    final draft = ComicEditDraft(record);
-    final original = await _writePage('p1');
-    final picked = await _writePng(p.join(downloadRoot.path, 'discard.png'));
-    await draft.importImagesToChapter('ch1', [picked]);
-    final staged = File(await draft.resolvePage('s1', 'discard.png'));
-    await draft.moveImages('ch1', 'ch2', ['discard.png']);
-    await draft.updateCoverFromImage('ch2', 'discard.png');
-    final stagedCover = draft.coverPreview!;
-    draft.document = draft.document.removeChapter('ch1').setTitle('discard');
-    expect(await staged.exists(), isTrue);
-    await draft.dispose();
-    final stored = await _readRecord();
-    expect(stored.chapters, record.chapters);
-    expect(stored.detailJson, record.detailJson);
-    expect(await original.exists(), isTrue);
-    expect(await picked.exists(), isTrue);
-    expect(await staged.exists(), isFalse);
-    expect(await stagedCover.exists(), isFalse);
-  });
-
-  test('保存冲突后保留草稿和外部修改，清理已复制的目标文件', () async {
-    final draft = ComicEditDraft(await _insertRecord());
-    addTearDown(draft.dispose);
-    final picked = await _writePng(p.join(downloadRoot.path, 'conflict.png'));
-    await draft.importImagesToChapter('ch1', [picked]);
-    final external = ComicEditDraft(await _readRecord());
-    external.document = external.document.setTitle('External');
-    await external.save();
-    await expectLater(draft.save(), throwsStateError);
-    expect((await _readRecord()).title, 'External');
-    expect(
-      await File(await draft.resolvePage('s1', 'conflict.png')).exists(),
-      isTrue,
-    );
-    expect(await _pageStore('conflict.png').findCanonicalDownload(), isNull);
-  });
-
   test('updateTitle 同时写生效值与 override', () async {
     await _insertRecord();
 
-    final draft = ComicEditDraft(await _readRecord());
-    draft.document = draft.document.setTitle('  New  ');
-    await draft.save();
+    const service = ComicEditService();
+    await service.updateTitle(from: 'test', comicId: 'c1', title: '  New  ');
 
     final record = await _readRecord();
     expect(record.title, 'New');
@@ -243,9 +176,13 @@ void main() {
   test('renameChapter 同步 chapters / eps / 镜像', () async {
     await _insertRecord();
 
-    final draft = ComicEditDraft(await _readRecord());
-    draft.document = draft.document.renameChapter('ch1', 'Renamed');
-    await draft.save();
+    const service = ComicEditService();
+    await service.renameChapter(
+      from: 'test',
+      comicId: 'c1',
+      chapterId: 'ch1',
+      name: 'Renamed',
+    );
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -259,12 +196,8 @@ void main() {
   test('addChapter 追加本地空章节', () async {
     await _insertRecord();
 
-    final draft = ComicEditDraft(await _readRecord());
-    draft.document = draft.document.addChapter(
-      id: 'local:test-new',
-      name: 'New',
-    );
-    await draft.save();
+    const service = ComicEditService();
+    await service.addChapter(from: 'test', comicId: 'c1', name: 'New');
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -280,9 +213,13 @@ void main() {
   test('setChapterVolume 同步 chapters / eps / 镜像', () async {
     await _insertRecord();
 
-    final draft = ComicEditDraft(await _readRecord());
-    draft.document = draft.document.setChapterVolume('ch1', 'v01');
-    await draft.save();
+    const service = ComicEditService();
+    await service.setChapterVolume(
+      from: 'test',
+      comicId: 'c1',
+      chapterId: 'ch1',
+      groupTitle: 'v01',
+    );
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -308,9 +245,13 @@ void main() {
     await first.writeAsBytes(base64Decode(_pngBase64));
     await second.writeAsBytes(base64Decode(_pngBase64));
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.importImagesToChapter('ch1', <File>[first, second]);
-    await draft.save();
+    const service = ComicEditService();
+    await service.importImagesToChapter(
+      from: 'test',
+      comicId: 'c1',
+      chapterId: 'ch1',
+      files: <File>[first, second],
+    );
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -349,12 +290,13 @@ void main() {
       await file.writeAsBytes(base64Decode(_pngBase64));
     }
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.importChaptersFromPath(
+    const service = ComicEditService();
+    await service.importChaptersFromPath(
+      from: 'test',
+      comicId: 'c1',
       sourcePath: p.join(sourceDir.path, 'Original'),
       isDirectory: true,
     );
-    await draft.save();
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -379,12 +321,13 @@ void main() {
     await _writePng(p.join(sourceDir.path, '01.png'));
     await _writePng(p.join(sourceDir.path, '02.png'));
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.importChaptersFromPath(
+    const service = ComicEditService();
+    await service.importChaptersFromPath(
+      from: 'test',
+      comicId: 'c1',
       sourcePath: sourceDir.path,
       isDirectory: true,
     );
-    await draft.save();
 
     final chapters = jsonDecode((await _readRecord()).chapters) as List;
     expect(chapters.length, 3);
@@ -409,12 +352,13 @@ void main() {
     await _writePng(p.join(sourceDir.path, 'Original', 'ch1', '01.png'));
     await _writePng(p.join(sourceDir.path, 'Original', 'ch2', '01.png'));
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.importChaptersFromPath(
+    const service = ComicEditService();
+    await service.importChaptersFromPath(
+      from: 'test',
+      comicId: 'c1',
       sourcePath: p.join(sourceDir.path, 'Original'),
       isDirectory: true,
     );
-    await draft.save();
 
     final chapters = jsonDecode((await _readRecord()).chapters) as List;
     expect(chapters.length, 5);
@@ -442,12 +386,13 @@ void main() {
     await _writePng(p.join(sourceDir.path, 'Original', 'v01', 'ch2', '01.png'));
     await _writePng(p.join(sourceDir.path, 'Original', 'v02', 'ch1', '01.png'));
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.importChaptersFromPath(
+    const service = ComicEditService();
+    await service.importChaptersFromPath(
+      from: 'test',
+      comicId: 'c1',
       sourcePath: p.join(sourceDir.path, 'Original'),
       isDirectory: true,
     );
-    await draft.save();
 
     final chapters = jsonDecode((await _readRecord()).chapters) as List;
     expect(chapters.length, 5);
@@ -473,12 +418,13 @@ void main() {
       '02.png': base64Decode(_pngBase64),
     });
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.importChaptersFromPath(
+    const service = ComicEditService();
+    await service.importChaptersFromPath(
+      from: 'test',
+      comicId: 'c1',
       sourcePath: archive.path,
       isDirectory: false,
     );
-    await draft.save();
 
     final chapters = jsonDecode((await _readRecord()).chapters) as List;
     expect(chapters.length, 3);
@@ -505,12 +451,13 @@ void main() {
       '01.png': base64Decode(_pngBase64),
     });
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.importChaptersFromPath(
+    const service = ComicEditService();
+    await service.importChaptersFromPath(
+      from: 'test',
+      comicId: 'c1',
       sourcePath: p.join(sourceDir.path, 'v01'),
       isDirectory: true,
     );
-    await draft.save();
 
     final chapters = jsonDecode((await _readRecord()).chapters) as List;
     expect(chapters.length, 4);
@@ -522,9 +469,13 @@ void main() {
   test('reorderImages 只改元数据顺序', () async {
     await _insertRecord();
 
-    final draft = ComicEditDraft(await _readRecord());
-    draft.document = draft.document.reorderImages('ch1', <String>['p2', 'p1']);
-    await draft.save();
+    const service = ComicEditService();
+    await service.reorderImages(
+      from: 'test',
+      comicId: 'c1',
+      chapterId: 'ch1',
+      orderedPaths: <String>['p2', 'p1'],
+    );
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -538,9 +489,12 @@ void main() {
   test('reorderChapters 重编号并同步 eps', () async {
     await _insertRecord();
 
-    final draft = ComicEditDraft(await _readRecord());
-    draft.document = draft.document.reorderChapters(<String>['ch2', 'ch1']);
-    await draft.save();
+    const service = ComicEditService();
+    await service.reorderChapters(
+      from: 'test',
+      comicId: 'c1',
+      orderedChapterIds: <String>['ch2', 'ch1'],
+    );
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -567,9 +521,13 @@ void main() {
     await File(path).create(recursive: true);
     await File(path).writeAsBytes(base64Decode(_pngBase64));
 
-    final draft = ComicEditDraft(await _readRecord());
-    draft.document = draft.document.removeImages('ch1', <String>['p1']);
-    await draft.save();
+    const service = ComicEditService();
+    await service.deleteImages(
+      from: 'test',
+      comicId: 'c1',
+      chapterId: 'ch1',
+      imagePaths: <String>['p1'],
+    );
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -577,36 +535,6 @@ void main() {
     expect(images.length, 1);
     expect((images[0] as Map)['path'], 'p2');
     expect(await File(path).exists(), isFalse);
-  });
-
-  test('删除章节同步详情与镜像，保留共享图片和最后一章所在的漫画', () async {
-    final record = await _insertRecord();
-    final chapters = _chapters();
-    chapters.last
-      ..['storageChapterId'] = 's1'
-      ..['images'] = [(chapters.first['images'] as List).first];
-    record.chapters = jsonEncode(chapters);
-    await database.downloads.put(record);
-
-    final draft = ComicEditDraft(await _readRecord());
-    final shared = await _writePage('p1');
-    final removed = await _writePage('p2');
-    draft.document = draft.document.removeChapter('ch1');
-    await draft.save();
-    var doc = const ComicEditService().loadDocument(await _readRecord());
-    expect(doc.chapterMaps.single['logicalKey'], 'ch2');
-    expect(doc.eps.single['logicalKey'], 'ch2');
-    expect(doc.detail['extern']['downloadChapters'], doc.chapterMaps);
-    expect(await shared.exists(), isTrue);
-    expect(await removed.exists(), isFalse);
-
-    draft.document = draft.document.removeChapter('ch2');
-    await draft.save();
-    doc = const ComicEditService().loadDocument(await _readRecord());
-    expect(doc.chapterMaps, isEmpty);
-    expect(doc.eps, isEmpty);
-    expect(doc.title, 'Original');
-    expect(await shared.exists(), isFalse);
   });
 
   test('标题/封面同步到历史与本地收藏', () async {
@@ -623,10 +551,9 @@ void main() {
     final source = File('${downloadRoot.path}/cover_source.png');
     await source.writeAsBytes(base64Decode(_pngBase64));
 
-    final draft = ComicEditDraft(await _readRecord());
-    draft.document = draft.document.setTitle('New');
-    await draft.updateCover(source);
-    await draft.save();
+    const service = ComicEditService();
+    await service.updateTitle(from: 'test', comicId: 'c1', title: 'New');
+    await service.updateCover(from: 'test', comicId: 'c1', source: source);
 
     final record = await _readRecord();
     final updatedHistory = (await database.histories.getAll()).single;
@@ -651,9 +578,13 @@ void main() {
     await File(imagePath).create(recursive: true);
     await File(imagePath).writeAsBytes(base64Decode(_pngBase64));
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.updateCoverFromImage('ch1', 'p1');
-    await draft.save();
+    const service = ComicEditService();
+    await service.updateCoverFromImage(
+      from: 'test',
+      comicId: 'c1',
+      chapterId: 'ch1',
+      imagePath: 'p1',
+    );
 
     final record = await _readRecord();
     final cover = record.cover;
@@ -691,13 +622,12 @@ void main() {
     );
     await database.downloadTasks.put(task);
 
-    final draft = ComicEditDraft(await _readRecord());
-    expect(
-      await const ComicEditService().hasIncompleteDownload('test', 'c1'),
-      isTrue,
+    const service = ComicEditService();
+    expect(await service.hasIncompleteDownload('test', 'c1'), isTrue);
+    await expectLater(
+      service.updateTitle(from: 'test', comicId: 'c1', title: 'X'),
+      throwsA(isA<ComicEditLockedException>()),
     );
-    draft.document = draft.document.setTitle('X');
-    await expectLater(draft.save(), throwsA(isA<ComicEditLockedException>()));
   });
 
   test('updateCover 写本地封面并保留 override', () async {
@@ -713,9 +643,8 @@ void main() {
     final source = File('${downloadRoot.path}/source.png');
     await source.writeAsBytes(base64Decode(_pngBase64));
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.updateCover(source);
-    await draft.save();
+    const service = ComicEditService();
+    await service.updateCover(from: 'test', comicId: 'c1', source: source);
 
     final record = await _readRecord();
     final cover = record.cover;
@@ -736,28 +665,6 @@ void main() {
     expect(await store.findCanonicalDownload(), isNotNull);
   });
 
-  test('同目录两章已有同一张图，移动后两个页面都有独立路径', () async {
-    final record = await _insertRecord();
-    final chapters = _chapters();
-    for (final chapter in chapters) {
-      chapter['storageChapterId'] = 's1';
-      chapter['images'] = [
-        {'path': 'shared-move.png'},
-      ];
-    }
-    record.chapters = jsonEncode(chapters);
-    await database.downloads.put(record);
-    final original = await _writePage('shared-move.png');
-    final draft = ComicEditDraft(record);
-    await draft.moveImages('ch1', 'ch2', ['shared-move.png']);
-    await draft.save();
-    final saved = (jsonDecode((await _readRecord()).chapters) as List).last;
-    final paths = [for (final image in saved['images']) image['path']];
-    expect(paths, ['shared-move.png', 'shared-move_2.png']);
-    final duplicate = File(await draft.resolvePage('s1', paths.last as String));
-    expect(await duplicate.readAsBytes(), await original.readAsBytes());
-  });
-
   test('moveImages 搬文件并更新两章元数据', () async {
     await _insertRecord();
     final sourceStore = DownloadAssetStore(
@@ -772,9 +679,14 @@ void main() {
     await File(sourcePath).create(recursive: true);
     await File(sourcePath).writeAsBytes(base64Decode(_pngBase64));
 
-    final draft = ComicEditDraft(await _readRecord());
-    await draft.moveImages('ch1', 'ch2', <String>['p1']);
-    await draft.save();
+    const service = ComicEditService();
+    await service.moveImages(
+      from: 'test',
+      comicId: 'c1',
+      sourceChapterId: 'ch1',
+      targetChapterId: 'ch2',
+      imagePaths: <String>['p1'],
+    );
 
     final record = await _readRecord();
     final chapters = jsonDecode(record.chapters) as List;
@@ -793,5 +705,139 @@ void main() {
     );
     final targetPath = await targetStore.canonicalDownloadPath();
     expect(await File(targetPath).exists(), isTrue);
+  });
+
+  test('deleteChapter 同步详情与镜像，保留共享图片与最后一章后的漫画记录', () async {
+    final record = await _insertRecord();
+    final chapters = _chapters();
+    chapters.last
+      ..['storageChapterId'] = 's1'
+      ..['images'] = <Map<String, dynamic>>[
+        Map<String, dynamic>.from((chapters.first['images'] as List).first),
+      ];
+    record.chapters = jsonEncode(chapters);
+    await database.downloads.put(record);
+
+    final sharedStore = DownloadAssetStore(
+      from: 'test',
+      path: 'p1',
+      cartoonId: 'c1',
+      chapterId: '',
+      storageChapterId: 's1',
+      pictureType: PictureType.page,
+    );
+    final removedStore = DownloadAssetStore(
+      from: 'test',
+      path: 'p2',
+      cartoonId: 'c1',
+      chapterId: '',
+      storageChapterId: 's1',
+      pictureType: PictureType.page,
+    );
+    final shared = await _writePng(await sharedStore.canonicalDownloadPath());
+    final removed = await _writePng(await removedStore.canonicalDownloadPath());
+
+    const service = ComicEditService();
+    await service.deleteChapter(from: 'test', comicId: 'c1', chapterId: 'ch1');
+
+    var doc = service.loadDocument(await _readRecord());
+    expect(doc.chapterMaps.single['logicalKey'], 'ch2');
+    expect(doc.eps.single['logicalKey'], 'ch2');
+    expect(doc.detail['extern']['downloadChapters'], doc.chapterMaps);
+    expect(await shared.exists(), isTrue);
+    expect(await removed.exists(), isFalse);
+
+    await service.deleteChapter(from: 'test', comicId: 'c1', chapterId: 'ch2');
+    doc = service.loadDocument(await _readRecord());
+    expect(doc.chapterMaps, isEmpty);
+    expect(doc.eps, isEmpty);
+    expect(doc.title, 'Original');
+    expect(await shared.exists(), isFalse);
+  });
+
+  test('同目录两章已有同名图片，moveImages 生成独立路径且不覆盖原文件', () async {
+    final record = await _insertRecord();
+    final chapters = _chapters();
+    for (final chapter in chapters) {
+      chapter['storageChapterId'] = 's1';
+      chapter['images'] = <Map<String, dynamic>>[
+        <String, dynamic>{'path': 'shared-move.png'},
+      ];
+    }
+    record.chapters = jsonEncode(chapters);
+    await database.downloads.put(record);
+
+    final originalStore = DownloadAssetStore(
+      from: 'test',
+      path: 'shared-move.png',
+      cartoonId: 'c1',
+      chapterId: '',
+      storageChapterId: 's1',
+      pictureType: PictureType.page,
+    );
+    final original = await _writePng(
+      await originalStore.canonicalDownloadPath(),
+    );
+
+    const service = ComicEditService();
+    await service.moveImages(
+      from: 'test',
+      comicId: 'c1',
+      sourceChapterId: 'ch1',
+      targetChapterId: 'ch2',
+      imagePaths: <String>['shared-move.png'],
+    );
+
+    final saved =
+        (jsonDecode((await _readRecord()).chapters) as List).last as Map;
+    final paths = [
+      for (final image in saved['images'] as List) (image as Map)['path'],
+    ];
+    expect(paths, <String>['shared-move.png', 'shared-move_2.png']);
+
+    final duplicateStore = DownloadAssetStore(
+      from: 'test',
+      path: 'shared-move_2.png',
+      cartoonId: 'c1',
+      chapterId: '',
+      storageChapterId: 's1',
+      pictureType: PictureType.page,
+    );
+    final duplicate = File(await duplicateStore.canonicalDownloadPath());
+    expect(await original.exists(), isTrue);
+    expect(await duplicate.exists(), isTrue);
+    expect(await duplicate.readAsBytes(), await original.readAsBytes());
+  });
+
+  test('deleteImages 保留同目录其他章节仍在引用的图片文件', () async {
+    final record = await _insertRecord();
+    final chapters = _chapters();
+    chapters.last
+      ..['storageChapterId'] = 's1'
+      ..['images'] = <Map<String, dynamic>>[
+        <String, dynamic>{'path': 'p1'},
+      ];
+    record.chapters = jsonEncode(chapters);
+    await database.downloads.put(record);
+
+    final sharedStore = DownloadAssetStore(
+      from: 'test',
+      path: 'p1',
+      cartoonId: 'c1',
+      chapterId: '',
+      storageChapterId: 's1',
+      pictureType: PictureType.page,
+    );
+    final shared = await _writePng(await sharedStore.canonicalDownloadPath());
+
+    const service = ComicEditService();
+    await service.deleteImages(
+      from: 'test',
+      comicId: 'c1',
+      chapterId: 'ch1',
+      imagePaths: <String>['p1'],
+    );
+
+    expect(await shared.exists(), isTrue);
   });
 }

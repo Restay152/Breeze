@@ -728,9 +728,6 @@ class _Translations$comicEdit$en_US extends Translations$comicEdit$zh_CN {
 	@override String get changeCover => 'Change cover';
 	@override String get chooseFromComic => 'Choose from comic pages';
 	@override String get chooseCoverImage => 'Choose cover page';
-	@override String get discardChanges => 'Discard unsaved changes?';
-	@override String get keepEditing => 'Keep editing';
-	@override String get discardAndExit => 'Discard and exit';
 	@override String get saveTitle => 'Save title';
 	@override String get titleEmpty => 'Title cannot be empty';
 	@override String get chapterName => 'Chapter name';
@@ -739,6 +736,8 @@ class _Translations$comicEdit$en_US extends Translations$comicEdit$zh_CN {
 	@override String get addChapter => 'Add chapter';
 	@override String get addChapterHint => 'Enter a new chapter name';
 	@override String get renameChapter => 'Rename chapter';
+	@override String get deleteChapter => 'Delete chapter';
+	@override String deleteChapterConfirm({required Object name}) => 'Delete chapter "${name}" and its unreferenced pages?';
 	@override String pagesCount({required Object count}) => '${count} pages';
 	@override String get emptyChapter => 'No pages in this chapter';
 	@override String get selectChapter => 'Select chapter';
@@ -756,6 +755,7 @@ class _Translations$comicEdit$en_US extends Translations$comicEdit$zh_CN {
 	@override String get coverUpdated => 'Cover updated';
 	@override String get chapterAdded => 'Chapter added';
 	@override String get chapterRenamed => 'Chapter renamed';
+	@override String get chapterDeleted => 'Chapter deleted';
 	@override String get importChapters => 'Import chapters';
 	@override String get importImages => 'Import pages';
 	@override String get chaptersImported => 'Chapters imported';
@@ -2532,9 +2532,6 @@ extension on TranslationsEnUs {
 			'comicEdit.changeCover' => 'Change cover',
 			'comicEdit.chooseFromComic' => 'Choose from comic pages',
 			'comicEdit.chooseCoverImage' => 'Choose cover page',
-			'comicEdit.discardChanges' => 'Discard unsaved changes?',
-			'comicEdit.keepEditing' => 'Keep editing',
-			'comicEdit.discardAndExit' => 'Discard and exit',
 			'comicEdit.saveTitle' => 'Save title',
 			'comicEdit.titleEmpty' => 'Title cannot be empty',
 			'comicEdit.chapterName' => 'Chapter name',
@@ -2543,6 +2540,8 @@ extension on TranslationsEnUs {
 			'comicEdit.addChapter' => 'Add chapter',
 			'comicEdit.addChapterHint' => 'Enter a new chapter name',
 			'comicEdit.renameChapter' => 'Rename chapter',
+			'comicEdit.deleteChapter' => 'Delete chapter',
+			'comicEdit.deleteChapterConfirm' => ({required Object name}) => 'Delete chapter "${name}" and its unreferenced pages?',
 			'comicEdit.pagesCount' => ({required Object count}) => '${count} pages',
 			'comicEdit.emptyChapter' => 'No pages in this chapter',
 			'comicEdit.selectChapter' => 'Select chapter',
@@ -2560,6 +2559,7 @@ extension on TranslationsEnUs {
 			'comicEdit.coverUpdated' => 'Cover updated',
 			'comicEdit.chapterAdded' => 'Chapter added',
 			'comicEdit.chapterRenamed' => 'Chapter renamed',
+			'comicEdit.chapterDeleted' => 'Chapter deleted',
 			'comicEdit.importChapters' => 'Import chapters',
 			'comicEdit.importImages' => 'Import pages',
 			'comicEdit.chaptersImported' => 'Chapters imported',
@@ -2968,11 +2968,11 @@ extension on TranslationsEnUs {
 			'dataBackup.exportSection' => 'Export',
 			'dataBackup.importSection' => 'Import',
 			'dataBackup.includeDownloads' => 'Include downloaded comics',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.includeDownloadsSubtitle' => 'Pack downloaded comic files when exporting',
 			'dataBackup.exportData' => 'Export data',
 			'dataBackup.exportDataSubtitle' => 'Pack settings and data into zip',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.importData' => 'Import data',
 			'dataBackup.importDataSubtitle' => 'Restore data from zip file',
 			'dataBackup.selectExportDirFailed' => 'Failed to select export directory',

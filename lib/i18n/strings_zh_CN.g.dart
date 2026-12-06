@@ -1908,15 +1908,6 @@ class Translations$comicEdit$zh_CN {
 	/// zh-CN: '选择封面图片'
 	String get chooseCoverImage => '选择封面图片';
 
-	/// zh-CN: '放弃未保存的修改？'
-	String get discardChanges => '放弃未保存的修改？';
-
-	/// zh-CN: '继续编辑'
-	String get keepEditing => '继续编辑';
-
-	/// zh-CN: '放弃并退出'
-	String get discardAndExit => '放弃并退出';
-
 	/// zh-CN: '保存标题'
 	String get saveTitle => '保存标题';
 
@@ -1940,6 +1931,12 @@ class Translations$comicEdit$zh_CN {
 
 	/// zh-CN: '重命名章节'
 	String get renameChapter => '重命名章节';
+
+	/// zh-CN: '删除章节'
+	String get deleteChapter => '删除章节';
+
+	/// zh-CN: '确定删除章节「$name」及其未被引用的图片吗？'
+	String deleteChapterConfirm({required Object name}) => '确定删除章节「${name}」及其未被引用的图片吗？';
 
 	/// zh-CN: '$count 页'
 	String pagesCount({required Object count}) => '${count} 页';
@@ -1991,6 +1988,9 @@ class Translations$comicEdit$zh_CN {
 
 	/// zh-CN: '章节已重命名'
 	String get chapterRenamed => '章节已重命名';
+
+	/// zh-CN: '章节已删除'
+	String get chapterDeleted => '章节已删除';
 
 	/// zh-CN: '导入章节'
 	String get importChapters => '导入章节';
@@ -5564,9 +5564,6 @@ extension on Translations {
 			'comicEdit.changeCover' => '更换封面',
 			'comicEdit.chooseFromComic' => '从漫画图片选择',
 			'comicEdit.chooseCoverImage' => '选择封面图片',
-			'comicEdit.discardChanges' => '放弃未保存的修改？',
-			'comicEdit.keepEditing' => '继续编辑',
-			'comicEdit.discardAndExit' => '放弃并退出',
 			'comicEdit.saveTitle' => '保存标题',
 			'comicEdit.titleEmpty' => '标题不能为空',
 			'comicEdit.chapterName' => '章节名称',
@@ -5575,6 +5572,8 @@ extension on Translations {
 			'comicEdit.addChapter' => '新增章节',
 			'comicEdit.addChapterHint' => '输入新章节名称',
 			'comicEdit.renameChapter' => '重命名章节',
+			'comicEdit.deleteChapter' => '删除章节',
+			'comicEdit.deleteChapterConfirm' => ({required Object name}) => '确定删除章节「${name}」及其未被引用的图片吗？',
 			'comicEdit.pagesCount' => ({required Object count}) => '${count} 页',
 			'comicEdit.emptyChapter' => '本章暂无图片',
 			'comicEdit.selectChapter' => '选择章节',
@@ -5592,6 +5591,7 @@ extension on Translations {
 			'comicEdit.coverUpdated' => '封面已更新',
 			'comicEdit.chapterAdded' => '章节已新增',
 			'comicEdit.chapterRenamed' => '章节已重命名',
+			'comicEdit.chapterDeleted' => '章节已删除',
 			'comicEdit.importChapters' => '导入章节',
 			'comicEdit.importImages' => '导入图片',
 			'comicEdit.chaptersImported' => '章节已导入',
@@ -6000,11 +6000,11 @@ extension on Translations {
 			'dataBackup.title' => '数据导入/导出',
 			'dataBackup.exportSection' => '导出',
 			'dataBackup.importSection' => '导入',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.includeDownloads' => '包含下载的漫画',
 			'dataBackup.includeDownloadsSubtitle' => '导出时一并打包已下载的漫画文件',
 			'dataBackup.exportData' => '导出数据',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.exportDataSubtitle' => '将设置与数据打包为 zip',
 			'dataBackup.importData' => '导入数据',
 			'dataBackup.importDataSubtitle' => '从 zip 文件恢复数据',
