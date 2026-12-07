@@ -11,6 +11,7 @@ import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
 import 'package:zephyr/network/server/server_session.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/page/setting/data_backup/data_backup_page.dart';
 import 'package:zephyr/page/setting/data_backup/server_backup.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -91,6 +92,9 @@ void main() {
             value: _TestGlobalSettingCubit(),
           ),
           BlocProvider<ComicFollowCubit>(create: (_) => ComicFollowCubit()),
+          BlocProvider<SearchSubscriptionCubit>(
+            create: (_) => SearchSubscriptionCubit(loadOnCreate: false),
+          ),
           BlocProvider<PluginRegistryCubit>(
             create: (_) => PluginRegistryCubit(),
           ),

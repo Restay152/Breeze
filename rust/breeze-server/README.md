@@ -291,7 +291,7 @@ JSON 形态（`objectbox` 不是对象、既没有 `objectbox` 也没有任何�
 
 ### 用户数据
 
-九张表形状一致，共用一对端点：
+十张表形状一致，共用一对端点：
 
 ```text
 GET    /api/v1/{collection}?includeDeleted=&all=&limit=&offset=
@@ -310,6 +310,7 @@ DELETE /api/v1/{collection}/{key}
 | `read-preferences` | `ComicReadPreference` | `uniqueKey` | 软删除 |
 | `read-chapters` | `ComicReadChapter` | `uniqueKey` | 物理删除（无墓碑列） |
 | `search-bookmarks` | `SearchBookmark` | `uniqueKey` | 物理删除（无墓碑列） |
+| `search-subscriptions` | `SearchSubscription` | `uniqueKey` | 软删除 |
 | `settings` | `UserSetting` | `id` | 物理删除 |
 
 写入的列名必须在白名单内（见 `/api/v1/collections`），未知列直接 `400`，避免拼写错误
@@ -329,7 +330,7 @@ src/
 │   ├── mod.rs               # Db：打开、迁移、JSON 参数化读写
 │   ├── plugins.rs           # PluginInfo / PluginScript / PluginConfig
 │   ├── downloads.rs         # UnifiedComicDownload 与 chapters JSON
-│   └── userdata.rs          # 九张表的 TableSpec + 通用读写
+│   └── userdata.rs          # 十张表的 TableSpec + 通用读写
 ├── services/
 │   ├── plugin_runtime.rs    # 懒安装 bundle / init / call / fetchImage / debugUrl
 │   ├── plugin_fetch.rs      # 插件远端抓取（云列表 / 资源 / npm / release）

@@ -67,6 +67,7 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 	@override late final _Translations$comicList$en_US comicList = _Translations$comicList$en_US._(_root);
 	@override late final _Translations$comicEntry$en_US comicEntry = _Translations$comicEntry$en_US._(_root);
 	@override late final _Translations$comicFollow$en_US comicFollow = _Translations$comicFollow$en_US._(_root);
+	@override late final _Translations$searchSubscription$en_US searchSubscription = _Translations$searchSubscription$en_US._(_root);
 	@override late final _Translations$changelog$en_US changelog = _Translations$changelog$en_US._(_root);
 	@override late final _Translations$webview$en_US webview = _Translations$webview$en_US._(_root);
 	@override late final _Translations$oldRanking$en_US oldRanking = _Translations$oldRanking$en_US._(_root);
@@ -1702,6 +1703,63 @@ class _Translations$comicFollow$en_US extends Translations$comicFollow$zh_CN {
 	@override String get updateTitle => 'Follow update';
 	@override String get updatedComicsSingle => '1 followed comic updated';
 	@override String updatedComicsMultiple({required Object count}) => '${count} followed comics updated';
+}
+
+// Path: searchSubscription
+class _Translations$searchSubscription$en_US extends Translations$searchSubscription$zh_CN {
+	_Translations$searchSubscription$en_US._(TranslationsEnUs root) : this._root = root, super.internal(root);
+
+	final TranslationsEnUs _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Search subscriptions';
+	@override String get comicFollowTab => 'Comic updates';
+	@override String loadFailed({required Object result}) => 'Load failed: ${result}';
+	@override String get empty => 'No search subscriptions';
+	@override String get emptyHint => 'Open the menu at the bottom right of a search result page and choose "Subscribe to this search"';
+	@override String get all => 'All';
+	@override String get unread => 'Updated and unread';
+	@override String get noUnread => 'No updated unread subscriptions';
+	@override String get showAll => 'Show all';
+	@override String get sortRecentCheck => 'Latest check';
+	@override String get sortRecentUpdate => 'Latest update';
+	@override String get sortSubscribed => 'Subscribed';
+	@override String checkTime({required Object time}) => 'Check time: ${time}';
+	@override String get neverChecked => 'Not checked yet';
+	@override String get refreshHint => 'Check for updates';
+	@override String get checkDone => 'Checked, no update';
+	@override String get markAllReadHint => 'Mark all as read';
+	@override String get markAllReadDone => 'All marked as read';
+	@override String get checkFailedTapRetry => 'Check failed, tap to retry';
+	@override String get retry => 'Retry';
+	@override String get updatedBadge => 'Updated';
+	@override String get updateBadge => 'Update';
+	@override String unreadCountBadge({required Object count}) => '${count} new';
+	@override String get chapterUnit => ' ch.';
+	@override String get checkedJustNow => 'Just checked';
+	@override String checkedMinutesAgo({required Object minutes}) => 'Checked ${minutes} min ago';
+	@override String checkedHoursAgo({required Object hours}) => 'Checked ${hours} h ago';
+	@override String checkedDaysAgo({required Object days}) => 'Checked ${days} d ago';
+	@override String get deleteHint => 'Delete subscription';
+	@override String deleteConfirm({required Object title}) => 'Stop subscribing to "${title}"?';
+	@override String get deleted => 'Unsubscribed';
+	@override String get subscribe => 'Subscribe to this search';
+	@override String get unsubscribe => 'Unsubscribe';
+	@override String get subscribeSuccess => 'Subscribed to this search';
+	@override String get subscribeEmptyPage => 'No comic on page 1 to subscribe; adjust the filters first';
+	@override String get subscribeNoSource => 'This search has no source, cannot subscribe';
+	@override String subscribeFailed({required Object error}) => 'Subscribe failed: ${error}';
+	@override String get subscribeLoadingDetail => 'Loading chapter info...';
+	@override String get subscribeDetailFallback => 'Chapter info unavailable, subscribed with 0 chapters';
+	@override String get sortReminderTitle => 'Check the sort order first';
+	@override String get sortReminderBody => 'If this source supports sorting, switch it to "Time (newest to oldest)" first. Otherwise the newest content may not be on page 1 and updates cannot be detected.';
+	@override String sortReminderCountdownHint({required Object seconds}) => 'Read carefully (${seconds} s until you can confirm)';
+	@override String sortReminderCountdownLabel({required Object seconds}) => '${seconds} s';
+	@override String get updateChannelName => 'Search subscription updates';
+	@override String get updateChannelDesc => 'Notifies when a search subscription finds new content';
+	@override String get updateTitle => 'Search subscription updates';
+	@override String get updatedSingle => '1 search subscription updated';
+	@override String updatedMultiple({required Object count}) => '${count} search subscriptions updated';
 }
 
 // Path: changelog
@@ -3341,6 +3399,54 @@ extension on TranslationsEnUs {
 			'comicFollow.updateTitle' => 'Follow update',
 			'comicFollow.updatedComicsSingle' => '1 followed comic updated',
 			'comicFollow.updatedComicsMultiple' => ({required Object count}) => '${count} followed comics updated',
+			'searchSubscription.title' => 'Search subscriptions',
+			'searchSubscription.comicFollowTab' => 'Comic updates',
+			'searchSubscription.loadFailed' => ({required Object result}) => 'Load failed: ${result}',
+			'searchSubscription.empty' => 'No search subscriptions',
+			'searchSubscription.emptyHint' => 'Open the menu at the bottom right of a search result page and choose "Subscribe to this search"',
+			'searchSubscription.all' => 'All',
+			'searchSubscription.unread' => 'Updated and unread',
+			'searchSubscription.noUnread' => 'No updated unread subscriptions',
+			'searchSubscription.showAll' => 'Show all',
+			'searchSubscription.sortRecentCheck' => 'Latest check',
+			'searchSubscription.sortRecentUpdate' => 'Latest update',
+			'searchSubscription.sortSubscribed' => 'Subscribed',
+			'searchSubscription.checkTime' => ({required Object time}) => 'Check time: ${time}',
+			'searchSubscription.neverChecked' => 'Not checked yet',
+			'searchSubscription.refreshHint' => 'Check for updates',
+			'searchSubscription.checkDone' => 'Checked, no update',
+			'searchSubscription.markAllReadHint' => 'Mark all as read',
+			'searchSubscription.markAllReadDone' => 'All marked as read',
+			'searchSubscription.checkFailedTapRetry' => 'Check failed, tap to retry',
+			'searchSubscription.retry' => 'Retry',
+			'searchSubscription.updatedBadge' => 'Updated',
+			'searchSubscription.updateBadge' => 'Update',
+			'searchSubscription.unreadCountBadge' => ({required Object count}) => '${count} new',
+			'searchSubscription.chapterUnit' => ' ch.',
+			'searchSubscription.checkedJustNow' => 'Just checked',
+			'searchSubscription.checkedMinutesAgo' => ({required Object minutes}) => 'Checked ${minutes} min ago',
+			'searchSubscription.checkedHoursAgo' => ({required Object hours}) => 'Checked ${hours} h ago',
+			'searchSubscription.checkedDaysAgo' => ({required Object days}) => 'Checked ${days} d ago',
+			'searchSubscription.deleteHint' => 'Delete subscription',
+			'searchSubscription.deleteConfirm' => ({required Object title}) => 'Stop subscribing to "${title}"?',
+			'searchSubscription.deleted' => 'Unsubscribed',
+			'searchSubscription.subscribe' => 'Subscribe to this search',
+			'searchSubscription.unsubscribe' => 'Unsubscribe',
+			'searchSubscription.subscribeSuccess' => 'Subscribed to this search',
+			'searchSubscription.subscribeEmptyPage' => 'No comic on page 1 to subscribe; adjust the filters first',
+			'searchSubscription.subscribeNoSource' => 'This search has no source, cannot subscribe',
+			'searchSubscription.subscribeFailed' => ({required Object error}) => 'Subscribe failed: ${error}',
+			'searchSubscription.subscribeLoadingDetail' => 'Loading chapter info...',
+			'searchSubscription.subscribeDetailFallback' => 'Chapter info unavailable, subscribed with 0 chapters',
+			'searchSubscription.sortReminderTitle' => 'Check the sort order first',
+			'searchSubscription.sortReminderBody' => 'If this source supports sorting, switch it to "Time (newest to oldest)" first. Otherwise the newest content may not be on page 1 and updates cannot be detected.',
+			'searchSubscription.sortReminderCountdownHint' => ({required Object seconds}) => 'Read carefully (${seconds} s until you can confirm)',
+			'searchSubscription.sortReminderCountdownLabel' => ({required Object seconds}) => '${seconds} s',
+			'searchSubscription.updateChannelName' => 'Search subscription updates',
+			'searchSubscription.updateChannelDesc' => 'Notifies when a search subscription finds new content',
+			'searchSubscription.updateTitle' => 'Search subscription updates',
+			'searchSubscription.updatedSingle' => '1 search subscription updated',
+			'searchSubscription.updatedMultiple' => ({required Object count}) => '${count} search subscriptions updated',
 			'changelog.title' => 'Changelog',
 			'changelog.loadFailed' => 'Load failed',
 			'changelog.loadFailedWithError' => ({required Object error}) => 'Load failed: ${error}',
@@ -3447,6 +3553,8 @@ extension on TranslationsEnUs {
 			'download.downloadNotAllowed' => 'This comic does not support downloading',
 			'download.orderAscending' => 'Ascending',
 			'download.orderDescending' => 'Descending',
+			_ => null,
+		} ?? switch (path) {
 			'download.chapterDownloading' => 'Downloading',
 			'download.chapterQueued' => 'Queued',
 			'download.chapterFailed' => 'Failed',

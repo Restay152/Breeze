@@ -164,14 +164,19 @@ class _SearchBarState extends State<SearchBar> {
 
   Future<void> _showSingleSourceAdvancedSearch(BuildContext context) async {
     final searchCubit = context.read<SearchCubit>();
-    final state = searchCubit.state;
-    final source = state.from;
+    // 从结果页返回时 state 里的 extern 已被响应回填成分页游标：展开弹窗必须
+    // 用干净输入，否则游标会被当成筛选参数存进订阅快照。
+    final inputStates = withSearchInputExtern(searchCubit.state);
+    final source = inputStates.from;
 
     if (source.trim().isEmpty) {
       showWarningToast(t.search.advancedSearchNotSupported);
       return;
     }
-    final scheme = await _loadAdvancedSearchScheme(source, state.pluginExtern);
+    final scheme = await _loadAdvancedSearchScheme(
+      source,
+      searchInputExtern(inputStates),
+    );
     if (!context.mounted) {
       return;
     }
@@ -182,13 +187,17 @@ class _SearchBarState extends State<SearchBar> {
 
     final result = await showPluginAdvancedSearchDialog(
       context,
-      initialState: state,
+      initialState: inputStates,
       fields: scheme.fields,
       values: scheme.values,
     );
 
     if (result == null || !context.mounted) return;
-    searchCubit.update(result);
+    searchCubit.update(
+      result.copyWith(
+        inputPluginExtern: Map<String, dynamic>.from(result.pluginExtern),
+      ),
+    );
   }
 
   Future<_AdvancedSearchScheme?> _loadAdvancedSearchScheme(
@@ -293,7 +302,7 @@ Future<SearchStates?> showPluginAdvancedSearchDialog(
         label: t.common.apply,
         variant: CalmButtonVariant.primary,
         onPressed: () {
-          final nextExtern = <String, dynamic>{...initialState.pluginExtern};
+          final nextExtern = searchInputExtern(initialState);
           for (final field in fields) {
             final key = field['key']?.toString() ?? '';
             final kind = field['kind']?.toString() ?? '';
@@ -308,8 +317,12 @@ Future<SearchStates?> showPluginAdvancedSearchDialog(
               nextExtern[key] = _textValueOf(draft[key]);
             }
           }
-          Navigator.of(ctx)
-              .pop(initialState.copyWith(pluginExtern: nextExtern));
+          Navigator.of(ctx).pop(
+            initialState.copyWith(
+              pluginExtern: nextExtern,
+              inputPluginExtern: Map<String, dynamic>.from(nextExtern),
+            ),
+          );
         },
       ),
     ],

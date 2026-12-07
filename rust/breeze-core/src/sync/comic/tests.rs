@@ -70,6 +70,51 @@ fn favorites_merge_prefers_newer_updated_at() {
 }
 
 #[test]
+fn search_subscriptions_merge_prefers_newer_updated_at() {
+    let subscription = |key: &str, updated_at: i64, detected: i64| {
+        json!({
+            "uniqueKey": key,
+            "source": "bika",
+            "keyword": key,
+            "detectedFirstChapterCount": detected,
+            "hasUpdate": true,
+            "updatedAt": iso(updated_at),
+        })
+    };
+    let local = LocalSnapshot {
+        search_subscriptions: vec![
+            subscription("sub:a", 1_000, 5),
+            subscription("sub:b", 5_000, 1),
+        ],
+        ..LocalSnapshot::default()
+    };
+    let cloud = json!({
+        "searchSubscriptions": [
+            subscription("sub:a", 2_000, 9),
+            subscription("sub:b", 4_000, 2),
+        ],
+    });
+    let merged = merge_snapshots(local, &cloud, "device-a");
+    let by_key: BTreeMap<String, (i64, i64)> = merged
+        .search_subscriptions
+        .iter()
+        .map(|row| {
+            (
+                field_str(row, "uniqueKey"),
+                (
+                    field_ms(row, "updatedAt"),
+                    row["detectedFirstChapterCount"]
+                        .as_i64()
+                        .unwrap_or_default(),
+                ),
+            )
+        })
+        .collect();
+    assert_eq!(by_key.get("sub:a"), Some(&(2_000, 9)));
+    assert_eq!(by_key.get("sub:b"), Some(&(5_000, 1)));
+}
+
+#[test]
 fn ids_are_stripped_from_the_merged_payload() {
     let local = LocalSnapshot {
         favorites: vec![favorite("a", 1_000)],

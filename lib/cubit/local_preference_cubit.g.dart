@@ -198,6 +198,16 @@ Map<String, dynamic> _$LocalSyncPreferenceToJson(
   _LocalSyncPreference instance,
 ) => <String, dynamic>{'settingsBlockMetaJson': instance.settingsBlockMetaJson};
 
+_LocalSearchSubscriptionPreference _$LocalSearchSubscriptionPreferenceFromJson(
+  Map<String, dynamic> json,
+) => _LocalSearchSubscriptionPreference(
+  sortReminderCompleted: json['sortReminderCompleted'] as bool? ?? false,
+);
+
+Map<String, dynamic> _$LocalSearchSubscriptionPreferenceToJson(
+  _LocalSearchSubscriptionPreference instance,
+) => <String, dynamic>{'sortReminderCompleted': instance.sortReminderCompleted};
+
 _LocalPreferenceState _$LocalPreferenceStateFromJson(
   Map<String, dynamic> json,
 ) => _LocalPreferenceState(
@@ -225,6 +235,9 @@ _LocalPreferenceState _$LocalPreferenceStateFromJson(
   sync: json['sync'] == null
       ? const LocalSyncPreference()
       : _readSync(json['sync']),
+  searchSubscription: json['searchSubscription'] == null
+      ? const LocalSearchSubscriptionPreference()
+      : _readSearchSubscription(json['searchSubscription']),
 );
 
 Map<String, dynamic> _$LocalPreferenceStateToJson(
@@ -238,4 +251,5 @@ Map<String, dynamic> _$LocalPreferenceStateToJson(
   'desktopWindow': instance.desktopWindow.toJson(),
   'font': instance.font.toJson(),
   'sync': instance.sync.toJson(),
+  'searchSubscription': instance.searchSubscription.toJson(),
 };

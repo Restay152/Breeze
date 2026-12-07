@@ -227,6 +227,23 @@ abstract class LocalSyncPreference with _$LocalSyncPreference {
       _nullIfEmpty(settingsBlockMetaJson);
 }
 
+/// 搜索订阅相关状态（只在本机生效，不随配置同步）。
+@freezed
+abstract class LocalSearchSubscriptionPreference
+    with _$LocalSearchSubscriptionPreference {
+  const LocalSearchSubscriptionPreference._();
+
+  const factory LocalSearchSubscriptionPreference({
+    /// 首次订阅时「排序要选按时间从新到旧」的 5 秒强制提醒是否已完成。
+    /// 只有完整看完倒计时并确认才会置位，中途关闭对话框不置位。
+    @Default(false) bool sortReminderCompleted,
+  }) = _LocalSearchSubscriptionPreference;
+
+  factory LocalSearchSubscriptionPreference.fromJson(
+    Map<String, dynamic> json,
+  ) => _$LocalSearchSubscriptionPreferenceFromJson(json);
+}
+
 /// 本机偏好快照。
 ///
 /// 按领域分块，每块自己负责 JSON 形态；整体序列化成
@@ -258,6 +275,9 @@ abstract class LocalPreferenceState with _$LocalPreferenceState {
     @JsonKey(fromJson: _readSync)
     @Default(LocalSyncPreference())
     LocalSyncPreference sync,
+    @JsonKey(fromJson: _readSearchSubscription)
+    @Default(LocalSearchSubscriptionPreference())
+    LocalSearchSubscriptionPreference searchSubscription,
   }) = _LocalPreferenceState;
 
   factory LocalPreferenceState.fromJson(Map<String, dynamic> json) =>
@@ -388,6 +408,9 @@ LocalFontPreference _readFont(Object? value) =>
 LocalSyncPreference _readSync(Object? value) =>
     LocalSyncPreference.fromJson(_readMap(value));
 
+LocalSearchSubscriptionPreference _readSearchSubscription(Object? value) =>
+    LocalSearchSubscriptionPreference.fromJson(_readMap(value));
+
 /// 本机偏好：`LocalPreferenceState` 的唯一读写入口。
 ///
 /// - 存储：只用一个 `SharedPreferences` 键 [localPreferenceStoreKey]（JSON）。
@@ -488,6 +511,8 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
     final desktopWindow = state.desktopWindow;
     final font = state.font;
     final sync = state.sync;
+    // 搜索订阅提醒状态没有历史散落键，直接沿用统一键里的现值。
+    final searchSubscription = state.searchSubscription;
 
     var gridColumns = bookshelf.gridColumns;
     var limitEnabled = webtoon.limitEnabled;
@@ -682,6 +707,7 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
       sync: LocalSyncPreference(
         settingsBlockMetaJson: _readText(settingsBlockMetaJson),
       ),
+      searchSubscription: searchSubscription,
     );
 
     await _write(prefs, state);
@@ -901,6 +927,15 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
   Future<void> setSyncSettingsBlockMetaJson(String? value) => _update(
     (current) => current.copyWith(
       sync: current.sync.copyWith(settingsBlockMetaJson: value ?? ''),
+    ),
+  );
+
+  /// 首次订阅的「排序要选按时间从新到旧」提醒已完整看完（含 5 秒倒计时）。
+  Future<void> markSearchSubscriptionSortReminderCompleted() => _update(
+    (current) => current.copyWith(
+      searchSubscription: current.searchSubscription.copyWith(
+        sortReminderCompleted: true,
+      ),
     ),
   );
 }

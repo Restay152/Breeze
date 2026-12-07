@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:zephyr/config/bika/bika_setting.dart';
 import 'package:zephyr/config/global/global_setting.dart';
@@ -1474,6 +1475,210 @@ String searchBookmarkUniqueKey(
   String anchorComicId,
 ) {
   return '${source.trim()}|${keyword.trim()}|${anchorComicId.trim()}';
+}
+
+/// 搜索订阅：把一次搜索（图源 + 关键词 + 筛选/排序参数）存成可重复巡检的条目。
+///
+/// 巡检只拉第一页：记住“上次的第一本”与“检测到的第一本”及其章节数，
+/// 第一本换人或章节数变多就标记 [hasUpdate]；列表展示用 [cover]。
+/// 只保留“干净”的搜索输入（[extern] 去掉分页参数），因此同一组参数在任何
+/// 设备上都会得到同一个 [uniqueKey]（见 [searchSubscriptionUniqueKey]）。
+/// 参与云同步（按 [uniqueKey] + [updatedAt] 做 LWW），并随数据备份导出/导入。
+@JsonSerializable()
+class SearchSubscription {
+  int id;
+
+  String uniqueKey;
+
+  /// 插件 uuid。
+  String source;
+
+  /// 搜索关键词（trim 后）。
+  String keyword;
+
+  /// 干净初始输入 + 筛选/排序参数（不含 page）。
+  @JsonKey(
+    name: 'externJson',
+    fromJson: searchBookmarkExternFromField,
+    toJson: searchBookmarkExternToField,
+  )
+  Map<String, dynamic> extern;
+
+  /// 上次巡检时的第一本漫画 id。
+  String lastFirstComicId;
+
+  /// 上次巡检时的第一本漫画标题。
+  String lastFirstComicTitle;
+
+  /// 上次巡检时的第一本漫画章节数。
+  int lastFirstChapterCount;
+
+  /// 检测到更新的第一本漫画 id。
+  String detectedFirstComicId;
+
+  /// 检测到更新的第一本漫画标题。
+  String detectedFirstComicTitle;
+
+  /// 检测到更新的第一本漫画章节数。
+  int detectedFirstChapterCount;
+
+  /// 列表展示用封面（ComicImage JSON，可空）。
+  @JsonKey(
+    fromJson: comicImageOrNullFromField,
+    toJson: searchBookmarkCoverToField,
+  )
+  ComicImage? cover;
+
+  /// 是否有更新。
+  bool hasUpdate;
+
+  /// 最近一次巡检是否失败（仅内存，不持久化）。
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  bool lastCheckFailed;
+
+  DateTime updateTime;
+
+  bool deleted;
+
+  DateTime createdAt;
+
+  DateTime updatedAt;
+
+  int schemaVersion;
+
+  SearchSubscription({
+    this.id = 0,
+    required this.uniqueKey,
+    required this.source,
+    required this.keyword,
+    this.extern = const <String, dynamic>{},
+    this.lastFirstComicId = '',
+    this.lastFirstComicTitle = '',
+    this.lastFirstChapterCount = 0,
+    this.detectedFirstComicId = '',
+    this.detectedFirstComicTitle = '',
+    this.detectedFirstChapterCount = 0,
+    this.cover,
+    this.hasUpdate = false,
+    this.lastCheckFailed = false,
+    required this.updateTime,
+    this.deleted = false,
+    required this.createdAt,
+    required this.updatedAt,
+    this.schemaVersion = 1,
+  });
+
+  SearchSubscription copyWith({
+    int? id,
+    String? uniqueKey,
+    String? source,
+    String? keyword,
+    Map<String, dynamic>? extern,
+    String? lastFirstComicId,
+    String? lastFirstComicTitle,
+    int? lastFirstChapterCount,
+    String? detectedFirstComicId,
+    String? detectedFirstComicTitle,
+    int? detectedFirstChapterCount,
+    ComicImage? cover,
+    bool? hasUpdate,
+    bool? lastCheckFailed,
+    DateTime? updateTime,
+    bool? deleted,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    int? schemaVersion,
+  }) {
+    return SearchSubscription(
+      id: id ?? this.id,
+      uniqueKey: uniqueKey ?? this.uniqueKey,
+      source: source ?? this.source,
+      keyword: keyword ?? this.keyword,
+      extern: extern ?? this.extern,
+      lastFirstComicId: lastFirstComicId ?? this.lastFirstComicId,
+      lastFirstComicTitle: lastFirstComicTitle ?? this.lastFirstComicTitle,
+      lastFirstChapterCount:
+          lastFirstChapterCount ?? this.lastFirstChapterCount,
+      detectedFirstComicId: detectedFirstComicId ?? this.detectedFirstComicId,
+      detectedFirstComicTitle:
+          detectedFirstComicTitle ?? this.detectedFirstComicTitle,
+      detectedFirstChapterCount:
+          detectedFirstChapterCount ?? this.detectedFirstChapterCount,
+      cover: cover ?? this.cover,
+      hasUpdate: hasUpdate ?? this.hasUpdate,
+      lastCheckFailed: lastCheckFailed ?? this.lastCheckFailed,
+      updateTime: updateTime ?? this.updateTime,
+      deleted: deleted ?? this.deleted,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      schemaVersion: schemaVersion ?? this.schemaVersion,
+    );
+  }
+
+  Map<String, dynamic> toJson() => _$SearchSubscriptionToJson(this);
+
+  factory SearchSubscription.fromJson(Map<String, dynamic> json) =>
+      _$SearchSubscriptionFromJson(
+        _withModelDefaults(json, const <String, Object?>{
+          'id': 0,
+          'uniqueKey': '',
+          'source': '',
+          'keyword': '',
+          'externJson': '',
+          'lastFirstComicId': '',
+          'lastFirstComicTitle': '',
+          'lastFirstChapterCount': 0,
+          'detectedFirstComicId': '',
+          'detectedFirstComicTitle': '',
+          'detectedFirstChapterCount': 0,
+          'cover': '',
+          'hasUpdate': false,
+          'updateTime': _epochIso,
+          'deleted': false,
+          'createdAt': _epochIso,
+          'updatedAt': _epochIso,
+          'schemaVersion': 1,
+        }),
+      );
+
+  @override
+  String toString() {
+    return jsonEncode(toJson());
+  }
+}
+
+/// 搜索订阅的确定性唯一键：`sub:$source:$sha256`。
+///
+/// [extern] 先递归排序对象的键（数组保持原顺序）再 JSON 编码，所以键顺序不同
+/// 但内容等价的参数在任何设备上都会得到同一个键；同一图源 + 关键词 + 参数只
+/// 对应一条订阅，跨设备同步不会重复。
+String searchSubscriptionUniqueKey(
+  String source,
+  String keyword,
+  Map<String, dynamic> extern,
+) {
+  final canonical = jsonEncode(_canonicalJsonValue(extern));
+  final digest = sha256.convert(
+    utf8.encode('${source.trim()}\u0000${keyword.trim()}\u0000$canonical'),
+  );
+  return 'sub:${source.trim()}:$digest';
+}
+
+/// 递归排序 Map 的键（按字典序），返回可直接 JSON 编码的稳定结构。
+Object? _canonicalJsonValue(Object? value) {
+  if (value is Map) {
+    final entries = <MapEntry<String, Object?>>[
+      for (final entry in value.entries)
+        MapEntry(entry.key.toString(), _canonicalJsonValue(entry.value)),
+    ]..sort((a, b) => a.key.compareTo(b.key));
+    return <String, Object?>{
+      for (final entry in entries) entry.key: entry.value,
+    };
+  }
+  if (value is Iterable) {
+    return <Object?>[for (final item in value) _canonicalJsonValue(item)];
+  }
+  return value;
 }
 
 /// 已读章节记录：详情页据此把读过的章节置灰。

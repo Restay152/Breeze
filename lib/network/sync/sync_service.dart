@@ -8,6 +8,7 @@ import 'package:zephyr/database/database.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 
 import 'package:zephyr/network/sync/comic_sync_core.dart';
@@ -60,6 +61,7 @@ Future<void> autoSync(
   GlobalSettingState state, {
   GlobalSettingCubit? globalSettingCubit,
   ComicFollowCubit? comicFollowCubit,
+  SearchSubscriptionCubit? searchSubscriptionCubit,
 }) async {
   final adapter = createSyncAdapter(state);
   if (adapter == null) {
@@ -68,8 +70,9 @@ Future<void> autoSync(
 
   await runComicSync(adapter, passphrase: state.syncSetting.encryptionKey);
 
-  // 同步后重新加载追更列表，确保内存状态与数据库一致。
+  // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
   await comicFollowCubit?.loadFromDatabase();
+  await searchSubscriptionCubit?.loadFromDatabase();
 
   if (!state.syncSetting.syncSettings && !state.syncSetting.syncPlugins) {
     logger.d('设置同步和插件同步均未启用，跳过配置同步');
@@ -90,6 +93,7 @@ Future<void> manualUploadToCloud({
   required GlobalSettingState state,
   GlobalSettingCubit? globalSettingCubit,
   ComicFollowCubit? comicFollowCubit,
+  SearchSubscriptionCubit? searchSubscriptionCubit,
   bool forceOverwrite = false,
 }) async {
   final adapter = createSyncAdapter(state);
@@ -119,8 +123,9 @@ Future<void> manualUploadToCloud({
     );
   }
 
-  // 同步后重新加载追更列表，确保内存状态与数据库一致。
+  // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
   await comicFollowCubit?.loadFromDatabase();
+  await searchSubscriptionCubit?.loadFromDatabase();
 }
 
 /// 手动下载：漫画数据合并到本机；设置/插件按逐项同步逻辑应用较新值。
@@ -130,6 +135,7 @@ Future<void> manualDownloadFromCloud({
   required GlobalSettingState state,
   GlobalSettingCubit? globalSettingCubit,
   ComicFollowCubit? comicFollowCubit,
+  SearchSubscriptionCubit? searchSubscriptionCubit,
 }) async {
   final adapter = createSyncAdapter(state);
   if (adapter == null) {
@@ -147,8 +153,9 @@ Future<void> manualDownloadFromCloud({
     );
   }
 
-  // 同步后重新加载追更列表，确保内存状态与数据库一致。
+  // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
   await comicFollowCubit?.loadFromDatabase();
+  await searchSubscriptionCubit?.loadFromDatabase();
 }
 
 /// 只验证云端设置文件能否用当前密钥解密，不合并、不上传。

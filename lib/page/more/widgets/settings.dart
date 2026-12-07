@@ -6,6 +6,7 @@ import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/service/update/check_update.dart';
 import 'package:zephyr/service/update/json/github_release_json.dart';
@@ -35,14 +36,28 @@ class SettingsWidget extends StatelessWidget {
             title: t.more.sync,
             onTap: () => context.pushRoute(SyncSettingRoute()),
           ),
+          // 追更与搜索订阅的红点合并计数：追更页里两者同屏，入口只挂一个徽标。
           BlocSelector<ComicFollowCubit, ComicFollowState, int>(
             selector: (state) => state.updateCount,
-            builder: (context, updateCount) {
-              return _ChevronTile(
-                icon: Icons.notifications_active_outlined,
-                title: t.more.comicFollow,
-                badge: updateCount > 0 ? _NewBadge(count: updateCount) : null,
-                onTap: () => context.pushRoute(ComicFollowRoute()),
+            builder: (context, followUpdateCount) {
+              return BlocSelector<
+                SearchSubscriptionCubit,
+                SearchSubscriptionState,
+                int
+              >(
+                selector: (state) => state.updateCount,
+                builder: (context, subscriptionUpdateCount) {
+                  final updateCount =
+                      followUpdateCount + subscriptionUpdateCount;
+                  return _ChevronTile(
+                    icon: Icons.notifications_active_outlined,
+                    title: t.more.comicFollow,
+                    badge: updateCount > 0
+                        ? _NewBadge(count: updateCount)
+                        : null,
+                    onTap: () => context.pushRoute(ComicFollowRoute()),
+                  );
+                },
               );
             },
           ),

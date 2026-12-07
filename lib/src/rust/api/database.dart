@@ -725,6 +725,61 @@ Future<Int64List> dbFollowsPutMany({
 Future<PlatformInt64> dbFollowsRemoveAll({required PlatformInt64 handle}) =>
     RustLib.instance.api.crateApiDatabaseDbFollowsRemoveAll(handle: handle);
 
+Future<String?> dbSearchSubscriptionsGetById({
+  required PlatformInt64 handle,
+  required PlatformInt64 id,
+}) => RustLib.instance.api.crateApiDatabaseDbSearchSubscriptionsGetById(
+  handle: handle,
+  id: id,
+);
+
+Future<String?> dbSearchSubscriptionsGetByKey({
+  required PlatformInt64 handle,
+  required String uniqueKey,
+}) => RustLib.instance.api.crateApiDatabaseDbSearchSubscriptionsGetByKey(
+  handle: handle,
+  uniqueKey: uniqueKey,
+);
+
+Future<String> dbSearchSubscriptionsGetAll({required PlatformInt64 handle}) =>
+    RustLib.instance.api.crateApiDatabaseDbSearchSubscriptionsGetAll(
+      handle: handle,
+    );
+
+Future<String> dbSearchSubscriptionsListActive({
+  required PlatformInt64 handle,
+}) => RustLib.instance.api.crateApiDatabaseDbSearchSubscriptionsListActive(
+  handle: handle,
+);
+
+Future<PlatformInt64> dbSearchSubscriptionsCount({
+  required PlatformInt64 handle,
+}) => RustLib.instance.api.crateApiDatabaseDbSearchSubscriptionsCount(
+  handle: handle,
+);
+
+Future<PlatformInt64> dbSearchSubscriptionsPut({
+  required PlatformInt64 handle,
+  required String recordJson,
+}) => RustLib.instance.api.crateApiDatabaseDbSearchSubscriptionsPut(
+  handle: handle,
+  recordJson: recordJson,
+);
+
+Future<Int64List> dbSearchSubscriptionsPutMany({
+  required PlatformInt64 handle,
+  required String recordsJson,
+}) => RustLib.instance.api.crateApiDatabaseDbSearchSubscriptionsPutMany(
+  handle: handle,
+  recordsJson: recordsJson,
+);
+
+Future<PlatformInt64> dbSearchSubscriptionsRemoveAll({
+  required PlatformInt64 handle,
+}) => RustLib.instance.api.crateApiDatabaseDbSearchSubscriptionsRemoveAll(
+  handle: handle,
+);
+
 Future<String?> dbReadPreferencesGetByKey({
   required PlatformInt64 handle,
   required String uniqueKey,

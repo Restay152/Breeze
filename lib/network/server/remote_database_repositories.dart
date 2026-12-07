@@ -18,6 +18,7 @@ import 'package:zephyr/database/repositories/legacy_comic_repository.dart';
 import 'package:zephyr/database/repositories/plugin_repository.dart';
 import 'package:zephyr/database/repositories/reader_repository.dart';
 import 'package:zephyr/database/repositories/search_bookmark_repository.dart';
+import 'package:zephyr/database/repositories/search_subscription_repository.dart';
 import 'package:zephyr/database/repositories/unified_comic_repository.dart';
 import 'package:zephyr/database/repositories/user_setting_repository.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
@@ -1411,6 +1412,63 @@ class RemoteSearchBookmarkRepository implements SearchBookmarkRepository {
 
   @override
   Future<int> removeById(int id) => _collection.removeById(id);
+
+  @override
+  Future<int> removeAll() => _collection.removeAll();
+}
+
+// ---------------------------------------------------------------- 搜索订阅
+
+class RemoteSearchSubscriptionRepository
+    implements SearchSubscriptionRepository {
+  RemoteSearchSubscriptionRepository(this.db) : _collection = _build(db);
+
+  static _Collection<SearchSubscription> _build(RemoteDatabase db) =>
+      _Collection<SearchSubscription>(
+        db,
+        route: ServerCollections.searchSubscriptions,
+        table: SearchSubscriptionRepository.table,
+        fromJson: SearchSubscription.fromJson,
+        toJson: (value) => value.toJson(),
+        keyOf: (value) => value.uniqueKey,
+      );
+
+  final RemoteDatabase db;
+  final _Collection<SearchSubscription> _collection;
+
+  @override
+  Future<SearchSubscription?> getById(int id) => _collection.getById(id);
+
+  @override
+  Future<SearchSubscription?> getByKey(String uniqueKey) =>
+      _collection.getByKey(uniqueKey);
+
+  @override
+  Future<List<SearchSubscription>> getAll() =>
+      _collection.list(includeDeleted: true);
+
+  @override
+  Future<List<SearchSubscription>> listActive() async {
+    final rows = await _collection.list();
+    // 服务端按 id 返回；这里补齐与 SQLite 侧一致的排序（有更新的在前）。
+    return <SearchSubscription>[
+      for (final row in rows)
+        if (!row.deleted) row,
+    ]..sort((a, b) {
+      if (a.hasUpdate != b.hasUpdate) return a.hasUpdate ? -1 : 1;
+      return b.updateTime.compareTo(a.updateTime);
+    });
+  }
+
+  @override
+  Future<int> count() async => (await getAll()).length;
+
+  @override
+  Future<int> put(SearchSubscription value) => _collection.put(value);
+
+  @override
+  Future<List<int>> putMany(List<SearchSubscription> values) =>
+      _collection.putMany(values);
 
   @override
   Future<int> removeAll() => _collection.removeAll();

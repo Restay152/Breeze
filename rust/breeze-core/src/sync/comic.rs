@@ -1,7 +1,7 @@
 //! 漫画域云同步：负载构建 + 版本向量合并。
 //!
 //! 与 Dart `ComicSyncCore` / `runComicSync` 的语义保持一致：
-//! - 收藏 / 历史 / 追更 / 阅读偏好 / 已读章节按 `uniqueKey` 做 LWW；
+//! - 收藏 / 历史 / 追更 / 搜索订阅 / 阅读偏好 / 已读章节按 `uniqueKey` 做 LWW；
 //! - 文件夹 / 链接用版本向量合并，并处理 `uniqueKey` 归一化、同名不同
 //!   `syncId` 的冲突、孤儿链接修复与子树 tombstone；
 //! - 上传负载只带 `favorite` / `history` 两类目录，下载书架仅属于本机。
@@ -10,7 +10,9 @@ use anyhow::Result;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::db::repos::{self, favorites, folders, follows, histories, links, reader, sync_backup};
+use crate::db::repos::{
+    self, favorites, folders, follows, histories, links, reader, search_subscriptions, sync_backup,
+};
 use crate::db::row;
 use crate::db::sql;
 
@@ -25,12 +27,14 @@ pub fn build_payload(handle: i64) -> Result<Value> {
         let mut favorite_rows = collect(conn, &favorites::SPEC)?;
         let mut history_rows = collect(conn, &histories::SPEC)?;
         let mut follow_rows = collect(conn, &follows::SPEC)?;
+        let mut subscription_rows = collect(conn, &search_subscriptions::SPEC)?;
         let mut preference_rows = collect(conn, &reader::PREFERENCE_SPEC)?;
         let mut chapter_rows = collect(conn, &reader::CHAPTER_SPEC)?;
 
         sort_by_updated_desc(&mut favorite_rows);
         sort_by_updated_desc(&mut history_rows);
         sort_by_updated_desc(&mut follow_rows);
+        sort_by_updated_desc(&mut subscription_rows);
         sort_by_updated_desc(&mut preference_rows);
         sort_by_updated_desc(&mut chapter_rows);
 
@@ -54,6 +58,10 @@ pub fn build_payload(handle: i64) -> Result<Value> {
             Value::Array(strip_ids(history_rows)),
         );
         data.insert("follows".to_string(), Value::Array(strip_ids(follow_rows)));
+        data.insert(
+            "searchSubscriptions".to_string(),
+            Value::Array(strip_ids(subscription_rows)),
+        );
         data.insert("folders".to_string(), Value::Array(strip_ids(folder_rows)));
         data.insert("links".to_string(), Value::Array(strip_ids(link_rows)));
         data.insert(
@@ -75,6 +83,7 @@ pub fn merge_payload(handle: i64, data: &Value, device_id: &str) -> Result<usize
             favorites: collect(conn, &favorites::SPEC)?,
             histories: collect(conn, &histories::SPEC)?,
             follows: collect(conn, &follows::SPEC)?,
+            search_subscriptions: collect(conn, &search_subscriptions::SPEC)?,
             read_preferences: collect(conn, &reader::PREFERENCE_SPEC)?,
             read_chapters: collect(conn, &reader::CHAPTER_SPEC)?,
             folders: collect(conn, &folders::SPEC)?,
@@ -86,6 +95,7 @@ pub fn merge_payload(handle: i64, data: &Value, device_id: &str) -> Result<usize
     let total = merged.favorites.len()
         + merged.histories.len()
         + merged.follows.len()
+        + merged.search_subscriptions.len()
         + merged.folders.len()
         + merged.links.len()
         + merged.read_preferences.len()
@@ -95,6 +105,10 @@ pub fn merge_payload(handle: i64, data: &Value, device_id: &str) -> Result<usize
     payload.insert("favorites".to_string(), Value::Array(merged.favorites));
     payload.insert("histories".to_string(), Value::Array(merged.histories));
     payload.insert("follows".to_string(), Value::Array(merged.follows));
+    payload.insert(
+        "searchSubscriptions".to_string(),
+        Value::Array(merged.search_subscriptions),
+    );
     payload.insert(
         "readPreferences".to_string(),
         Value::Array(merged.read_preferences),
@@ -114,6 +128,7 @@ pub struct MergedComicData {
     pub favorites: Vec<Value>,
     pub histories: Vec<Value>,
     pub follows: Vec<Value>,
+    pub search_subscriptions: Vec<Value>,
     pub read_preferences: Vec<Value>,
     pub read_chapters: Vec<Value>,
     pub folders: Vec<Value>,
@@ -126,6 +141,7 @@ pub struct LocalSnapshot {
     pub favorites: Vec<Value>,
     pub histories: Vec<Value>,
     pub follows: Vec<Value>,
+    pub search_subscriptions: Vec<Value>,
     pub read_preferences: Vec<Value>,
     pub read_chapters: Vec<Value>,
     pub folders: Vec<Value>,
@@ -139,6 +155,10 @@ pub fn merge_snapshots(local: LocalSnapshot, cloud: &Value, device_id: &str) -> 
     let merged_favorites = merge_by_unique_key(local.favorites, rows_of(cloud, "favorites"));
     let merged_histories = merge_by_unique_key(local.histories, rows_of(cloud, "histories"));
     let merged_follows = merge_by_unique_key(local.follows, rows_of(cloud, "follows"));
+    let merged_search_subscriptions = merge_by_unique_key(
+        local.search_subscriptions,
+        rows_of(cloud, "searchSubscriptions"),
+    );
     let merged_preferences =
         merge_by_unique_key(local.read_preferences, rows_of(cloud, "readPreferences"));
     let merged_chapters = merge_by_unique_key(local.read_chapters, rows_of(cloud, "readChapters"));
@@ -210,6 +230,7 @@ pub fn merge_snapshots(local: LocalSnapshot, cloud: &Value, device_id: &str) -> 
         favorites: strip_ids(merged_favorites),
         histories: strip_ids(merged_histories),
         follows: strip_ids(merged_follows),
+        search_subscriptions: strip_ids(merged_search_subscriptions),
         read_preferences: strip_ids(merged_preferences),
         read_chapters: strip_ids(merged_chapters),
         folders: strip_ids(merged_folders),

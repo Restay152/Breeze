@@ -12,6 +12,7 @@ import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/service/download/download_queue_manager.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
 import 'package:zephyr/service/lifecycle/notification_service.dart';
 import 'package:zephyr/service/update/check_update.dart';
@@ -363,6 +364,7 @@ class _NavigationBarState extends State<NavigationBar> {
           globalState,
           globalSettingCubit: globalSettingCubit,
           comicFollowCubit: context.read<ComicFollowCubit>(),
+          searchSubscriptionCubit: context.read<SearchSubscriptionCubit>(),
         );
         if (globalState.syncSetting.syncNotify) {
           showSuccessToast(
@@ -448,12 +450,18 @@ class _NavigationBarState extends State<NavigationBar> {
   Future<void> _refreshAfterServerSync() async {
     if (!mounted) return;
     final comicFollowCubit = context.read<ComicFollowCubit>();
+    final searchSubscriptionCubit = context.read<SearchSubscriptionCubit>();
     final pluginRegistryCubit = context.read<PluginRegistryCubit>();
     final globalSettingCubit = context.read<GlobalSettingCubit>();
     try {
       await comicFollowCubit.loadFromDatabase();
     } catch (e, stackTrace) {
       logger.w('刷新追更列表失败', error: e, stackTrace: stackTrace);
+    }
+    try {
+      await searchSubscriptionCubit.loadFromDatabase();
+    } catch (e, stackTrace) {
+      logger.w('刷新搜索订阅列表失败', error: e, stackTrace: stackTrace);
     }
     try {
       await pluginRegistryCubit.refresh();
@@ -628,6 +636,14 @@ class _NavigationBarState extends State<NavigationBar> {
         await context.read<ComicFollowCubit>().checkUpdates();
       } catch (e, stackTrace) {
         logger.e('启动后追更检测失败', error: e, stackTrace: stackTrace);
+      }
+      try {
+        if (!context.mounted) {
+          return;
+        }
+        await context.read<SearchSubscriptionCubit>().checkUpdates();
+      } catch (e, stackTrace) {
+        logger.e('启动后搜索订阅检测失败', error: e, stackTrace: stackTrace);
       }
     });
   }

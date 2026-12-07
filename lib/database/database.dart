@@ -8,6 +8,7 @@ import 'package:zephyr/database/repositories/legacy_comic_repository.dart';
 import 'package:zephyr/database/repositories/plugin_repository.dart';
 import 'package:zephyr/database/repositories/reader_repository.dart';
 import 'package:zephyr/database/repositories/search_bookmark_repository.dart';
+import 'package:zephyr/database/repositories/search_subscription_repository.dart';
 import 'package:zephyr/database/repositories/unified_comic_repository.dart';
 import 'package:zephyr/database/repositories/user_setting_repository.dart';
 import 'package:zephyr/database/database_opener.dart';
@@ -46,6 +47,7 @@ abstract interface class Database {
   ComicReadPreferenceRepository get readPreferences;
   ComicReadChapterRepository get readChapters;
   SearchBookmarkRepository get bookmarks;
+  SearchSubscriptionRepository get searchSubscriptions;
   DownloadTaskRepository get downloadTasks;
   LegacyComicRepository get legacy;
 
@@ -61,13 +63,15 @@ abstract interface class Database {
     ComicImage? coverOverride,
   });
 
-  /// 原子替换云同步覆盖的全部漫画域数据（收藏/历史/追更/文件夹/链接/阅读设置与进度）。
+  /// 原子替换云同步覆盖的全部漫画域数据（收藏/历史/追更/搜索订阅/文件夹/链接/
+  /// 阅读设置与进度）。
   ///
   /// SQLite 实现内部包在单个写事务内；C/S 模式下可直接对应服务端单个原子接口。
   Future<void> replaceSyncedComicData({
     required List<UnifiedComicFavorite> favorites,
     required List<UnifiedComicHistory> histories,
     required List<ComicFollow> follows,
+    required List<SearchSubscription> searchSubscriptions,
     required List<ComicReadPreference> readPreferences,
     required List<ComicReadChapter> readChapters,
     required List<ComicFolder> folders,

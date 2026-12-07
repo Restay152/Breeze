@@ -40,11 +40,11 @@ fn user_version(handle: i64) -> i64 {
 }
 
 #[test]
-fn fresh_database_gets_full_v3_schema() {
+fn fresh_database_gets_full_v4_schema() {
     let (handle, path) = temp_db("fresh");
     schema::ensure_schema(handle).unwrap();
-    assert_eq!(schema::read_user_version(handle).unwrap(), 3);
-    assert_eq!(user_version(handle), 3);
+    assert_eq!(schema::read_user_version(handle).unwrap(), 4);
+    assert_eq!(user_version(handle), 4);
 
     let tables = query(
         handle,
@@ -68,6 +68,7 @@ fn fresh_database_gets_full_v3_schema() {
         "ComicReadPreference",
         "ComicReadChapter",
         "SearchBookmark",
+        "SearchSubscription",
         "UserSetting",
         "DownloadTask",
         "app_meta",
@@ -99,6 +100,7 @@ fn fresh_database_gets_full_v3_schema() {
         "ux_UnifiedComicFavorite_uniqueKey",
         "ux_ComicFolder_uniqueKey",
         "ux_ComicLink_uniqueKey",
+        "ux_SearchSubscription_uniqueKey",
     ] {
         assert!(
             index_names.contains(&expected.to_string()),
@@ -108,14 +110,14 @@ fn fresh_database_gets_full_v3_schema() {
 
     // 重复调用是幂等的
     schema::ensure_schema(handle).unwrap();
-    assert_eq!(user_version(handle), 3);
+    assert_eq!(user_version(handle), 4);
 
     sql::close(handle).unwrap();
     let _ = std::fs::remove_file(path);
 }
 
 #[test]
-fn migrates_v1_database_to_v3() {
+fn migrates_v1_database_to_v4() {
     let (handle, path) = temp_db("migrate_v1");
     // 造一个 v1 库：有 PluginInfo / PluginScript（没有 scriptUpdatedAt）、
     // ComicFolder（没有 coverComicUniqueKey），user_version = 1。
@@ -146,7 +148,7 @@ fn migrates_v1_database_to_v3() {
         .unwrap();
 
     schema::ensure_schema(handle).unwrap();
-    assert_eq!(user_version(handle), 3);
+    assert_eq!(user_version(handle), 4);
 
     // v2：scriptUpdatedAt 已补齐并回填
     let scripts = query(
@@ -164,6 +166,82 @@ fn migrates_v1_database_to_v3() {
             .any(|row| row["name"].as_str() == Some("coverComicUniqueKey")),
         "coverComicUniqueKey missing"
     );
+
+    // v4：SearchSubscription 已建表
+    let tables = query(
+        handle,
+        "SELECT name FROM sqlite_master WHERE type = 'table'",
+        "[]",
+    );
+    assert!(
+        tables
+            .iter()
+            .any(|row| row["name"].as_str() == Some("SearchSubscription")),
+        "SearchSubscription missing"
+    );
+
+    sql::close(handle).unwrap();
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn migrates_v3_database_to_v4() {
+    let (handle, path) = temp_db("migrate_v3");
+    // 造一个 v3 库：ComicFolder 已有 coverComicUniqueKey，但还没有 SearchSubscription。
+    sql::get(handle)
+        .unwrap()
+        .execute_script(
+            r#"
+            CREATE TABLE "PluginInfo" (
+              "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+              "updatedAt" INTEGER NOT NULL DEFAULT 0,
+              "uuid" TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE "ComicFolder" (
+              "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+              "uniqueKey" TEXT NOT NULL DEFAULT '',
+              "name" TEXT NOT NULL DEFAULT '',
+              "coverComicUniqueKey" TEXT
+            );
+            CREATE UNIQUE INDEX "ux_ComicFolder_uniqueKey" ON "ComicFolder" ("uniqueKey");
+            INSERT INTO "ComicFolder" ("uniqueKey", "name") VALUES ('|fav|favorite', 'Fav');
+            PRAGMA user_version = 3;
+            "#,
+        )
+        .unwrap();
+
+    schema::ensure_schema(handle).unwrap();
+    assert_eq!(user_version(handle), 4);
+
+    // v4：订阅表与唯一索引补齐，且旧数据不受影响。
+    let tables = query(
+        handle,
+        "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+        "[]",
+    );
+    assert!(
+        tables
+            .iter()
+            .any(|row| row["name"].as_str() == Some("SearchSubscription")),
+        "SearchSubscription missing: {tables:?}"
+    );
+    let indexes = query(
+        handle,
+        "SELECT name FROM sqlite_master WHERE type = 'index' ORDER BY name",
+        "[]",
+    );
+    assert!(
+        indexes
+            .iter()
+            .any(|row| { row["name"].as_str() == Some("ux_SearchSubscription_uniqueKey") }),
+        "unique index missing: {indexes:?}"
+    );
+    let folders = query(handle, "SELECT \"name\" FROM \"ComicFolder\"", "[]");
+    assert_eq!(folders.len(), 1);
+
+    // 重复执行仍然幂等
+    schema::ensure_schema(handle).unwrap();
+    assert_eq!(user_version(handle), 4);
 
     sql::close(handle).unwrap();
     let _ = std::fs::remove_file(path);

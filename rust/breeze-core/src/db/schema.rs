@@ -1,7 +1,7 @@
-//! SQLite schema（v3）初始化与迁移。
+//! SQLite schema（v4）初始化与迁移。
 //!
 //! 建表脚本是本仓库唯一的一份（`schema_v3.sql`），版本号与
-//! `lib/database/app_database.dart` 的 `currentSchemaVersion` 对齐：App 与
+//! `lib/database/database_errors.dart` 的 `currentSchemaVersion` 对齐：App 与
 //! breeze-server 可能读写同一个数据库文件，建表结果必须相同。
 //!
 //! 迁移策略也与 Dart 侧一致：`PRAGMA user_version` 为 0 时整体建表；否则按
@@ -12,9 +12,9 @@ use anyhow::{Context, Result, bail};
 use crate::db::sql;
 
 /// 当前 schema 版本。
-pub const CURRENT_SCHEMA_VERSION: i64 = 3;
+pub const CURRENT_SCHEMA_VERSION: i64 = 4;
 
-/// 初始建表脚本（已包含到 v3 的全部表与索引）。
+/// 初始建表脚本（已包含到 v4 的全部表与索引）。
 pub const DATABASE_SCHEMA_SQL: &str = include_str!("schema_v3.sql");
 
 const MIGRATE_TO_V2_SQL: &str = r#"
@@ -28,6 +28,31 @@ PRAGMA user_version = 2;
 
 const MIGRATE_TO_V3_SQL: &str = r#"ALTER TABLE "ComicFolder" ADD COLUMN "coverComicUniqueKey" TEXT;
 PRAGMA user_version = 3;
+"#;
+
+const MIGRATE_TO_V4_SQL: &str = r#"CREATE TABLE IF NOT EXISTS "SearchSubscription" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "uniqueKey" TEXT NOT NULL DEFAULT '',
+  "source" TEXT NOT NULL DEFAULT '',
+  "keyword" TEXT NOT NULL DEFAULT '',
+  "externJson" TEXT NOT NULL DEFAULT '',
+  "lastFirstComicId" TEXT NOT NULL DEFAULT '',
+  "lastFirstComicTitle" TEXT NOT NULL DEFAULT '',
+  "lastFirstChapterCount" INTEGER NOT NULL DEFAULT 0,
+  "detectedFirstComicId" TEXT NOT NULL DEFAULT '',
+  "detectedFirstComicTitle" TEXT NOT NULL DEFAULT '',
+  "detectedFirstChapterCount" INTEGER NOT NULL DEFAULT 0,
+  "cover" TEXT NOT NULL DEFAULT '',
+  "hasUpdate" INTEGER NOT NULL DEFAULT 0,
+  "updateTime" INTEGER NOT NULL DEFAULT 0,
+  "deleted" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" INTEGER NOT NULL DEFAULT 0,
+  "updatedAt" INTEGER NOT NULL DEFAULT 0,
+  "schemaVersion" INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "ux_SearchSubscription_uniqueKey" ON "SearchSubscription" ("uniqueKey");
+CREATE INDEX IF NOT EXISTS "ix_SearchSubscription_hasUpdate" ON "SearchSubscription" ("hasUpdate");
+PRAGMA user_version = 4;
 "#;
 
 /// 读取 `PRAGMA user_version`。
@@ -88,6 +113,10 @@ pub fn ensure_schema(handle: i64) -> Result<()> {
         db.execute_script(script)
             .context("migrate SQLite schema to v3")?;
     }
+    if version < 4 {
+        db.execute_script(MIGRATE_TO_V4_SQL)
+            .context("migrate SQLite schema to v4")?;
+    }
     Ok(())
 }
 
@@ -96,9 +125,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn schema_sql_marks_version_three() {
-        assert!(DATABASE_SCHEMA_SQL.contains("PRAGMA user_version = 3;"));
+    fn schema_sql_marks_version_four() {
+        assert!(DATABASE_SCHEMA_SQL.contains("PRAGMA user_version = 4;"));
         assert!(DATABASE_SCHEMA_SQL.contains(r#"CREATE TABLE IF NOT EXISTS "PluginScript""#));
-        assert!(CURRENT_SCHEMA_VERSION == 3);
+        assert!(DATABASE_SCHEMA_SQL.contains(r#""ux_SearchSubscription_uniqueKey""#));
+        assert!(CURRENT_SCHEMA_VERSION == 4);
+    }
+
+    #[test]
+    fn v4_migration_creates_the_search_subscription_table() {
+        assert!(MIGRATE_TO_V4_SQL.contains(r#"CREATE TABLE IF NOT EXISTS "SearchSubscription""#));
+        assert!(MIGRATE_TO_V4_SQL.contains(r#""ux_SearchSubscription_uniqueKey""#));
+        assert!(MIGRATE_TO_V4_SQL.contains(r#""detectedFirstChapterCount" INTEGER"#));
+        assert!(MIGRATE_TO_V4_SQL.contains("PRAGMA user_version = 4;"));
     }
 }

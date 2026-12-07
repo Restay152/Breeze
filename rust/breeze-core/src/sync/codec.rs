@@ -104,13 +104,23 @@ pub fn encode_payload(raw: &[u8], passphrase: &str) -> Result<Vec<u8>> {
 /// 与 Dart 行为一致：自定义密钥失败时会回退一次默认密钥，兼容旧数据；
 /// 两次都失败则视为「无法用当前密钥解密」。
 pub fn decode_payload(bytes: &[u8], passphrase: &str) -> Result<Vec<u8>> {
-    if passphrase.is_empty() {
-        return decompress(&decrypt_bytes(bytes, "")).map_err(|_| decryption_error());
-    }
-    match decompress(&decrypt_bytes(bytes, passphrase)) {
-        Ok(raw) => Ok(raw),
-        Err(_) => decompress(&decrypt_bytes(bytes, "")).map_err(|_| decryption_error()),
-    }
+    let decoded = if passphrase.is_empty() {
+        try_decode(bytes, "")
+    } else {
+        try_decode(bytes, passphrase).or_else(|| try_decode(bytes, ""))
+    };
+    decoded.ok_or_else(decryption_error)
+}
+
+/// 用一次密钥尝试解密 + 解压。
+///
+/// 空结果按失败处理：合法负载永远是 JSON 对象，而 AES-CTR 用错误密钥解出的
+/// 随机字节有概率被 brotli 当成空流（`read_to_end` 不会因为校验失败而报错），
+/// 若把它当成功，错误密钥就会漏到 JSON 解析阶段，最终报 500 而不是「解密失败」。
+fn try_decode(bytes: &[u8], passphrase: &str) -> Option<Vec<u8>> {
+    decompress(&decrypt_bytes(bytes, passphrase))
+        .ok()
+        .filter(|raw| !raw.is_empty())
 }
 
 /// 构造带上 [`SyncDecryptionError`] 类型的 `anyhow::Error`，
@@ -189,6 +199,15 @@ mod tests {
         let error = decode_payload(&encoded, "second-key").unwrap_err();
         assert!(is_decryption_error(&error), "{error:#}");
         assert_eq!(error.to_string(), SyncDecryptionError::MESSAGE);
+    }
+
+    #[test]
+    fn empty_decode_results_are_treated_as_a_decryption_failure() {
+        // 合法负载永远是 JSON 对象：解出空内容只可能是错误密钥的伪成功，
+        // 必须报「解密失败」，不能漏到 JSON 解析阶段变成 500。
+        let encoded = encode_payload(b"", "breeze-test-key").unwrap();
+        let error = decode_payload(&encoded, "breeze-test-key").unwrap_err();
+        assert!(is_decryption_error(&error), "{error:#}");
     }
 
     #[test]

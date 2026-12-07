@@ -783,6 +783,54 @@ Map<String, dynamic> _$SearchBookmarkToJson(SearchBookmark instance) =>
       'updatedAt': instance.updatedAt.toIso8601String(),
     };
 
+SearchSubscription _$SearchSubscriptionFromJson(Map<String, dynamic> json) =>
+    SearchSubscription(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      uniqueKey: json['uniqueKey'] as String,
+      source: json['source'] as String,
+      keyword: json['keyword'] as String,
+      extern: json['externJson'] == null
+          ? const <String, dynamic>{}
+          : searchBookmarkExternFromField(json['externJson']),
+      lastFirstComicId: json['lastFirstComicId'] as String? ?? '',
+      lastFirstComicTitle: json['lastFirstComicTitle'] as String? ?? '',
+      lastFirstChapterCount:
+          (json['lastFirstChapterCount'] as num?)?.toInt() ?? 0,
+      detectedFirstComicId: json['detectedFirstComicId'] as String? ?? '',
+      detectedFirstComicTitle: json['detectedFirstComicTitle'] as String? ?? '',
+      detectedFirstChapterCount:
+          (json['detectedFirstChapterCount'] as num?)?.toInt() ?? 0,
+      cover: comicImageOrNullFromField(json['cover']),
+      hasUpdate: json['hasUpdate'] as bool? ?? false,
+      updateTime: DateTime.parse(json['updateTime'] as String),
+      deleted: json['deleted'] as bool? ?? false,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      schemaVersion: (json['schemaVersion'] as num?)?.toInt() ?? 1,
+    );
+
+Map<String, dynamic> _$SearchSubscriptionToJson(SearchSubscription instance) =>
+    <String, dynamic>{
+      'id': instance.id,
+      'uniqueKey': instance.uniqueKey,
+      'source': instance.source,
+      'keyword': instance.keyword,
+      'externJson': searchBookmarkExternToField(instance.extern),
+      'lastFirstComicId': instance.lastFirstComicId,
+      'lastFirstComicTitle': instance.lastFirstComicTitle,
+      'lastFirstChapterCount': instance.lastFirstChapterCount,
+      'detectedFirstComicId': instance.detectedFirstComicId,
+      'detectedFirstComicTitle': instance.detectedFirstComicTitle,
+      'detectedFirstChapterCount': instance.detectedFirstChapterCount,
+      'cover': searchBookmarkCoverToField(instance.cover),
+      'hasUpdate': instance.hasUpdate,
+      'updateTime': instance.updateTime.toIso8601String(),
+      'deleted': instance.deleted,
+      'createdAt': instance.createdAt.toIso8601String(),
+      'updatedAt': instance.updatedAt.toIso8601String(),
+      'schemaVersion': instance.schemaVersion,
+    };
+
 ComicReadChapter _$ComicReadChapterFromJson(Map<String, dynamic> json) =>
     ComicReadChapter(
       id: (json['id'] as num?)?.toInt() ?? 0,

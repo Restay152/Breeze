@@ -2348,9 +2348,296 @@ as String,
 
 
 /// @nodoc
+mixin _$LocalSearchSubscriptionPreference implements DiagnosticableTreeMixin {
+
+/// 首次订阅时「排序要选按时间从新到旧」的 5 秒强制提醒是否已完成。
+/// 只有完整看完倒计时并确认才会置位，中途关闭对话框不置位。
+ bool get sortReminderCompleted;
+/// Create a copy of LocalSearchSubscriptionPreference
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$LocalSearchSubscriptionPreferenceCopyWith<LocalSearchSubscriptionPreference> get copyWith => _$LocalSearchSubscriptionPreferenceCopyWithImpl<LocalSearchSubscriptionPreference>(this as LocalSearchSubscriptionPreference, _$identity);
+
+  /// Serializes this LocalSearchSubscriptionPreference to a JSON map.
+  Map<String, dynamic> toJson();
+
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as LocalSearchSubscriptionPreference;
+  properties
+    ..add(DiagnosticsProperty('type', 'LocalSearchSubscriptionPreference'))
+    ..add(DiagnosticsProperty('sortReminderCompleted', _this.sortReminderCompleted));
+}
+
+@override
+bool operator ==(Object other) {
+  final _this = this as LocalSearchSubscriptionPreference;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LocalSearchSubscriptionPreference&&(identical(other.sortReminderCompleted, _this.sortReminderCompleted) || other.sortReminderCompleted == _this.sortReminderCompleted));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as LocalSearchSubscriptionPreference;
+  return Object.hash(runtimeType,_this.sortReminderCompleted);
+}
+
+@override
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+  final _this = this as LocalSearchSubscriptionPreference;
+  return 'LocalSearchSubscriptionPreference(sortReminderCompleted: ${_this.sortReminderCompleted})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $LocalSearchSubscriptionPreferenceCopyWith<$Res>  {
+  factory $LocalSearchSubscriptionPreferenceCopyWith(LocalSearchSubscriptionPreference value, $Res Function(LocalSearchSubscriptionPreference) _then) = _$LocalSearchSubscriptionPreferenceCopyWithImpl;
+@useResult
+$Res call({
+ bool sortReminderCompleted
+});
+
+
+
+
+}
+/// @nodoc
+class _$LocalSearchSubscriptionPreferenceCopyWithImpl<$Res>
+    implements $LocalSearchSubscriptionPreferenceCopyWith<$Res> {
+  _$LocalSearchSubscriptionPreferenceCopyWithImpl(this._self, this._then);
+
+  final LocalSearchSubscriptionPreference _self;
+  final $Res Function(LocalSearchSubscriptionPreference) _then;
+
+/// Create a copy of LocalSearchSubscriptionPreference
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? sortReminderCompleted = null,}) {
+  return _then(LocalSearchSubscriptionPreference(
+sortReminderCompleted: null == sortReminderCompleted ? _self.sortReminderCompleted : sortReminderCompleted // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [LocalSearchSubscriptionPreference].
+extension LocalSearchSubscriptionPreferencePatterns on LocalSearchSubscriptionPreference {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _LocalSearchSubscriptionPreference value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _LocalSearchSubscriptionPreference() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _LocalSearchSubscriptionPreference value)  $default,){
+final _that = this;
+switch (_that) {
+case _LocalSearchSubscriptionPreference():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _LocalSearchSubscriptionPreference value)?  $default,){
+final _that = this;
+switch (_that) {
+case _LocalSearchSubscriptionPreference() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool sortReminderCompleted)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _LocalSearchSubscriptionPreference() when $default != null:
+return $default(_that.sortReminderCompleted);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool sortReminderCompleted)  $default,) {final _that = this;
+switch (_that) {
+case _LocalSearchSubscriptionPreference():
+return $default(_that.sortReminderCompleted);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool sortReminderCompleted)?  $default,) {final _that = this;
+switch (_that) {
+case _LocalSearchSubscriptionPreference() when $default != null:
+return $default(_that.sortReminderCompleted);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _LocalSearchSubscriptionPreference extends LocalSearchSubscriptionPreference with DiagnosticableTreeMixin {
+  const _LocalSearchSubscriptionPreference({this.sortReminderCompleted = false}): super._();
+  factory _LocalSearchSubscriptionPreference.fromJson(Map<String, dynamic> json) => _$LocalSearchSubscriptionPreferenceFromJson(json);
+
+/// 首次订阅时「排序要选按时间从新到旧」的 5 秒强制提醒是否已完成。
+/// 只有完整看完倒计时并确认才会置位，中途关闭对话框不置位。
+@override@JsonKey() final  bool sortReminderCompleted;
+
+/// Create a copy of LocalSearchSubscriptionPreference
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$LocalSearchSubscriptionPreferenceCopyWith<_LocalSearchSubscriptionPreference> get copyWith => __$LocalSearchSubscriptionPreferenceCopyWithImpl<_LocalSearchSubscriptionPreference>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$LocalSearchSubscriptionPreferenceToJson(this, );
+}
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'LocalSearchSubscriptionPreference'))
+    ..add(DiagnosticsProperty('sortReminderCompleted', sortReminderCompleted));
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LocalSearchSubscriptionPreference&&(identical(other.sortReminderCompleted, sortReminderCompleted) || other.sortReminderCompleted == sortReminderCompleted));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,sortReminderCompleted);
+}
+
+@override
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+    return 'LocalSearchSubscriptionPreference(sortReminderCompleted: $sortReminderCompleted)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$LocalSearchSubscriptionPreferenceCopyWith<$Res> implements $LocalSearchSubscriptionPreferenceCopyWith<$Res> {
+  factory _$LocalSearchSubscriptionPreferenceCopyWith(_LocalSearchSubscriptionPreference value, $Res Function(_LocalSearchSubscriptionPreference) _then) = __$LocalSearchSubscriptionPreferenceCopyWithImpl;
+@override @useResult
+$Res call({
+ bool sortReminderCompleted
+});
+
+
+
+
+}
+/// @nodoc
+class __$LocalSearchSubscriptionPreferenceCopyWithImpl<$Res>
+    implements _$LocalSearchSubscriptionPreferenceCopyWith<$Res> {
+  __$LocalSearchSubscriptionPreferenceCopyWithImpl(this._self, this._then);
+
+  final _LocalSearchSubscriptionPreference _self;
+  final $Res Function(_LocalSearchSubscriptionPreference) _then;
+
+/// Create a copy of LocalSearchSubscriptionPreference
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? sortReminderCompleted = null,}) {
+  return _then(_LocalSearchSubscriptionPreference(
+sortReminderCompleted: null == sortReminderCompleted ? _self.sortReminderCompleted : sortReminderCompleted // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
 mixin _$LocalPreferenceState implements DiagnosticableTreeMixin {
 
-@JsonKey(fromJson: _readBookshelf) LocalBookshelfPreference get bookshelf;@JsonKey(fromJson: _readWebtoon) LocalWebtoonPreference get webtoon;@JsonKey(fromJson: _readPluginHome) LocalPluginHomePreference get pluginHome;@JsonKey(fromJson: _readRealSr) LocalRealSrPreference get realSr;@JsonKey(fromJson: _readUpdate) LocalUpdatePreference get update;@JsonKey(fromJson: _readDesktopWindow) LocalDesktopWindowPreference get desktopWindow;@JsonKey(fromJson: _readFont) LocalFontPreference get font;@JsonKey(fromJson: _readSync) LocalSyncPreference get sync;
+@JsonKey(fromJson: _readBookshelf) LocalBookshelfPreference get bookshelf;@JsonKey(fromJson: _readWebtoon) LocalWebtoonPreference get webtoon;@JsonKey(fromJson: _readPluginHome) LocalPluginHomePreference get pluginHome;@JsonKey(fromJson: _readRealSr) LocalRealSrPreference get realSr;@JsonKey(fromJson: _readUpdate) LocalUpdatePreference get update;@JsonKey(fromJson: _readDesktopWindow) LocalDesktopWindowPreference get desktopWindow;@JsonKey(fromJson: _readFont) LocalFontPreference get font;@JsonKey(fromJson: _readSync) LocalSyncPreference get sync;@JsonKey(fromJson: _readSearchSubscription) LocalSearchSubscriptionPreference get searchSubscription;
 /// Create a copy of LocalPreferenceState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2365,26 +2652,26 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
   final _this = this as LocalPreferenceState;
   properties
     ..add(DiagnosticsProperty('type', 'LocalPreferenceState'))
-    ..add(DiagnosticsProperty('bookshelf', _this.bookshelf))..add(DiagnosticsProperty('webtoon', _this.webtoon))..add(DiagnosticsProperty('pluginHome', _this.pluginHome))..add(DiagnosticsProperty('realSr', _this.realSr))..add(DiagnosticsProperty('update', _this.update))..add(DiagnosticsProperty('desktopWindow', _this.desktopWindow))..add(DiagnosticsProperty('font', _this.font))..add(DiagnosticsProperty('sync', _this.sync));
+    ..add(DiagnosticsProperty('bookshelf', _this.bookshelf))..add(DiagnosticsProperty('webtoon', _this.webtoon))..add(DiagnosticsProperty('pluginHome', _this.pluginHome))..add(DiagnosticsProperty('realSr', _this.realSr))..add(DiagnosticsProperty('update', _this.update))..add(DiagnosticsProperty('desktopWindow', _this.desktopWindow))..add(DiagnosticsProperty('font', _this.font))..add(DiagnosticsProperty('sync', _this.sync))..add(DiagnosticsProperty('searchSubscription', _this.searchSubscription));
 }
 
 @override
 bool operator ==(Object other) {
   final _this = this as LocalPreferenceState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LocalPreferenceState&&(identical(other.bookshelf, _this.bookshelf) || other.bookshelf == _this.bookshelf)&&(identical(other.webtoon, _this.webtoon) || other.webtoon == _this.webtoon)&&(identical(other.pluginHome, _this.pluginHome) || other.pluginHome == _this.pluginHome)&&(identical(other.realSr, _this.realSr) || other.realSr == _this.realSr)&&(identical(other.update, _this.update) || other.update == _this.update)&&(identical(other.desktopWindow, _this.desktopWindow) || other.desktopWindow == _this.desktopWindow)&&(identical(other.font, _this.font) || other.font == _this.font)&&(identical(other.sync, _this.sync) || other.sync == _this.sync));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LocalPreferenceState&&(identical(other.bookshelf, _this.bookshelf) || other.bookshelf == _this.bookshelf)&&(identical(other.webtoon, _this.webtoon) || other.webtoon == _this.webtoon)&&(identical(other.pluginHome, _this.pluginHome) || other.pluginHome == _this.pluginHome)&&(identical(other.realSr, _this.realSr) || other.realSr == _this.realSr)&&(identical(other.update, _this.update) || other.update == _this.update)&&(identical(other.desktopWindow, _this.desktopWindow) || other.desktopWindow == _this.desktopWindow)&&(identical(other.font, _this.font) || other.font == _this.font)&&(identical(other.sync, _this.sync) || other.sync == _this.sync)&&(identical(other.searchSubscription, _this.searchSubscription) || other.searchSubscription == _this.searchSubscription));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as LocalPreferenceState;
-  return Object.hash(runtimeType,_this.bookshelf,_this.webtoon,_this.pluginHome,_this.realSr,_this.update,_this.desktopWindow,_this.font,_this.sync);
+  return Object.hash(runtimeType,_this.bookshelf,_this.webtoon,_this.pluginHome,_this.realSr,_this.update,_this.desktopWindow,_this.font,_this.sync,_this.searchSubscription);
 }
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as LocalPreferenceState;
-  return 'LocalPreferenceState(bookshelf: ${_this.bookshelf}, webtoon: ${_this.webtoon}, pluginHome: ${_this.pluginHome}, realSr: ${_this.realSr}, update: ${_this.update}, desktopWindow: ${_this.desktopWindow}, font: ${_this.font}, sync: ${_this.sync})';
+  return 'LocalPreferenceState(bookshelf: ${_this.bookshelf}, webtoon: ${_this.webtoon}, pluginHome: ${_this.pluginHome}, realSr: ${_this.realSr}, update: ${_this.update}, desktopWindow: ${_this.desktopWindow}, font: ${_this.font}, sync: ${_this.sync}, searchSubscription: ${_this.searchSubscription})';
 }
 
 
@@ -2395,11 +2682,11 @@ abstract mixin class $LocalPreferenceStateCopyWith<$Res>  {
   factory $LocalPreferenceStateCopyWith(LocalPreferenceState value, $Res Function(LocalPreferenceState) _then) = _$LocalPreferenceStateCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(fromJson: _readBookshelf) LocalBookshelfPreference bookshelf,@JsonKey(fromJson: _readWebtoon) LocalWebtoonPreference webtoon,@JsonKey(fromJson: _readPluginHome) LocalPluginHomePreference pluginHome,@JsonKey(fromJson: _readRealSr) LocalRealSrPreference realSr,@JsonKey(fromJson: _readUpdate) LocalUpdatePreference update,@JsonKey(fromJson: _readDesktopWindow) LocalDesktopWindowPreference desktopWindow,@JsonKey(fromJson: _readFont) LocalFontPreference font,@JsonKey(fromJson: _readSync) LocalSyncPreference sync
+@JsonKey(fromJson: _readBookshelf) LocalBookshelfPreference bookshelf,@JsonKey(fromJson: _readWebtoon) LocalWebtoonPreference webtoon,@JsonKey(fromJson: _readPluginHome) LocalPluginHomePreference pluginHome,@JsonKey(fromJson: _readRealSr) LocalRealSrPreference realSr,@JsonKey(fromJson: _readUpdate) LocalUpdatePreference update,@JsonKey(fromJson: _readDesktopWindow) LocalDesktopWindowPreference desktopWindow,@JsonKey(fromJson: _readFont) LocalFontPreference font,@JsonKey(fromJson: _readSync) LocalSyncPreference sync,@JsonKey(fromJson: _readSearchSubscription) LocalSearchSubscriptionPreference searchSubscription
 });
 
 
-$LocalBookshelfPreferenceCopyWith<$Res> get bookshelf;$LocalWebtoonPreferenceCopyWith<$Res> get webtoon;$LocalPluginHomePreferenceCopyWith<$Res> get pluginHome;$LocalRealSrPreferenceCopyWith<$Res> get realSr;$LocalUpdatePreferenceCopyWith<$Res> get update;$LocalDesktopWindowPreferenceCopyWith<$Res> get desktopWindow;$LocalFontPreferenceCopyWith<$Res> get font;$LocalSyncPreferenceCopyWith<$Res> get sync;
+$LocalBookshelfPreferenceCopyWith<$Res> get bookshelf;$LocalWebtoonPreferenceCopyWith<$Res> get webtoon;$LocalPluginHomePreferenceCopyWith<$Res> get pluginHome;$LocalRealSrPreferenceCopyWith<$Res> get realSr;$LocalUpdatePreferenceCopyWith<$Res> get update;$LocalDesktopWindowPreferenceCopyWith<$Res> get desktopWindow;$LocalFontPreferenceCopyWith<$Res> get font;$LocalSyncPreferenceCopyWith<$Res> get sync;$LocalSearchSubscriptionPreferenceCopyWith<$Res> get searchSubscription;
 
 }
 /// @nodoc
@@ -2412,7 +2699,7 @@ class _$LocalPreferenceStateCopyWithImpl<$Res>
 
 /// Create a copy of LocalPreferenceState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? bookshelf = null,Object? webtoon = null,Object? pluginHome = null,Object? realSr = null,Object? update = null,Object? desktopWindow = null,Object? font = null,Object? sync = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? bookshelf = null,Object? webtoon = null,Object? pluginHome = null,Object? realSr = null,Object? update = null,Object? desktopWindow = null,Object? font = null,Object? sync = null,Object? searchSubscription = null,}) {
   return _then(LocalPreferenceState(
 bookshelf: null == bookshelf ? _self.bookshelf : bookshelf // ignore: cast_nullable_to_non_nullable
 as LocalBookshelfPreference,webtoon: null == webtoon ? _self.webtoon : webtoon // ignore: cast_nullable_to_non_nullable
@@ -2422,7 +2709,8 @@ as LocalRealSrPreference,update: null == update ? _self.update : update // ignor
 as LocalUpdatePreference,desktopWindow: null == desktopWindow ? _self.desktopWindow : desktopWindow // ignore: cast_nullable_to_non_nullable
 as LocalDesktopWindowPreference,font: null == font ? _self.font : font // ignore: cast_nullable_to_non_nullable
 as LocalFontPreference,sync: null == sync ? _self.sync : sync // ignore: cast_nullable_to_non_nullable
-as LocalSyncPreference,
+as LocalSyncPreference,searchSubscription: null == searchSubscription ? _self.searchSubscription : searchSubscription // ignore: cast_nullable_to_non_nullable
+as LocalSearchSubscriptionPreference,
   ));
 }
 /// Create a copy of LocalPreferenceState
@@ -2496,6 +2784,15 @@ $LocalSyncPreferenceCopyWith<$Res> get sync {
   
   return $LocalSyncPreferenceCopyWith<$Res>(_self.sync, (value) {
     return _then(_self.copyWith(sync: value));
+  });
+}/// Create a copy of LocalPreferenceState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$LocalSearchSubscriptionPreferenceCopyWith<$Res> get searchSubscription {
+  
+  return $LocalSearchSubscriptionPreferenceCopyWith<$Res>(_self.searchSubscription, (value) {
+    return _then(_self.copyWith(searchSubscription: value));
   });
 }
 }
@@ -2579,10 +2876,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _readBookshelf)  LocalBookshelfPreference bookshelf, @JsonKey(fromJson: _readWebtoon)  LocalWebtoonPreference webtoon, @JsonKey(fromJson: _readPluginHome)  LocalPluginHomePreference pluginHome, @JsonKey(fromJson: _readRealSr)  LocalRealSrPreference realSr, @JsonKey(fromJson: _readUpdate)  LocalUpdatePreference update, @JsonKey(fromJson: _readDesktopWindow)  LocalDesktopWindowPreference desktopWindow, @JsonKey(fromJson: _readFont)  LocalFontPreference font, @JsonKey(fromJson: _readSync)  LocalSyncPreference sync)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _readBookshelf)  LocalBookshelfPreference bookshelf, @JsonKey(fromJson: _readWebtoon)  LocalWebtoonPreference webtoon, @JsonKey(fromJson: _readPluginHome)  LocalPluginHomePreference pluginHome, @JsonKey(fromJson: _readRealSr)  LocalRealSrPreference realSr, @JsonKey(fromJson: _readUpdate)  LocalUpdatePreference update, @JsonKey(fromJson: _readDesktopWindow)  LocalDesktopWindowPreference desktopWindow, @JsonKey(fromJson: _readFont)  LocalFontPreference font, @JsonKey(fromJson: _readSync)  LocalSyncPreference sync, @JsonKey(fromJson: _readSearchSubscription)  LocalSearchSubscriptionPreference searchSubscription)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LocalPreferenceState() when $default != null:
-return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_that.update,_that.desktopWindow,_that.font,_that.sync);case _:
+return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_that.update,_that.desktopWindow,_that.font,_that.sync,_that.searchSubscription);case _:
   return orElse();
 
 }
@@ -2600,10 +2897,10 @@ return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _readBookshelf)  LocalBookshelfPreference bookshelf, @JsonKey(fromJson: _readWebtoon)  LocalWebtoonPreference webtoon, @JsonKey(fromJson: _readPluginHome)  LocalPluginHomePreference pluginHome, @JsonKey(fromJson: _readRealSr)  LocalRealSrPreference realSr, @JsonKey(fromJson: _readUpdate)  LocalUpdatePreference update, @JsonKey(fromJson: _readDesktopWindow)  LocalDesktopWindowPreference desktopWindow, @JsonKey(fromJson: _readFont)  LocalFontPreference font, @JsonKey(fromJson: _readSync)  LocalSyncPreference sync)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(fromJson: _readBookshelf)  LocalBookshelfPreference bookshelf, @JsonKey(fromJson: _readWebtoon)  LocalWebtoonPreference webtoon, @JsonKey(fromJson: _readPluginHome)  LocalPluginHomePreference pluginHome, @JsonKey(fromJson: _readRealSr)  LocalRealSrPreference realSr, @JsonKey(fromJson: _readUpdate)  LocalUpdatePreference update, @JsonKey(fromJson: _readDesktopWindow)  LocalDesktopWindowPreference desktopWindow, @JsonKey(fromJson: _readFont)  LocalFontPreference font, @JsonKey(fromJson: _readSync)  LocalSyncPreference sync, @JsonKey(fromJson: _readSearchSubscription)  LocalSearchSubscriptionPreference searchSubscription)  $default,) {final _that = this;
 switch (_that) {
 case _LocalPreferenceState():
-return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_that.update,_that.desktopWindow,_that.font,_that.sync);case _:
+return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_that.update,_that.desktopWindow,_that.font,_that.sync,_that.searchSubscription);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2620,10 +2917,10 @@ return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(fromJson: _readBookshelf)  LocalBookshelfPreference bookshelf, @JsonKey(fromJson: _readWebtoon)  LocalWebtoonPreference webtoon, @JsonKey(fromJson: _readPluginHome)  LocalPluginHomePreference pluginHome, @JsonKey(fromJson: _readRealSr)  LocalRealSrPreference realSr, @JsonKey(fromJson: _readUpdate)  LocalUpdatePreference update, @JsonKey(fromJson: _readDesktopWindow)  LocalDesktopWindowPreference desktopWindow, @JsonKey(fromJson: _readFont)  LocalFontPreference font, @JsonKey(fromJson: _readSync)  LocalSyncPreference sync)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(fromJson: _readBookshelf)  LocalBookshelfPreference bookshelf, @JsonKey(fromJson: _readWebtoon)  LocalWebtoonPreference webtoon, @JsonKey(fromJson: _readPluginHome)  LocalPluginHomePreference pluginHome, @JsonKey(fromJson: _readRealSr)  LocalRealSrPreference realSr, @JsonKey(fromJson: _readUpdate)  LocalUpdatePreference update, @JsonKey(fromJson: _readDesktopWindow)  LocalDesktopWindowPreference desktopWindow, @JsonKey(fromJson: _readFont)  LocalFontPreference font, @JsonKey(fromJson: _readSync)  LocalSyncPreference sync, @JsonKey(fromJson: _readSearchSubscription)  LocalSearchSubscriptionPreference searchSubscription)?  $default,) {final _that = this;
 switch (_that) {
 case _LocalPreferenceState() when $default != null:
-return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_that.update,_that.desktopWindow,_that.font,_that.sync);case _:
+return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_that.update,_that.desktopWindow,_that.font,_that.sync,_that.searchSubscription);case _:
   return null;
 
 }
@@ -2635,7 +2932,7 @@ return $default(_that.bookshelf,_that.webtoon,_that.pluginHome,_that.realSr,_tha
 @JsonSerializable()
 
 class _LocalPreferenceState with DiagnosticableTreeMixin implements LocalPreferenceState {
-  const _LocalPreferenceState({@JsonKey(fromJson: _readBookshelf) this.bookshelf = const LocalBookshelfPreference(), @JsonKey(fromJson: _readWebtoon) this.webtoon = const LocalWebtoonPreference(), @JsonKey(fromJson: _readPluginHome) this.pluginHome = const LocalPluginHomePreference(), @JsonKey(fromJson: _readRealSr) this.realSr = const LocalRealSrPreference(), @JsonKey(fromJson: _readUpdate) this.update = const LocalUpdatePreference(), @JsonKey(fromJson: _readDesktopWindow) this.desktopWindow = const LocalDesktopWindowPreference(), @JsonKey(fromJson: _readFont) this.font = const LocalFontPreference(), @JsonKey(fromJson: _readSync) this.sync = const LocalSyncPreference()});
+  const _LocalPreferenceState({@JsonKey(fromJson: _readBookshelf) this.bookshelf = const LocalBookshelfPreference(), @JsonKey(fromJson: _readWebtoon) this.webtoon = const LocalWebtoonPreference(), @JsonKey(fromJson: _readPluginHome) this.pluginHome = const LocalPluginHomePreference(), @JsonKey(fromJson: _readRealSr) this.realSr = const LocalRealSrPreference(), @JsonKey(fromJson: _readUpdate) this.update = const LocalUpdatePreference(), @JsonKey(fromJson: _readDesktopWindow) this.desktopWindow = const LocalDesktopWindowPreference(), @JsonKey(fromJson: _readFont) this.font = const LocalFontPreference(), @JsonKey(fromJson: _readSync) this.sync = const LocalSyncPreference(), @JsonKey(fromJson: _readSearchSubscription) this.searchSubscription = const LocalSearchSubscriptionPreference()});
   factory _LocalPreferenceState.fromJson(Map<String, dynamic> json) => _$LocalPreferenceStateFromJson(json);
 
 @override@JsonKey(fromJson: _readBookshelf) final  LocalBookshelfPreference bookshelf;
@@ -2646,6 +2943,7 @@ class _LocalPreferenceState with DiagnosticableTreeMixin implements LocalPrefere
 @override@JsonKey(fromJson: _readDesktopWindow) final  LocalDesktopWindowPreference desktopWindow;
 @override@JsonKey(fromJson: _readFont) final  LocalFontPreference font;
 @override@JsonKey(fromJson: _readSync) final  LocalSyncPreference sync;
+@override@JsonKey(fromJson: _readSearchSubscription) final  LocalSearchSubscriptionPreference searchSubscription;
 
 /// Create a copy of LocalPreferenceState
 /// with the given fields replaced by the non-null parameter values.
@@ -2661,23 +2959,23 @@ Map<String, dynamic> toJson() {
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     properties
     ..add(DiagnosticsProperty('type', 'LocalPreferenceState'))
-    ..add(DiagnosticsProperty('bookshelf', bookshelf))..add(DiagnosticsProperty('webtoon', webtoon))..add(DiagnosticsProperty('pluginHome', pluginHome))..add(DiagnosticsProperty('realSr', realSr))..add(DiagnosticsProperty('update', update))..add(DiagnosticsProperty('desktopWindow', desktopWindow))..add(DiagnosticsProperty('font', font))..add(DiagnosticsProperty('sync', sync));
+    ..add(DiagnosticsProperty('bookshelf', bookshelf))..add(DiagnosticsProperty('webtoon', webtoon))..add(DiagnosticsProperty('pluginHome', pluginHome))..add(DiagnosticsProperty('realSr', realSr))..add(DiagnosticsProperty('update', update))..add(DiagnosticsProperty('desktopWindow', desktopWindow))..add(DiagnosticsProperty('font', font))..add(DiagnosticsProperty('sync', sync))..add(DiagnosticsProperty('searchSubscription', searchSubscription));
 }
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LocalPreferenceState&&(identical(other.bookshelf, bookshelf) || other.bookshelf == bookshelf)&&(identical(other.webtoon, webtoon) || other.webtoon == webtoon)&&(identical(other.pluginHome, pluginHome) || other.pluginHome == pluginHome)&&(identical(other.realSr, realSr) || other.realSr == realSr)&&(identical(other.update, update) || other.update == update)&&(identical(other.desktopWindow, desktopWindow) || other.desktopWindow == desktopWindow)&&(identical(other.font, font) || other.font == font)&&(identical(other.sync, sync) || other.sync == sync));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LocalPreferenceState&&(identical(other.bookshelf, bookshelf) || other.bookshelf == bookshelf)&&(identical(other.webtoon, webtoon) || other.webtoon == webtoon)&&(identical(other.pluginHome, pluginHome) || other.pluginHome == pluginHome)&&(identical(other.realSr, realSr) || other.realSr == realSr)&&(identical(other.update, update) || other.update == update)&&(identical(other.desktopWindow, desktopWindow) || other.desktopWindow == desktopWindow)&&(identical(other.font, font) || other.font == font)&&(identical(other.sync, sync) || other.sync == sync)&&(identical(other.searchSubscription, searchSubscription) || other.searchSubscription == searchSubscription));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,bookshelf,webtoon,pluginHome,realSr,update,desktopWindow,font,sync);
+    return Object.hash(runtimeType,bookshelf,webtoon,pluginHome,realSr,update,desktopWindow,font,sync,searchSubscription);
 }
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-    return 'LocalPreferenceState(bookshelf: $bookshelf, webtoon: $webtoon, pluginHome: $pluginHome, realSr: $realSr, update: $update, desktopWindow: $desktopWindow, font: $font, sync: $sync)';
+    return 'LocalPreferenceState(bookshelf: $bookshelf, webtoon: $webtoon, pluginHome: $pluginHome, realSr: $realSr, update: $update, desktopWindow: $desktopWindow, font: $font, sync: $sync, searchSubscription: $searchSubscription)';
 }
 
 
@@ -2688,11 +2986,11 @@ abstract mixin class _$LocalPreferenceStateCopyWith<$Res> implements $LocalPrefe
   factory _$LocalPreferenceStateCopyWith(_LocalPreferenceState value, $Res Function(_LocalPreferenceState) _then) = __$LocalPreferenceStateCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(fromJson: _readBookshelf) LocalBookshelfPreference bookshelf,@JsonKey(fromJson: _readWebtoon) LocalWebtoonPreference webtoon,@JsonKey(fromJson: _readPluginHome) LocalPluginHomePreference pluginHome,@JsonKey(fromJson: _readRealSr) LocalRealSrPreference realSr,@JsonKey(fromJson: _readUpdate) LocalUpdatePreference update,@JsonKey(fromJson: _readDesktopWindow) LocalDesktopWindowPreference desktopWindow,@JsonKey(fromJson: _readFont) LocalFontPreference font,@JsonKey(fromJson: _readSync) LocalSyncPreference sync
+@JsonKey(fromJson: _readBookshelf) LocalBookshelfPreference bookshelf,@JsonKey(fromJson: _readWebtoon) LocalWebtoonPreference webtoon,@JsonKey(fromJson: _readPluginHome) LocalPluginHomePreference pluginHome,@JsonKey(fromJson: _readRealSr) LocalRealSrPreference realSr,@JsonKey(fromJson: _readUpdate) LocalUpdatePreference update,@JsonKey(fromJson: _readDesktopWindow) LocalDesktopWindowPreference desktopWindow,@JsonKey(fromJson: _readFont) LocalFontPreference font,@JsonKey(fromJson: _readSync) LocalSyncPreference sync,@JsonKey(fromJson: _readSearchSubscription) LocalSearchSubscriptionPreference searchSubscription
 });
 
 
-@override $LocalBookshelfPreferenceCopyWith<$Res> get bookshelf;@override $LocalWebtoonPreferenceCopyWith<$Res> get webtoon;@override $LocalPluginHomePreferenceCopyWith<$Res> get pluginHome;@override $LocalRealSrPreferenceCopyWith<$Res> get realSr;@override $LocalUpdatePreferenceCopyWith<$Res> get update;@override $LocalDesktopWindowPreferenceCopyWith<$Res> get desktopWindow;@override $LocalFontPreferenceCopyWith<$Res> get font;@override $LocalSyncPreferenceCopyWith<$Res> get sync;
+@override $LocalBookshelfPreferenceCopyWith<$Res> get bookshelf;@override $LocalWebtoonPreferenceCopyWith<$Res> get webtoon;@override $LocalPluginHomePreferenceCopyWith<$Res> get pluginHome;@override $LocalRealSrPreferenceCopyWith<$Res> get realSr;@override $LocalUpdatePreferenceCopyWith<$Res> get update;@override $LocalDesktopWindowPreferenceCopyWith<$Res> get desktopWindow;@override $LocalFontPreferenceCopyWith<$Res> get font;@override $LocalSyncPreferenceCopyWith<$Res> get sync;@override $LocalSearchSubscriptionPreferenceCopyWith<$Res> get searchSubscription;
 
 }
 /// @nodoc
@@ -2705,7 +3003,7 @@ class __$LocalPreferenceStateCopyWithImpl<$Res>
 
 /// Create a copy of LocalPreferenceState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? bookshelf = null,Object? webtoon = null,Object? pluginHome = null,Object? realSr = null,Object? update = null,Object? desktopWindow = null,Object? font = null,Object? sync = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? bookshelf = null,Object? webtoon = null,Object? pluginHome = null,Object? realSr = null,Object? update = null,Object? desktopWindow = null,Object? font = null,Object? sync = null,Object? searchSubscription = null,}) {
   return _then(_LocalPreferenceState(
 bookshelf: null == bookshelf ? _self.bookshelf : bookshelf // ignore: cast_nullable_to_non_nullable
 as LocalBookshelfPreference,webtoon: null == webtoon ? _self.webtoon : webtoon // ignore: cast_nullable_to_non_nullable
@@ -2715,7 +3013,8 @@ as LocalRealSrPreference,update: null == update ? _self.update : update // ignor
 as LocalUpdatePreference,desktopWindow: null == desktopWindow ? _self.desktopWindow : desktopWindow // ignore: cast_nullable_to_non_nullable
 as LocalDesktopWindowPreference,font: null == font ? _self.font : font // ignore: cast_nullable_to_non_nullable
 as LocalFontPreference,sync: null == sync ? _self.sync : sync // ignore: cast_nullable_to_non_nullable
-as LocalSyncPreference,
+as LocalSyncPreference,searchSubscription: null == searchSubscription ? _self.searchSubscription : searchSubscription // ignore: cast_nullable_to_non_nullable
+as LocalSearchSubscriptionPreference,
   ));
 }
 
@@ -2790,6 +3089,15 @@ $LocalSyncPreferenceCopyWith<$Res> get sync {
   
   return $LocalSyncPreferenceCopyWith<$Res>(_self.sync, (value) {
     return _then(_self.copyWith(sync: value));
+  });
+}/// Create a copy of LocalPreferenceState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$LocalSearchSubscriptionPreferenceCopyWith<$Res> get searchSubscription {
+  
+  return $LocalSearchSubscriptionPreferenceCopyWith<$Res>(_self.searchSubscription, (value) {
+    return _then(_self.copyWith(searchSubscription: value));
   });
 }
 }

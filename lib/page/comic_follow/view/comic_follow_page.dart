@@ -7,6 +7,7 @@ import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
 import 'package:zephyr/page/comic_follow/view/follow_display.dart';
+import 'package:zephyr/page/comic_follow/view/search_subscription_view.dart';
 import 'package:zephyr/page/search/widget/searchable_list_scaffold.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -23,7 +24,15 @@ class ComicFollowPage extends StatefulWidget {
   State<ComicFollowPage> createState() => _ComicFollowPageState();
 }
 
+/// 追更页顶层切换：漫画追更 / 搜索订阅。
+///
+/// 用独立的分段控件而不是嵌套 `TabBarView`：内层「全部 / 未更新」已经有自己的
+/// 控制器，再叠一层可滑动 TabBarView 会抢手势。
+enum _FollowTopTab { comicFollow, searchSubscription }
+
 class _ComicFollowPageState extends State<ComicFollowPage> {
+  _FollowTopTab _tab = _FollowTopTab.comicFollow;
+
   @override
   void initState() {
     super.initState();
@@ -36,42 +45,99 @@ class _ComicFollowPageState extends State<ComicFollowPage> {
 
   @override
   Widget build(BuildContext context) {
-    return const _ComicFollowPageContent();
+    return _ComicFollowPageContent(
+      tab: _tab,
+      onTabChanged: (tab) {
+        if (tab == _tab) return;
+        setState(() => _tab = tab);
+      },
+    );
   }
 }
 
-/// 追更列表页：顶部摘要条（更新数 + 检测 + 全部已读）+ 筛选行 + 单列列表。
+/// 追更 / 搜索订阅两页共用同一个 `SearchableListScaffold`，原位搜索框对当前
+/// 页签生效：追更按标题 + 作者过滤，订阅按关键词 + 最新一本标题 + 图源过滤。
 class _ComicFollowPageContent extends StatelessWidget {
-  const _ComicFollowPageContent();
+  const _ComicFollowPageContent({
+    required this.tab,
+    required this.onTabChanged,
+  });
+
+  final _FollowTopTab tab;
+  final ValueChanged<_FollowTopTab> onTabChanged;
 
   @override
   Widget build(BuildContext context) {
+    final isSubscription = tab == _FollowTopTab.searchSubscription;
     return SearchableListScaffold(
-      title: t.comicFollow.title,
+      title: isSubscription ? t.searchSubscription.title : t.comicFollow.title,
       maxContentWidth: 768,
-      builder: (context, query) =>
-          BlocBuilder<ComicFollowCubit, ComicFollowState>(
-            builder: (context, state) {
-              switch (state.status) {
-                case ComicFollowStatus.initial:
-                case ComicFollowStatus.loading:
-                  return const Center(child: CalmLoading());
-                case ComicFollowStatus.failure:
-                  return ErrorView(
-                    errorMessage: t.comicFollow.loadFailed(
-                      result: state.result,
+      builder: (context, query) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DefaultTabController(
+                length: _FollowTopTab.values.length,
+                initialIndex: tab.index,
+                child: CalmSegmentedTabBar<_FollowTopTab>(
+                  options: [
+                    (
+                      value: _FollowTopTab.comicFollow,
+                      label: t.searchSubscription.comicFollowTab,
+                      icon: Icons.notifications_active_outlined,
                     ),
-                    onRetry: () =>
-                        context.read<ComicFollowCubit>().loadFromDatabase(),
-                  );
-                case ComicFollowStatus.success:
-                  if (state.items.isEmpty) {
-                    return _buildEmptyView(context);
-                  }
-                  return _buildContent(context, state, query);
-              }
-            },
+                    (
+                      value: _FollowTopTab.searchSubscription,
+                      label: t.searchSubscription.title,
+                      icon: Icons.manage_search_rounded,
+                    ),
+                  ],
+                  onChanged: onTabChanged,
+                ),
+              ),
+            ),
           ),
+          Expanded(
+            child: isSubscription
+                ? SearchSubscriptionView(query: query)
+                : _ComicFollowTabBody(query: query),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 漫画追更页：顶部摘要条（更新数 + 检测 + 全部已读）+ 筛选行 + 单列列表。
+class _ComicFollowTabBody extends StatelessWidget {
+  const _ComicFollowTabBody({required this.query});
+
+  final String query;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<ComicFollowCubit, ComicFollowState>(
+      builder: (context, state) {
+        switch (state.status) {
+          case ComicFollowStatus.initial:
+          case ComicFollowStatus.loading:
+            return const Center(child: CalmLoading());
+          case ComicFollowStatus.failure:
+            return ErrorView(
+              errorMessage: t.comicFollow.loadFailed(result: state.result),
+              onRetry: () =>
+                  context.read<ComicFollowCubit>().loadFromDatabase(),
+            );
+          case ComicFollowStatus.success:
+            if (state.items.isEmpty) {
+              return _buildEmptyView(context);
+            }
+            return _buildContent(context, state, query);
+        }
+      },
     );
   }
 

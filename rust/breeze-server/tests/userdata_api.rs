@@ -197,6 +197,7 @@ async fn read_chapters_delete_is_hard_and_unknown_columns_rejected() {
         "read-preferences",
         "read-chapters",
         "search-bookmarks",
+        "search-subscriptions",
         "settings",
     ] {
         assert!(names.contains(&expected.to_string()), "{names:?}");
@@ -243,6 +244,31 @@ async fn settings_and_follows_roundtrip() {
     )
     .await;
     assert_eq!(bookmark.status, StatusCode::CREATED, "{}", bookmark.text());
+
+    // 搜索订阅：软删除（写 deleted 标记），列白名单含巡检字段。
+    let subscription = common::put(
+        &router,
+        "/api/v1/search-subscriptions/sub:bika:abc",
+        json!({
+            "source": "bika",
+            "keyword": "kw",
+            "externJson": "{\"sort\":\"new\"}",
+            "lastFirstComicId": "c1",
+            "lastFirstChapterCount": 3,
+            "detectedFirstChapterCount": 5,
+            "hasUpdate": 1,
+            "updateTime": 10,
+            "updatedAt": 10
+        }),
+    )
+    .await;
+    assert_eq!(
+        subscription.status,
+        StatusCode::CREATED,
+        "{}",
+        subscription.text()
+    );
+    assert_eq!(subscription.json()["item"]["hasUpdate"], json!(1));
 
     let preference = common::put(
         &router,

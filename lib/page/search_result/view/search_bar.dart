@@ -98,14 +98,17 @@ class SearchResultBar extends StatelessWidget implements PreferredSizeWidget {
 
   Future<void> _search(BuildContext context) async {
     final searchCubit = context.read<SearchCubit>();
-    final source = searchCubit.state.from;
+    // 弹窗以「干净输入」为基：结果页成功一次后 pluginExtern 已经是分页游标
+    // （nextUrl / prevUrl），直接展开会把游标当成用户筛选参数写回输入。
+    final inputStates = withSearchInputExtern(searchCubit.state);
+    final source = inputStates.from;
     if (source.trim().isEmpty) {
       showWarningToast(t.search.advancedSearchNotSupported);
       return;
     }
     final scheme = await _loadAdvancedSearchScheme(
       source,
-      searchCubit.state.pluginExtern,
+      searchInputExtern(inputStates),
     );
     if (!context.mounted) {
       return;
@@ -116,17 +119,22 @@ class SearchResultBar extends StatelessWidget implements PreferredSizeWidget {
     }
     final states = await showPluginAdvancedSearchDialog(
       context,
-      initialState: searchCubit.state,
+      initialState: inputStates,
       fields: scheme.fields,
       values: scheme.values,
     );
 
     if (states == null) return;
-    searchCubit.update(states);
+    // 弹窗回写的 extern 只含干净输入 + 本次选择的筛选/排序参数，同步记成新的
+    // 输入基线，后续再展开或订阅都不会带回分页游标。
+    final next = states.copyWith(
+      inputPluginExtern: Map<String, dynamic>.from(states.pluginExtern),
+    );
+    searchCubit.update(next);
     if (!context.mounted) return;
 
     final searchBloc = context.read<SearchBloc>();
-    searchBloc.add(SearchEvent().copyWith(searchStates: searchCubit.state));
+    searchBloc.add(SearchEvent().copyWith(searchStates: next));
   }
 
   @override

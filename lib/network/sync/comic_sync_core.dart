@@ -155,6 +155,9 @@ class ComicSyncCore {
     final follows = await db.follows.getAll();
     follows.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
+    final searchSubscriptions = await db.searchSubscriptions.getAll();
+    searchSubscriptions.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
     final readPreferences = await db.readPreferences.getAll();
     readPreferences.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
@@ -181,6 +184,9 @@ class ComicSyncCore {
       'favorites': favorites.map((e) => _stripLocalId(e.toJson())).toList(),
       'histories': histories.map((e) => _stripLocalId(e.toJson())).toList(),
       'follows': follows.map((e) => _stripLocalId(e.toJson())).toList(),
+      'searchSubscriptions': searchSubscriptions
+          .map((e) => _stripLocalId(e.toJson()))
+          .toList(),
       'folders': folders.map((e) => _stripLocalId(e.toJson())).toList(),
       'links': links.map((e) => _stripLocalId(e.toJson())).toList(),
       'readPreferences': readPreferences
@@ -286,7 +292,13 @@ class ComicSyncCore {
     String passphrase,
   ) async {
     final compressed = _decryptBytes(encryptedCompressedBytes, passphrase);
-    return decompressExtreme(data: compressed);
+    final raw = await decompressExtreme(data: compressed);
+    // 合法负载永远是 JSON 对象：错误密钥解出的随机字节偶尔会被 brotli 当成空流，
+    // 这里按解密失败处理，避免漏到 JSON 解析阶段报成格式错误。
+    if (raw.isEmpty) {
+      throw const SyncDecryptionException();
+    }
+    return raw;
   }
 
   /// 合并云端漫画数据到本地库。
@@ -321,6 +333,8 @@ class ComicSyncCore {
     final localFavorites = await database.favorites.getAll();
     final localHistories = await database.histories.getAll();
     final localFollows = await database.follows.getAll();
+    final localSearchSubscriptions = await database.searchSubscriptions
+        .getAll();
     var localFolders = await database.folders.getAll();
     var localLinks = await database.links.getAll();
     final localReadPreferences = await database.readPreferences.getAll();
@@ -334,6 +348,10 @@ class ComicSyncCore {
         .toList();
     final cloudFollows = _parseJsonList(data['follows'])
         .map(ComicFollow.fromJson)
+        .toList();
+    // 旧云端负载没有 searchSubscriptions 字段：按空列表处理。
+    final cloudSearchSubscriptions = _parseJsonList(data['searchSubscriptions'])
+        .map(SearchSubscription.fromJson)
         .toList();
     // 下载书架只属于本机：上传时已过滤，读取旧云端数据时也忽略。
     final downloadType = ComicFolderType.download.name;
@@ -374,6 +392,13 @@ class ComicSyncCore {
     final mergedFollows = _mergeByUniqueKey(
       localFollows,
       cloudFollows,
+      keyOf: (item) => item.uniqueKey,
+      updatedAtOf: (item) => item.updatedAt,
+    );
+    // 搜索订阅：按 uniqueKey（图源 + 关键词 + 参数哈希）做 LWW。
+    final mergedSearchSubscriptions = _mergeByUniqueKey(
+      localSearchSubscriptions,
+      cloudSearchSubscriptions,
       keyOf: (item) => item.uniqueKey,
       updatedAtOf: (item) => item.updatedAt,
     );
@@ -469,6 +494,9 @@ class ComicSyncCore {
     for (final item in mergedFollows) {
       item.id = 0;
     }
+    for (final item in mergedSearchSubscriptions) {
+      item.id = 0;
+    }
     for (final item in mergedReadPreferences) {
       item.id = 0;
     }
@@ -486,6 +514,7 @@ class ComicSyncCore {
       favorites: mergedFavorites,
       histories: mergedHistories,
       follows: mergedFollows,
+      searchSubscriptions: mergedSearchSubscriptions,
       readPreferences: mergedReadPreferences,
       readChapters: mergedReadChapters,
       folders: mergedFolders,
@@ -495,6 +524,7 @@ class ComicSyncCore {
     return mergedFavorites.length +
         mergedHistories.length +
         mergedFollows.length +
+        mergedSearchSubscriptions.length +
         mergedFolders.length +
         mergedLinks.length +
         mergedReadPreferences.length +

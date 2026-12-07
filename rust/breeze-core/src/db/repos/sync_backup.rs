@@ -9,7 +9,9 @@ use rusqlite::Connection;
 use serde_json::{Map, Value};
 
 use crate::db::repos::{self, bookmarks, download_tasks, downloads, favorites, folders, follows};
-use crate::db::repos::{histories, legacy, links, plugins, reader, user_settings};
+use crate::db::repos::{
+    histories, legacy, links, plugins, reader, search_subscriptions, user_settings,
+};
 use crate::db::row::EntitySpec;
 use crate::db::sql;
 
@@ -22,8 +24,9 @@ const TYPE_DOWNLOAD: &str = "download";
 
 /// 原子替换云同步覆盖的全部漫画域数据。
 ///
-/// `payload` 是 `{favorites, histories, follows, readPreferences, readChapters,
-/// folders, links}` 的 JSON 对象，每项是模型 `toJson()` 的数组。
+/// `payload` 是 `{favorites, histories, follows, searchSubscriptions,
+/// readPreferences, readChapters, folders, links}` 的 JSON 对象，每项是模型
+/// `toJson()` 的数组；旧客户端上传的负载缺少某一项时按空数组处理。
 pub fn replace_synced_comic_data(handle: i64, payload: &Value) -> Result<()> {
     let object = payload
         .as_object()
@@ -38,6 +41,7 @@ pub fn replace_synced_comic_data(handle: i64, payload: &Value) -> Result<()> {
     let favorites_rows = rows("favorites");
     let histories_rows = rows("histories");
     let follows_rows = rows("follows");
+    let subscription_rows = rows("searchSubscriptions");
     let preference_rows = rows("readPreferences");
     let chapter_rows = rows("readChapters");
     let folder_rows = rows("folders");
@@ -48,6 +52,7 @@ pub fn replace_synced_comic_data(handle: i64, payload: &Value) -> Result<()> {
             favorites::SPEC.table,
             histories::SPEC.table,
             follows::SPEC.table,
+            search_subscriptions::SPEC.table,
             folders::SPEC.table,
             links::SPEC.table,
             reader::PREFERENCE_SPEC.table,
@@ -58,6 +63,7 @@ pub fn replace_synced_comic_data(handle: i64, payload: &Value) -> Result<()> {
         repos::conn_put_many(conn, &favorites::SPEC, &favorites_rows)?;
         repos::conn_put_many(conn, &histories::SPEC, &histories_rows)?;
         repos::conn_put_many(conn, &follows::SPEC, &follows_rows)?;
+        repos::conn_put_many(conn, &search_subscriptions::SPEC, &subscription_rows)?;
         repos::conn_put_many(conn, &reader::PREFERENCE_SPEC, &preference_rows)?;
         repos::conn_put_many(conn, &reader::CHAPTER_SPEC, &chapter_rows)?;
         repos::conn_put_many(conn, &folders::SPEC, &folder_rows)?;
@@ -131,6 +137,10 @@ pub fn collect_all_data_json(
         );
         push("comicReadChapter", collect(conn, &reader::CHAPTER_SPEC)?);
         push("searchBookmark", collect(conn, &bookmarks::SPEC)?);
+        push(
+            "searchSubscription",
+            collect(conn, &search_subscriptions::SPEC)?,
+        );
         Ok(Value::Object(data).to_string())
     })
 }
@@ -252,6 +262,7 @@ fn clear_all_data(conn: &Connection, preserve_downloads: bool) -> Result<()> {
     repos::conn_delete(conn, reader::PREFERENCE_SPEC.table, None, &[])?;
     repos::conn_delete(conn, reader::CHAPTER_SPEC.table, None, &[])?;
     repos::conn_delete(conn, bookmarks::SPEC.table, None, &[])?;
+    repos::conn_delete(conn, search_subscriptions::SPEC.table, None, &[])?;
     Ok(())
 }
 
@@ -319,6 +330,12 @@ fn restore_all_data(
     for record in rows_of("searchBookmark") {
         repos::conn_put(conn, &bookmarks::SPEC, &record)?;
     }
+    // 旧备份没有这一段（`rows_of` 返回空数组），恢复后订阅表为空。
+    repos::conn_put_many(
+        conn,
+        &search_subscriptions::SPEC,
+        &rows_of("searchSubscription"),
+    )?;
     Ok(restored_global)
 }
 

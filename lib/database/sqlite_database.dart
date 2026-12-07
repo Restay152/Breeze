@@ -14,6 +14,7 @@ import 'package:zephyr/database/repositories/legacy_comic_repository.dart';
 import 'package:zephyr/database/repositories/plugin_repository.dart';
 import 'package:zephyr/database/repositories/reader_repository.dart';
 import 'package:zephyr/database/repositories/search_bookmark_repository.dart';
+import 'package:zephyr/database/repositories/search_subscription_repository.dart';
 import 'package:zephyr/database/repositories/unified_comic_repository.dart';
 import 'package:zephyr/database/repositories/user_setting_repository.dart';
 import 'package:zephyr/object_box/model.dart';
@@ -122,6 +123,10 @@ class SqliteDatabase implements SqlDatabase {
       SqliteSearchBookmarkRepository(_db);
 
   @override
+  late final SearchSubscriptionRepository searchSubscriptions =
+      SqliteSearchSubscriptionRepository(_db);
+
+  @override
   late final DownloadTaskRepository downloadTasks =
       SqliteDownloadTaskRepository(_db);
 
@@ -220,6 +225,7 @@ class SqliteDatabase implements SqlDatabase {
     required List<UnifiedComicFavorite> favorites,
     required List<UnifiedComicHistory> histories,
     required List<ComicFollow> follows,
+    required List<SearchSubscription> searchSubscriptions,
     required List<ComicReadPreference> readPreferences,
     required List<ComicReadChapter> readChapters,
     required List<ComicFolder> folders,
@@ -231,6 +237,7 @@ class SqliteDatabase implements SqlDatabase {
         'favorites': _encode(favorites),
         'histories': _encode(histories),
         'follows': _encode(follows),
+        'searchSubscriptions': _encode(searchSubscriptions),
         'readPreferences': _encode(readPreferences),
         'readChapters': _encode(readChapters),
         'folders': _encode(folders),

@@ -16,7 +16,10 @@ async fn health_reports_schema_and_version() {
     assert_eq!(response.status, StatusCode::OK);
     let body = response.json();
     assert_eq!(body["status"], json!("ok"));
-    assert_eq!(body["schemaVersion"], json!(3));
+    assert_eq!(
+        body["schemaVersion"],
+        json!(breeze_core::db::schema::CURRENT_SCHEMA_VERSION)
+    );
     assert!(body["version"].as_str().is_some_and(|v| !v.is_empty()));
     assert!(
         body["downloadsRoot"]

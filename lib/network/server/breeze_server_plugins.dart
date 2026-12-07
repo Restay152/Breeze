@@ -7,7 +7,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// 用户数据集合名（九张表共用一对端点，见 `breeze-server/README.md`）。
+/// 用户数据集合名（十张表共用一对端点，见 `breeze-server/README.md`）。
 abstract final class ServerCollections {
   const ServerCollections._();
 
@@ -19,6 +19,7 @@ abstract final class ServerCollections {
   static const String readPreferences = 'read-preferences';
   static const String readChapters = 'read-chapters';
   static const String searchBookmarks = 'search-bookmarks';
+  static const String searchSubscriptions = 'search-subscriptions';
   static const String settings = 'settings';
 }
 

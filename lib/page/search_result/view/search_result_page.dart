@@ -8,20 +8,35 @@ import 'package:material_ui/material_ui.dart' hide Thumb;
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/cubit/string_select.dart';
 import 'package:zephyr/i18n/strings.g.dart';
+import 'package:zephyr/main.dart';
 import 'package:zephyr/model/comic_info_meta.dart';
 import 'package:zephyr/object_box/model.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_detection.dart';
 import 'package:zephyr/page/comic_list/view/plugin_comic_grid_sliver.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/page/search_bookmark/cubit/search_bookmark_cubit.dart';
 import 'package:zephyr/page/search_result/models/models.dart';
 import 'package:zephyr/page/search_result/search_result.dart';
+import 'package:zephyr/page/search_result/widgets/search_subscription_reminder_dialog.dart';
+import 'package:zephyr/service/search_subscription/search_subscription_service.dart';
+import 'package:zephyr/widgets/comic_entry/models/models.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_grid.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/detail_columns.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_mapper.dart';
 import 'package:zephyr/ui/ui.dart';
-import 'package:zephyr/widgets/comic_cover_transition.dart' show ComicCoverObstacle;
+import 'package:zephyr/widgets/comic_cover_transition.dart'
+    show ComicCoverObstacle;
 import 'package:zephyr/widgets/error_view.dart';
 import 'package:zephyr/widgets/toast.dart';
+
+/// 结果页当前的搜索订阅上下文：图源 + 关键词 + 干净输入 extern + uniqueKey。
+typedef _SearchSubscriptionContext = ({
+  String source,
+  String keyword,
+  Map<String, dynamic> extern,
+  String uniqueKey,
+});
 
 @RoutePage()
 class SearchResultPage extends StatelessWidget implements AutoRouteWrapper {
@@ -36,14 +51,16 @@ class SearchResultPage extends StatelessWidget implements AutoRouteWrapper {
 
   @override
   Widget wrappedRoute(BuildContext context) {
+    // 进页就固定「干净输入」extern：首轮搜索成功后 `pluginExtern` 会被响应
+    // 回填成分页游标，只有这里记下的 inputPluginExtern 还能代表用户最初的选择。
+    final initialStates = withSearchInputExtern(searchEvent.searchStates);
+    final initialEvent = searchEvent.copyWith(searchStates: initialStates);
     return MultiBlocProvider(
       providers: [
         searchCubit != null
             ? BlocProvider.value(value: searchCubit!)
-            : BlocProvider(
-                create: (_) => SearchCubit(searchEvent.searchStates),
-              ),
-        BlocProvider(create: (_) => SearchBloc()..add(searchEvent)),
+            : BlocProvider(create: (_) => SearchCubit(initialStates)),
+        BlocProvider(create: (_) => SearchBloc()..add(initialEvent)),
         BlocProvider(create: (_) => StringSelectCubit()),
       ],
       child: this,
@@ -81,6 +98,10 @@ class _SearchResultPageState extends State<_SearchResultPage>
   String? _highlightComicId;
   // 揭示时滚动空间不足，已触发加载更多，等下一个 success 重试。
   SearchBookmark? _revealRetryBookmark;
+  // 第 1 页成功后清搜索订阅红点只对同一个 uniqueKey 做一次。
+  String? _syncedSubscriptionKey;
+  // 订阅流程正在拉详情：FAB 上显示加载态并禁用重复点击。
+  bool _subscribingToSearch = false;
   late AnimationController _animationController;
   late Animation<Offset> _slideAnimation;
   @override
@@ -103,6 +124,14 @@ class _SearchResultPageState extends State<_SearchResultPage>
         );
 
     searchEvent = widget.searchEvent;
+    // 外部传入的 SearchCubit（搜索页点搜索）也要补上干净输入 extern。
+    final initialCubitState = withSearchInputExtern(
+      context.read<SearchCubit>().state,
+    );
+    if (!identical(initialCubitState, context.read<SearchCubit>().state)) {
+      context.read<SearchCubit>().update(initialCubitState);
+      searchEvent = searchEvent.copyWith(searchStates: initialCubitState);
+    }
     _scrollController.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final keyword = widget.searchEvent.searchStates.searchKeyword.trim();
@@ -176,84 +205,109 @@ class _SearchResultPageState extends State<_SearchResultPage>
               position: _slideAnimation,
               child: ComicCoverObstacle(
                 radius: 18,
-                child: SpeedDial(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    side: BorderSide(color: c.borderStrong),
-                  ),
-                  buttonSize: const Size(56, 56),
-                  childrenButtonSize: const Size(56, 56),
-                  elevation: 3,
-                  backgroundColor: c.surface,
-                  foregroundColor: c.accent,
-                  icon: Icons.menu_rounded,
-                  activeIcon: Icons.close_rounded,
-                  useRotationAnimation: true,
-                  animationDuration: const Duration(milliseconds: 300),
-                  spacing: 12,
-                  spaceBetweenChildren: 8,
-                  children: [
-                    SpeedDialChild(
-                      child: const Icon(Icons.vertical_align_top_rounded),
-                      label: t.searchResult.returnToTop,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      backgroundColor: c.surface,
-                      foregroundColor: c.text,
-                      labelBackgroundColor: c.surface,
-                      labelStyle: TextStyle(fontSize: m.label, color: c.text),
-                      onTap: () {
-                        _scrollController.animateTo(
-                          0,
-                          duration: const Duration(milliseconds: 500),
-                          curve: Curves.easeInOut,
-                        );
-                      },
-                    ),
-                    SpeedDialChild(
-                      child: const Icon(Icons.shortcut_rounded),
-                      label: t.searchResult.jumpToPage,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      backgroundColor: c.surface,
-                      foregroundColor: c.text,
-                      labelBackgroundColor: c.surface,
-                      labelStyle: TextStyle(fontSize: m.label, color: c.text),
-                      onTap: () async {
-                        final int? targetPage = await showNumberInputDialog(
-                          context: context,
-                          title: t.searchResult.jump,
-                          initialValue: searchEvent.page,
-                        );
-
-                        if (targetPage != null && context.mounted) {
-                          context.read<SearchBloc>().add(
-                            searchEvent.copyWith(
-                              page: targetPage,
-                              status: SearchStatus.initial,
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    // 无需插件声明，全插件可用。
-                    if (showSearchBookmark)
-                      SpeedDialChild(
-                        child: const Icon(Icons.bookmark_add_outlined),
-                        label: t.searchResult.bookmarkAdd,
+                // 订阅入口要跟着 SearchSubscriptionCubit 热切换（订阅 / 取消订阅、
+                // 拉详情时的加载态），所以整颗 SpeedDial 一起重建。
+                child:
+                    BlocBuilder<
+                      SearchSubscriptionCubit,
+                      SearchSubscriptionState
+                    >(
+                      builder: (context, subscriptionState) => SpeedDial(
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(18),
+                          side: BorderSide(color: c.borderStrong),
                         ),
+                        buttonSize: const Size(56, 56),
+                        childrenButtonSize: const Size(56, 56),
+                        elevation: 3,
                         backgroundColor: c.surface,
                         foregroundColor: c.accent,
-                        labelBackgroundColor: c.surface,
-                        labelStyle: TextStyle(fontSize: m.label, color: c.text),
-                        onTap: _startBookmarkPick,
+                        icon: Icons.menu_rounded,
+                        activeIcon: Icons.close_rounded,
+                        useRotationAnimation: true,
+                        animationDuration: const Duration(milliseconds: 300),
+                        spacing: 12,
+                        spaceBetweenChildren: 8,
+                        children: [
+                          SpeedDialChild(
+                            child: const Icon(Icons.vertical_align_top_rounded),
+                            label: t.searchResult.returnToTop,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            backgroundColor: c.surface,
+                            foregroundColor: c.text,
+                            labelBackgroundColor: c.surface,
+                            labelStyle: TextStyle(
+                              fontSize: m.label,
+                              color: c.text,
+                            ),
+                            onTap: () {
+                              _scrollController.animateTo(
+                                0,
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeInOut,
+                              );
+                            },
+                          ),
+                          SpeedDialChild(
+                            child: const Icon(Icons.shortcut_rounded),
+                            label: t.searchResult.jumpToPage,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            backgroundColor: c.surface,
+                            foregroundColor: c.text,
+                            labelBackgroundColor: c.surface,
+                            labelStyle: TextStyle(
+                              fontSize: m.label,
+                              color: c.text,
+                            ),
+                            onTap: () async {
+                              final int? targetPage =
+                                  await showNumberInputDialog(
+                                    context: context,
+                                    title: t.searchResult.jump,
+                                    initialValue: searchEvent.page,
+                                  );
+
+                              if (targetPage != null && context.mounted) {
+                                context.read<SearchBloc>().add(
+                                  searchEvent.copyWith(
+                                    page: targetPage,
+                                    status: SearchStatus.initial,
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                          // 搜索订阅：单个图源的结果页才有意义（聚合页没有唯一 source）。
+                          _buildSubscriptionSpeedDialChild(
+                            context,
+                            subscriptionState,
+                            c,
+                            m,
+                          ),
+                          // 无需插件声明，全插件可用。
+                          if (showSearchBookmark)
+                            SpeedDialChild(
+                              child: const Icon(Icons.bookmark_add_outlined),
+                              label: t.searchResult.bookmarkAdd,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              backgroundColor: c.surface,
+                              foregroundColor: c.accent,
+                              labelBackgroundColor: c.surface,
+                              labelStyle: TextStyle(
+                                fontSize: m.label,
+                                color: c.text,
+                              ),
+                              onTap: _startBookmarkPick,
+                            ),
+                        ],
                       ),
-                  ],
-                ),
+                    ),
               ),
             ),
     );
@@ -278,6 +332,7 @@ class _SearchResultPageState extends State<_SearchResultPage>
             if (searchCubit.state != state.searchEvent.searchStates) {
               searchCubit.update(state.searchEvent.searchStates);
             }
+            _maybeSyncSubscriptionBadge(state);
             final pending = _pendingRevealBookmark;
             if (pending != null) {
               _pendingRevealBookmark = null;
@@ -723,6 +778,193 @@ class _SearchResultPageState extends State<_SearchResultPage>
     if (!mounted) return;
     _exitBookmarkPick();
     showSuccessToast(t.searchResult.bookmarkAdded);
+  }
+
+  /// 当前搜索的订阅上下文：图源 + 关键词 + **干净输入** extern + uniqueKey。
+  ///
+  /// 图源为空（如跨图源聚合入口）时返回 null；关键词与筛选都为空也没有可存
+  /// 的东西。extern 必须走 [searchInputExtern]，不能用被响应回填的分页游标。
+  _SearchSubscriptionContext? _subscriptionContext() {
+    final states = context.read<SearchCubit>().state;
+    final source = states.from.trim();
+    if (source.isEmpty) return null;
+    final keyword = states.searchKeyword.trim();
+    final extern = searchInputExtern(states);
+    if (keyword.isEmpty && extern.isEmpty) return null;
+    return (
+      source: source,
+      keyword: keyword,
+      extern: extern,
+      uniqueKey: searchSubscriptionUniqueKey(source, keyword, extern),
+    );
+  }
+
+  bool _isCurrentSearchSubscribed(SearchSubscriptionState state) {
+    final current = _subscriptionContext();
+    if (current == null) return false;
+    final item = state.byKey(current.uniqueKey);
+    return item != null && !item.deleted;
+  }
+
+  /// 订阅 / 取消订阅当前搜索。
+  Future<void> _toggleSubscription() async {
+    final current = _subscriptionContext();
+    if (current == null) {
+      showWarningToast(t.searchSubscription.subscribeNoSource);
+      return;
+    }
+    final subscriptionCubit = context.read<SearchSubscriptionCubit>();
+    final existing = subscriptionCubit.subscriptionFor(current.uniqueKey);
+    if (existing != null) {
+      await subscriptionCubit.removeSubscription(existing);
+      if (mounted) showSuccessToast(t.searchSubscription.deleted);
+      return;
+    }
+
+    // 不在第 1 页时用干净输入重拉一次，保证快照记的是真正的第一本。
+    setState(() => _subscribingToSearch = true);
+    UnifiedComicListItem? first;
+    try {
+      first = await _resolveFirstPageComic(current);
+    } finally {
+      if (mounted) setState(() => _subscribingToSearch = false);
+    }
+    if (!mounted) return;
+    if (first == null) {
+      showWarningToast(t.searchSubscription.subscribeEmptyPage);
+      return;
+    }
+
+    final confirmed = await confirmSearchSubscriptionReminder(context);
+    if (!confirmed || !mounted) return;
+
+    setState(() => _subscribingToSearch = true);
+    int? chapterCount;
+    try {
+      chapterCount = await SearchSubscriptionService.instance.fetchChapterCount(
+        current.source,
+        first.id,
+      );
+    } catch (e, s) {
+      logger.w('搜索订阅详情获取失败', error: e, stackTrace: s);
+    } finally {
+      if (mounted) setState(() => _subscribingToSearch = false);
+    }
+    if (!mounted) return;
+
+    try {
+      await subscriptionCubit.addOrUpdate(
+        source: current.source,
+        keyword: current.keyword,
+        extern: current.extern,
+        firstComicId: first.id,
+        firstComicTitle: first.title,
+        cover: searchSubscriptionCoverOf(first),
+        // 详情失败按 0 话落库：宁可章节数不准，也不能把订阅丢掉。
+        chapterCount: chapterCount ?? 0,
+      );
+      if (!mounted) return;
+      showSuccessToast(t.searchSubscription.subscribeSuccess);
+      if (chapterCount == null) {
+        showWarningToast(t.searchSubscription.subscribeDetailFallback);
+      }
+    } catch (e, s) {
+      logger.e('订阅搜索失败', error: e, stackTrace: s);
+      if (mounted) {
+        showWarningToast(
+          t.searchSubscription.subscribeFailed(error: e.toString()),
+        );
+      }
+    }
+  }
+
+  /// 第 1 页（屏蔽词过滤后）的第一本：已加载就直接用，否则用干净输入重新拉。
+  Future<UnifiedComicListItem?> _resolveFirstPageComic(
+    _SearchSubscriptionContext current,
+  ) async {
+    final searchState = context.read<SearchBloc>().state;
+    if (searchState.status == SearchStatus.success) {
+      for (final item in searchState.comics) {
+        if (item.buildNumber == 1) return item.comic;
+      }
+    }
+    try {
+      final page = await SearchSubscriptionService.instance.fetchFirstPageFor(
+        source: current.source,
+        keyword: current.keyword,
+        extern: current.extern,
+      );
+      return page.isEmpty ? null : page.first;
+    } catch (e, s) {
+      logger.w('订阅前拉取第 1 页失败', error: e, stackTrace: s);
+      return null;
+    }
+  }
+
+  /// 订阅 / 取消订阅的 FAB 子项。
+  SpeedDialChild _buildSubscriptionSpeedDialChild(
+    BuildContext fabContext,
+    SearchSubscriptionState state,
+    CalmColors c,
+    CalmMetrics m,
+  ) {
+    final subscribed = _isCurrentSearchSubscribed(state);
+    return SpeedDialChild(
+      child: _subscribingToSearch
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(
+              subscribed
+                  ? Icons.notifications_active_rounded
+                  : Icons.notifications_none_rounded,
+            ),
+      label: _subscribingToSearch
+          ? t.searchSubscription.subscribeLoadingDetail
+          : subscribed
+          ? t.searchSubscription.unsubscribe
+          : t.searchSubscription.subscribe,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      backgroundColor: c.surface,
+      foregroundColor: subscribed ? c.accent : c.text,
+      labelBackgroundColor: c.surface,
+      labelStyle: TextStyle(fontSize: m.label, color: c.text),
+      onTap: _subscribingToSearch ? null : _toggleSubscription,
+    );
+  }
+
+  /// 进结果页即确认：第 1 页加载成功且过滤后非空时清掉该订阅的红点。
+  void _maybeSyncSubscriptionBadge(SearchState state) {
+    final current = _subscriptionContext();
+    if (current == null) return;
+    if (_syncedSubscriptionKey == current.uniqueKey) return;
+    final subscriptionCubit = context.read<SearchSubscriptionCubit>();
+    if (subscriptionCubit.subscriptionFor(current.uniqueKey) == null) return;
+
+    UnifiedComicListItem? first;
+    for (final item in state.comics) {
+      if (item.buildNumber == 1) {
+        first = item.comic;
+        break;
+      }
+    }
+    if (first == null) return;
+
+    _syncedSubscriptionKey = current.uniqueKey;
+    final firstComic = first;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await subscriptionCubit.syncSubscriptionFromSearchPage(
+          source: current.source,
+          keyword: current.keyword,
+          inputExtern: current.extern,
+          firstFilteredComic: firstComic,
+        );
+      } catch (e, s) {
+        logger.w('清搜索订阅红点失败', error: e, stackTrace: s);
+      }
+    });
   }
 
   void _refresh(SearchStatus status) {

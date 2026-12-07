@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/page/more/widgets/settings.dart';
 import 'package:zephyr/page/setting/global/appearance_setting_page.dart';
 import 'package:zephyr/page/setting/global/content_network_setting_page.dart';
@@ -24,6 +25,13 @@ class _TestComicFollowCubit extends ComicFollowCubit {
   Future<void> loadFromDatabase() async {}
 }
 
+class _TestSearchSubscriptionCubit extends SearchSubscriptionCubit {
+  _TestSearchSubscriptionCubit() : super(loadOnCreate: false);
+
+  @override
+  Future<void> loadFromDatabase() async {}
+}
+
 void main() {
   Future<void> pumpMore(WidgetTester tester, GlobalSettingCubit cubit) async {
     await tester.pumpWidget(
@@ -32,6 +40,9 @@ void main() {
           BlocProvider<GlobalSettingCubit>.value(value: cubit),
           BlocProvider<ComicFollowCubit>(
             create: (_) => _TestComicFollowCubit(),
+          ),
+          BlocProvider<SearchSubscriptionCubit>(
+            create: (_) => _TestSearchSubscriptionCubit(),
           ),
         ],
         child: const MaterialApp(home: Scaffold(body: SettingsWidget())),

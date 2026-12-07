@@ -72,6 +72,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$comicList$zh_CN comicList = Translations$comicList$zh_CN.internal(_root);
 	late final Translations$comicEntry$zh_CN comicEntry = Translations$comicEntry$zh_CN.internal(_root);
 	late final Translations$comicFollow$zh_CN comicFollow = Translations$comicFollow$zh_CN.internal(_root);
+	late final Translations$searchSubscription$zh_CN searchSubscription = Translations$searchSubscription$zh_CN.internal(_root);
 	late final Translations$changelog$zh_CN changelog = Translations$changelog$zh_CN.internal(_root);
 	late final Translations$webview$zh_CN webview = Translations$webview$zh_CN.internal(_root);
 	late final Translations$oldRanking$zh_CN oldRanking = Translations$oldRanking$zh_CN.internal(_root);
@@ -4474,6 +4475,159 @@ class Translations$comicFollow$zh_CN {
 	String updatedComicsMultiple({required Object count}) => '有 ${count} 部漫画更新';
 }
 
+// Path: searchSubscription
+class Translations$searchSubscription$zh_CN {
+	Translations$searchSubscription$zh_CN.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh-CN: '搜索订阅'
+	String get title => '搜索订阅';
+
+	/// zh-CN: '漫画追更'
+	String get comicFollowTab => '漫画追更';
+
+	/// zh-CN: '加载失败：$result'
+	String loadFailed({required Object result}) => '加载失败：${result}';
+
+	/// zh-CN: '暂无搜索订阅'
+	String get empty => '暂无搜索订阅';
+
+	/// zh-CN: '在搜索结果页打开右下角菜单，选择「订阅此搜索」即可加入'
+	String get emptyHint => '在搜索结果页打开右下角菜单，选择「订阅此搜索」即可加入';
+
+	/// zh-CN: '全部'
+	String get all => '全部';
+
+	/// zh-CN: '有更新未读'
+	String get unread => '有更新未读';
+
+	/// zh-CN: '暂无已更新未读订阅'
+	String get noUnread => '暂无已更新未读订阅';
+
+	/// zh-CN: '显示全部'
+	String get showAll => '显示全部';
+
+	/// zh-CN: '最近检测'
+	String get sortRecentCheck => '最近检测';
+
+	/// zh-CN: '最近更新'
+	String get sortRecentUpdate => '最近更新';
+
+	/// zh-CN: '订阅时间'
+	String get sortSubscribed => '订阅时间';
+
+	/// zh-CN: '检测时间：$time'
+	String checkTime({required Object time}) => '检测时间：${time}';
+
+	/// zh-CN: '尚未检测'
+	String get neverChecked => '尚未检测';
+
+	/// zh-CN: '刷新检测'
+	String get refreshHint => '刷新检测';
+
+	/// zh-CN: '已检测，暂无更新'
+	String get checkDone => '已检测，暂无更新';
+
+	/// zh-CN: '全部标为已读'
+	String get markAllReadHint => '全部标为已读';
+
+	/// zh-CN: '已全部标为已读'
+	String get markAllReadDone => '已全部标为已读';
+
+	/// zh-CN: '检测失败，点击重试'
+	String get checkFailedTapRetry => '检测失败，点击重试';
+
+	/// zh-CN: '重试'
+	String get retry => '重试';
+
+	/// zh-CN: '有更新'
+	String get updatedBadge => '有更新';
+
+	/// zh-CN: '更新'
+	String get updateBadge => '更新';
+
+	/// zh-CN: '新增 $count 话'
+	String unreadCountBadge({required Object count}) => '新增 ${count} 话';
+
+	/// zh-CN: '话'
+	String get chapterUnit => '话';
+
+	/// zh-CN: '刚刚检测'
+	String get checkedJustNow => '刚刚检测';
+
+	/// zh-CN: '$minutes 分钟前检测'
+	String checkedMinutesAgo({required Object minutes}) => '${minutes} 分钟前检测';
+
+	/// zh-CN: '$hours 小时前检测'
+	String checkedHoursAgo({required Object hours}) => '${hours} 小时前检测';
+
+	/// zh-CN: '$days 天前检测'
+	String checkedDaysAgo({required Object days}) => '${days} 天前检测';
+
+	/// zh-CN: '删除订阅'
+	String get deleteHint => '删除订阅';
+
+	/// zh-CN: '确定不再订阅「$title」吗？'
+	String deleteConfirm({required Object title}) => '确定不再订阅「${title}」吗？';
+
+	/// zh-CN: '已取消订阅'
+	String get deleted => '已取消订阅';
+
+	/// zh-CN: '订阅此搜索'
+	String get subscribe => '订阅此搜索';
+
+	/// zh-CN: '取消订阅'
+	String get unsubscribe => '取消订阅';
+
+	/// zh-CN: '已订阅此搜索'
+	String get subscribeSuccess => '已订阅此搜索';
+
+	/// zh-CN: '第 1 页没有可订阅的漫画，请先调整筛选条件'
+	String get subscribeEmptyPage => '第 1 页没有可订阅的漫画，请先调整筛选条件';
+
+	/// zh-CN: '当前搜索缺少图源，无法订阅'
+	String get subscribeNoSource => '当前搜索缺少图源，无法订阅';
+
+	/// zh-CN: '订阅失败：$error'
+	String subscribeFailed({required Object error}) => '订阅失败：${error}';
+
+	/// zh-CN: '正在获取章节信息…'
+	String get subscribeLoadingDetail => '正在获取章节信息…';
+
+	/// zh-CN: '章节信息获取失败，已按 0 话订阅'
+	String get subscribeDetailFallback => '章节信息获取失败，已按 0 话订阅';
+
+	/// zh-CN: '订阅前请确认排序'
+	String get sortReminderTitle => '订阅前请确认排序';
+
+	/// zh-CN: '如果该图源支持排序，请先把排序切换为「按时间从新到旧」。否则最新内容不一定排在第 1 页，更新就检测不到。'
+	String get sortReminderBody => '如果该图源支持排序，请先把排序切换为「按时间从新到旧」。否则最新内容不一定排在第 1 页，更新就检测不到。';
+
+	/// zh-CN: '请仔细阅读（$seconds 秒后可确认）'
+	String sortReminderCountdownHint({required Object seconds}) => '请仔细阅读（${seconds} 秒后可确认）';
+
+	/// zh-CN: '$seconds s'
+	String sortReminderCountdownLabel({required Object seconds}) => '${seconds} s';
+
+	/// zh-CN: '搜索订阅更新'
+	String get updateChannelName => '搜索订阅更新';
+
+	/// zh-CN: '搜索订阅检测到新内容时推送'
+	String get updateChannelDesc => '搜索订阅检测到新内容时推送';
+
+	/// zh-CN: '搜索订阅更新'
+	String get updateTitle => '搜索订阅更新';
+
+	/// zh-CN: '有 1 个搜索订阅更新'
+	String get updatedSingle => '有 1 个搜索订阅更新';
+
+	/// zh-CN: '有 $count 个搜索订阅更新'
+	String updatedMultiple({required Object count}) => '有 ${count} 个搜索订阅更新';
+}
+
 // Path: changelog
 class Translations$changelog$zh_CN {
 	Translations$changelog$zh_CN.internal(this._root);
@@ -6400,6 +6554,54 @@ extension on Translations {
 			'comicFollow.updateTitle' => '追更更新',
 			'comicFollow.updatedComicsSingle' => '有 1 部漫画更新',
 			'comicFollow.updatedComicsMultiple' => ({required Object count}) => '有 ${count} 部漫画更新',
+			'searchSubscription.title' => '搜索订阅',
+			'searchSubscription.comicFollowTab' => '漫画追更',
+			'searchSubscription.loadFailed' => ({required Object result}) => '加载失败：${result}',
+			'searchSubscription.empty' => '暂无搜索订阅',
+			'searchSubscription.emptyHint' => '在搜索结果页打开右下角菜单，选择「订阅此搜索」即可加入',
+			'searchSubscription.all' => '全部',
+			'searchSubscription.unread' => '有更新未读',
+			'searchSubscription.noUnread' => '暂无已更新未读订阅',
+			'searchSubscription.showAll' => '显示全部',
+			'searchSubscription.sortRecentCheck' => '最近检测',
+			'searchSubscription.sortRecentUpdate' => '最近更新',
+			'searchSubscription.sortSubscribed' => '订阅时间',
+			'searchSubscription.checkTime' => ({required Object time}) => '检测时间：${time}',
+			'searchSubscription.neverChecked' => '尚未检测',
+			'searchSubscription.refreshHint' => '刷新检测',
+			'searchSubscription.checkDone' => '已检测，暂无更新',
+			'searchSubscription.markAllReadHint' => '全部标为已读',
+			'searchSubscription.markAllReadDone' => '已全部标为已读',
+			'searchSubscription.checkFailedTapRetry' => '检测失败，点击重试',
+			'searchSubscription.retry' => '重试',
+			'searchSubscription.updatedBadge' => '有更新',
+			'searchSubscription.updateBadge' => '更新',
+			'searchSubscription.unreadCountBadge' => ({required Object count}) => '新增 ${count} 话',
+			'searchSubscription.chapterUnit' => '话',
+			'searchSubscription.checkedJustNow' => '刚刚检测',
+			'searchSubscription.checkedMinutesAgo' => ({required Object minutes}) => '${minutes} 分钟前检测',
+			'searchSubscription.checkedHoursAgo' => ({required Object hours}) => '${hours} 小时前检测',
+			'searchSubscription.checkedDaysAgo' => ({required Object days}) => '${days} 天前检测',
+			'searchSubscription.deleteHint' => '删除订阅',
+			'searchSubscription.deleteConfirm' => ({required Object title}) => '确定不再订阅「${title}」吗？',
+			'searchSubscription.deleted' => '已取消订阅',
+			'searchSubscription.subscribe' => '订阅此搜索',
+			'searchSubscription.unsubscribe' => '取消订阅',
+			'searchSubscription.subscribeSuccess' => '已订阅此搜索',
+			'searchSubscription.subscribeEmptyPage' => '第 1 页没有可订阅的漫画，请先调整筛选条件',
+			'searchSubscription.subscribeNoSource' => '当前搜索缺少图源，无法订阅',
+			'searchSubscription.subscribeFailed' => ({required Object error}) => '订阅失败：${error}',
+			'searchSubscription.subscribeLoadingDetail' => '正在获取章节信息…',
+			'searchSubscription.subscribeDetailFallback' => '章节信息获取失败，已按 0 话订阅',
+			'searchSubscription.sortReminderTitle' => '订阅前请确认排序',
+			'searchSubscription.sortReminderBody' => '如果该图源支持排序，请先把排序切换为「按时间从新到旧」。否则最新内容不一定排在第 1 页，更新就检测不到。',
+			'searchSubscription.sortReminderCountdownHint' => ({required Object seconds}) => '请仔细阅读（${seconds} 秒后可确认）',
+			'searchSubscription.sortReminderCountdownLabel' => ({required Object seconds}) => '${seconds} s',
+			'searchSubscription.updateChannelName' => '搜索订阅更新',
+			'searchSubscription.updateChannelDesc' => '搜索订阅检测到新内容时推送',
+			'searchSubscription.updateTitle' => '搜索订阅更新',
+			'searchSubscription.updatedSingle' => '有 1 个搜索订阅更新',
+			'searchSubscription.updatedMultiple' => ({required Object count}) => '有 ${count} 个搜索订阅更新',
 			'changelog.title' => '更新日志',
 			'changelog.loadFailed' => '加载失败',
 			'changelog.loadFailedWithError' => ({required Object error}) => '加载失败: ${error}',
@@ -6505,6 +6707,8 @@ extension on Translations {
 			'download.noDownloadableChapters' => '没有可下载的章节',
 			'download.downloadNotAllowed' => '该漫画不支持下载',
 			'download.orderAscending' => '正序',
+			_ => null,
+		} ?? switch (path) {
 			'download.orderDescending' => '倒序',
 			'download.chapterDownloading' => '下载中',
 			'download.chapterQueued' => '排队中',

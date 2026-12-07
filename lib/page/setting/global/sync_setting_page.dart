@@ -11,6 +11,7 @@ import 'package:zephyr/network/server/server_session.dart';
 import 'package:zephyr/network/sync/comic_sync_core.dart';
 import 'package:zephyr/network/sync/sync_service.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/setting/global/widgets.dart';
 import 'package:zephyr/util/event/event.dart';
@@ -78,12 +79,18 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
   Future<void> _refreshAfterServerSync() async {
     if (!mounted) return;
     final comicFollowCubit = context.read<ComicFollowCubit>();
+    final searchSubscriptionCubit = context.read<SearchSubscriptionCubit>();
     final pluginRegistryCubit = context.read<PluginRegistryCubit>();
     final globalSettingCubit = context.read<GlobalSettingCubit>();
     try {
       await comicFollowCubit.loadFromDatabase();
     } catch (e, s) {
       logger.w('刷新追更列表失败', error: e, stackTrace: s);
+    }
+    try {
+      await searchSubscriptionCubit.loadFromDatabase();
+    } catch (e, s) {
+      logger.w('刷新搜索订阅列表失败', error: e, stackTrace: s);
     }
     try {
       await pluginRegistryCubit.refresh();
@@ -336,6 +343,7 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
           state: cubit.state,
           globalSettingCubit: cubit,
           comicFollowCubit: context.read<ComicFollowCubit>(),
+          searchSubscriptionCubit: context.read<SearchSubscriptionCubit>(),
         );
       } on SyncDecryptionException {
         final confirmed = await _confirmOverwriteCloud();
@@ -346,6 +354,7 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
           state: cubit.state,
           globalSettingCubit: cubit,
           comicFollowCubit: context.read<ComicFollowCubit>(),
+          searchSubscriptionCubit: context.read<SearchSubscriptionCubit>(),
           forceOverwrite: true,
         );
       }
@@ -403,6 +412,7 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
         state: cubit.state,
         globalSettingCubit: cubit,
         comicFollowCubit: context.read<ComicFollowCubit>(),
+        searchSubscriptionCubit: context.read<SearchSubscriptionCubit>(),
       );
       if (mounted) showSuccessToast(t.settings.manualDownloadSuccess);
     } catch (e, s) {

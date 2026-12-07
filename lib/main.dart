@@ -43,6 +43,7 @@ import 'package:zephyr/database/database.dart';
 import 'package:zephyr/database/database_errors.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/platform/desktop/desktop_window.dart';
 import 'package:zephyr/platform/desktop/system_tray.dart';
 import 'package:zephyr/platform/desktop/window_logic.dart';
@@ -311,6 +312,7 @@ Future<void> _runNativeClient(List<String> args) async {
       final (globalSettingCubit, pluginRegistryCubit) = await _initServices();
 
       final comicFollowCubit = ComicFollowCubit();
+      final searchSubscriptionCubit = SearchSubscriptionCubit();
       final comicReadPreferenceCubit = ComicReadPreferenceCubit();
       final favoriteKeysCubit = FavoriteKeysCubit();
 
@@ -321,6 +323,7 @@ Future<void> _runNativeClient(List<String> args) async {
             BlocProvider.value(value: globalSettingCubit),
             BlocProvider.value(value: pluginRegistryCubit),
             BlocProvider.value(value: comicFollowCubit),
+            BlocProvider.value(value: searchSubscriptionCubit),
             BlocProvider.value(value: comicReadPreferenceCubit),
             BlocProvider.value(value: favoriteKeysCubit),
             BlocProvider.value(value: LocalPreferenceCubit.instance),
@@ -388,6 +391,7 @@ Future<void> _runNativeClient(List<String> args) async {
           final (globalSettingCubit, pluginRegistryCubit) =
               await _initServices();
           final comicFollowCubit = ComicFollowCubit();
+          final searchSubscriptionCubit = SearchSubscriptionCubit();
           final comicReadPreferenceCubit = ComicReadPreferenceCubit();
           final favoriteKeysCubit = FavoriteKeysCubit();
 
@@ -401,6 +405,7 @@ Future<void> _runNativeClient(List<String> args) async {
                   BlocProvider.value(value: globalSettingCubit),
                   BlocProvider.value(value: pluginRegistryCubit),
                   BlocProvider.value(value: comicFollowCubit),
+                  BlocProvider.value(value: searchSubscriptionCubit),
                   BlocProvider.value(value: comicReadPreferenceCubit),
                   BlocProvider.value(value: favoriteKeysCubit),
                   BlocProvider.value(value: LocalPreferenceCubit.instance),
@@ -508,6 +513,7 @@ Future<void> _startWebClient() async {
     final (globalSettingCubit, pluginRegistryCubit) = await _initWebServices();
 
     final comicFollowCubit = ComicFollowCubit();
+    final searchSubscriptionCubit = SearchSubscriptionCubit();
     final comicReadPreferenceCubit = ComicReadPreferenceCubit();
     final favoriteKeysCubit = FavoriteKeysCubit();
 
@@ -518,6 +524,7 @@ Future<void> _startWebClient() async {
           BlocProvider.value(value: globalSettingCubit),
           BlocProvider.value(value: pluginRegistryCubit),
           BlocProvider.value(value: comicFollowCubit),
+          BlocProvider.value(value: searchSubscriptionCubit),
           BlocProvider.value(value: comicReadPreferenceCubit),
           BlocProvider.value(value: favoriteKeysCubit),
           BlocProvider.value(value: LocalPreferenceCubit.instance),
