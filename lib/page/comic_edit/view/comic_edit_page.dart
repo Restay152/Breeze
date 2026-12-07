@@ -349,7 +349,7 @@ class _BasicInfoTab extends StatelessWidget {
       children: [
         _BasicInfoSection(state: state, titleController: titleController),
       ],
-    );
+    ).withWindowsWheel();
   }
 }
 
@@ -1465,7 +1465,7 @@ class _ChapterPickerList extends StatelessWidget {
               onTap: () => onPick(comicEditChapterId(entry.value)),
             ),
         ],
-      ),
+      ).withWindowsWheel(),
     );
   }
 }
@@ -1732,7 +1732,7 @@ class _CoverImagePickerBodyState extends State<_CoverImagePickerBody> {
                           ),
                         );
                       },
-                    );
+                    ).withWindowsWheel();
                   },
                 ),
         ),

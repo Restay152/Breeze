@@ -51,12 +51,17 @@ class _WindowsScrollPosition extends ScrollPositionWithSingleContext {
   @override
   void pointerScroll(double delta) {
     if (delta == 0 ||
-        WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) {
+        WidgetsBinding
+            .instance
+            .platformDispatcher
+            .accessibilityFeatures
+            .disableAnimations) {
       _wheelActivity = null;
       super.pointerScroll(delta);
       return;
     }
-    final continuing = _wheelActivity != null &&
+    final continuing =
+        _wheelActivity != null &&
         identical(_wheelActivity, activity) &&
         (_target - pixels).sign == delta.sign;
     final next = (continuing ? _target : pixels) + delta;
@@ -75,7 +80,8 @@ class _WindowsScrollPosition extends ScrollPositionWithSingleContext {
       duration: const Duration(milliseconds: 150),
       curve: Curves.easeOutCubic,
     );
-    _wheelActivity = activity;
+    final current = activity;
+    _wheelActivity = current != null && current.isScrolling ? current : null;
   }
 
   @override
@@ -85,8 +91,9 @@ class _WindowsScrollPosition extends ScrollPositionWithSingleContext {
   }
 }
 
-/// Give each implicit list its own primary controller, including lists in
-/// adjacent tabs. Other platforms retain their inherited controller as usual.
+/// Give an implicit scrollable its own primary controller on Windows so sibling
+/// or tabbed scrollables never share a single [PrimaryScrollController]. Other
+/// platforms retain their inherited controller as usual.
 extension WindowsWheelList on Widget {
   Widget withWindowsWheel() => defaultTargetPlatform == TargetPlatform.windows
       ? _WindowsWheelList(child: this)

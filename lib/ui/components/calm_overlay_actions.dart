@@ -756,7 +756,7 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
   /// 边缘渐隐宽度：够看出「还有内容」，又不至于吃掉按钮。
   static const double _edgeFadeExtent = 16;
 
-  final ScrollController _controller = ScrollController();
+  final ScrollController _controller = CalmScrollController();
   bool _canScrollBack = false;
   bool _canScrollForward = false;
 
@@ -818,7 +818,7 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
       position.maxScrollExtent,
     );
     if (next == position.pixels) return;
-    _controller.jumpTo(next.toDouble());
+    position.pointerScroll(delta);
     _syncScrollAffordances();
   }
 

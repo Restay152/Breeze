@@ -459,7 +459,7 @@ class _LoginPageState extends State<LoginPage> {
                 onPrimary: _loadLoginScheme,
               ),
             ),
-          ),
+          ).withWindowsWheel(),
         ),
       );
     }
@@ -502,7 +502,7 @@ class _LoginPageState extends State<LoginPage> {
             ],
           ),
         ),
-      ),
+      ).withWindowsWheel(),
     );
   }
 

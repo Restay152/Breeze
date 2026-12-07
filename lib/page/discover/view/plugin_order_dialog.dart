@@ -65,7 +65,7 @@ class _PluginOrderDialogState extends State<PluginOrderDialog> {
                   _plugins.insert(newIndex, plugin);
                 });
               },
-            ),
+            ).withWindowsWheel(),
           ),
           const SizedBox(height: 10),
           Wrap(

@@ -59,7 +59,7 @@ class PluginSettingsContent extends StatelessWidget {
         if (state.detailSupported) _buildDetailSection(context),
         _buildManagementSection(context),
       ]),
-    );
+    ).withWindowsWheel();
   }
 
   /// 用轻量间距串起各分组（分组头本身已带上下留白）。
@@ -589,7 +589,7 @@ class PluginSettingsContent extends StatelessWidget {
                 ),
               );
             },
-          ),
+          ).withWindowsWheel(),
         );
       },
     );

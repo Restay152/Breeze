@@ -62,7 +62,7 @@ Future<Set<String>?> showMultiChoiceListDialog(
                 },
               );
             },
-          ),
+          ).withWindowsWheel(),
         );
       },
     ),

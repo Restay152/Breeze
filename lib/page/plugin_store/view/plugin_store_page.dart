@@ -87,7 +87,7 @@ class _PluginStorePageContentState extends State<PluginStorePageContent> {
               const SizedBox(height: 18),
               _buildCloudPluginsSection(state),
             ],
-          ),
+          ).withWindowsWheel(),
         );
       },
     );

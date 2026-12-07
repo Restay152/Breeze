@@ -121,7 +121,7 @@ class _PluginPagedComicListBodyState extends State<_PluginPagedComicListBody>
                     child: Center(child: CalmLoading(size: 22)),
                   ),
                 ],
-              );
+              ).withWindowsWheel();
             case PluginPagedComicListStatus.failure:
               return CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -138,7 +138,7 @@ class _PluginPagedComicListBodyState extends State<_PluginPagedComicListBody>
                     ),
                   ),
                 ],
-              );
+              ).withWindowsWheel();
             case PluginPagedComicListStatus.loadingMore:
             case PluginPagedComicListStatus.loadingMoreFailure:
             case PluginPagedComicListStatus.success:
@@ -171,7 +171,7 @@ class _PluginPagedComicListBodyState extends State<_PluginPagedComicListBody>
             ),
           ),
         ],
-      );
+      ).withWindowsWheel();
     }
 
     final list = mapToUnifiedComicSimplifyEntryInfoList(state.list);

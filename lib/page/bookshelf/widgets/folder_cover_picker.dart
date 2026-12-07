@@ -100,7 +100,10 @@ Future<FolderCoverChoice?> showFolderCoverPicker(
                         .pop(FolderCoverChoice.comic(candidate.comicUniqueKey)),
                   ),
             ];
-            return ListView(padding: EdgeInsets.zero, children: rows);
+            return ListView(
+              padding: EdgeInsets.zero,
+              children: rows,
+            ).withWindowsWheel();
           },
         ),
       );

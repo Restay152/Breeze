@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/ui/components/calm_button.dart';
-import 'package:zephyr/ui/components/calm_scroll.dart';
 import 'package:zephyr/ui/components/calm_chips.dart';
 import 'package:zephyr/ui/theme/calm_theme.dart';
 
@@ -231,7 +230,7 @@ class CalmPageScaffold extends StatelessWidget {
               onBack: onBack,
               actions: actions,
             ),
-            Expanded(child: content.withWindowsWheel()),
+            Expanded(child: content),
           ],
         ),
       ),

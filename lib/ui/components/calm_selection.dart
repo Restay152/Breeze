@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/ui/components/calm_button.dart';
 import 'package:zephyr/ui/components/calm_feedback.dart';
+import 'package:zephyr/ui/components/calm_scroll.dart';
 import 'package:zephyr/ui/theme/calm_theme.dart';
 
 /// 封面与图片网格共用的多选标记，保留节点才能在退出选择时反向播放。
@@ -515,7 +516,7 @@ Future<Set<T>?> showCalmMultiChoiceDialog<T>(
                     },
                   );
                 },
-              ),
+              ).withWindowsWheel(),
             ),
           ],
         );

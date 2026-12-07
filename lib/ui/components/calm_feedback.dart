@@ -992,9 +992,9 @@ class CalmDialogSurface extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
               child: DefaultTextStyle.merge(
                 style: TextStyle(fontSize: m.body, color: c.text, height: 1.45),
-                child: body.withWindowsWheel(),
+                child: body,
               ),
-            ),
+            ).withWindowsWheel(),
           ),
           if (actions.isNotEmpty)
             Container(
@@ -1093,7 +1093,7 @@ Future<T?> showCalmPanelDialog<T>({
       modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: builder(ctx, isPhone).withWindowsWheel(),
+        child: builder(ctx, isPhone),
       ),
     );
   } else {
@@ -1108,7 +1108,7 @@ Future<T?> showCalmPanelDialog<T>({
         insetPadding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
-          child: builder(ctx, isPhone).withWindowsWheel(),
+          child: builder(ctx, isPhone),
         ),
       ),
     );
@@ -1200,7 +1200,7 @@ Future<T?> showCalmSheet<T>(
                         color: ctx.calm.text,
                         height: 1.45,
                       ),
-                      child: builder(ctx).withWindowsWheel(),
+                      child: builder(ctx),
                     ),
                   ).withWindowsWheel(),
                 ),

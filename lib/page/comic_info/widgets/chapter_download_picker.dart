@@ -583,7 +583,7 @@ class _ChapterDownloadPickerState extends State<_ChapterDownloadPicker> {
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
           itemCount: entries.length,
           itemBuilder: (context, index) => entries[index],
-        );
+        ).withWindowsWheel();
       },
     );
   }

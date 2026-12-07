@@ -312,7 +312,7 @@ class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
                           );
                         }),
                       ),
-              ),
+              ).withWindowsWheel(),
             ),
             const SizedBox(height: 14),
             Row(

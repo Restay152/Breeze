@@ -62,7 +62,7 @@ class PluginComicGridSliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomScrollView(
+    final view = CustomScrollView(
       controller: controller,
       physics: physics,
       shrinkWrap: shrinkWrap,
@@ -119,5 +119,6 @@ class PluginComicGridSliver extends StatelessWidget {
           ),
       ],
     );
+    return controller == null ? view.withWindowsWheel() : view;
   }
 }

@@ -208,7 +208,7 @@ class _ChangelogPageState extends State<ChangelogPage> {
               },
             ),
           ),
-        ),
+        ).withWindowsWheel(),
       );
     }
 
@@ -228,7 +228,7 @@ class _ChangelogPageState extends State<ChangelogPage> {
               ),
             ),
           ],
-        ),
+        ).withWindowsWheel(),
       );
     }
 
