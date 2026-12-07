@@ -1,0 +1,588 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/type/enum.dart';
+import 'package:zephyr/ui/ui.dart';
+import 'package:zephyr/widgets/comic_cover_transition.dart';
+import 'package:zephyr/widgets/comic_simplify_entry/cover.dart';
+
+/// 飞行卡片会把自己的封面前景再叠一层：
+/// 源卡片始终只有一份，飞行期间会多出一份，用来判断飞行卡片是否在场。
+const _foregroundKey = ValueKey('test_cover_foreground');
+
+const _cardKey = ValueKey('test_source_cover');
+
+const _detailCoverKey = ValueKey('test_detail_cover');
+
+/// 把点击时生成的转场对象带出页面，便于断言吊销状态。
+class _FlightHolder {
+  ComicCoverFlight? value;
+}
+
+Widget _app({required Widget home, List<NavigatorObserver>? observers}) {
+  return MaterialApp(
+    theme: CalmTheme.build(brightness: Brightness.light),
+    navigatorObservers: observers ?? [ComicCoverFlightObserver()],
+    home: home,
+  );
+}
+
+Widget _action(String label, void Function(BuildContext context) onPressed) {
+  return Builder(
+    builder: (context) => TextButton(
+      onPressed: () => onPressed(context),
+      child: Text(label),
+    ),
+  );
+}
+
+Widget _popAction(String label) =>
+    _action(label, (context) => Navigator.of(context).pop());
+
+/// 飞行卡片绘制次数：源卡片自带一份前景，飞行时再多一份。
+int _foregroundCopies(WidgetTester tester) =>
+    find.byKey(_foregroundKey, skipOffstage: false).evaluate().length;
+
+/// 源卡片外层显隐：飞行期间隐藏，返程结束后恢复。
+double _sourceOpacity(WidgetTester tester) {
+  final finder = find.descendant(
+    of: find.byKey(_cardKey, skipOffstage: false),
+    matching: find.byType(Opacity, skipOffstage: false),
+  );
+  return tester.widgetList<Opacity>(finder).first.opacity;
+}
+
+/// 详情封面显隐：0 表示封面正由飞行卡片绘制，1 表示走普通页面退场。
+double _detailCoverOpacity(WidgetTester tester) {
+  final finder = find
+      .ancestor(
+        of: find.byKey(_detailCoverKey, skipOffstage: false),
+        matching: find.byType(Opacity, skipOffstage: false),
+      )
+      .first;
+  return tester.widget<Opacity>(finder).opacity;
+}
+
+/// 卡片所在的列表页：一张真实封面的卡片，点击时按线上路径生成转场。
+class _ListPage extends StatelessWidget {
+  const _ListPage({
+    required this.holder,
+    this.topPadding = 0,
+    this.detailActions = const [],
+  });
+
+  final _FlightHolder holder;
+
+  /// 把卡片推到首屏之外，用于验证离屏 anchor 兜底。
+  final double topPadding;
+  final List<Widget> detailActions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.only(top: topPadding),
+          child: Center(
+            child: Builder(
+              builder: (cardContext) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: () {
+                      final flight = holder.value = CoverWidget.flightFrom(
+                        cardContext,
+                        title: '测试漫画',
+                      );
+                      Navigator.of(cardContext).push<void>(
+                        MaterialPageRoute(
+                          settings: const RouteSettings(name: 'ComicInfoRoute'),
+                          builder: (_) =>
+                              _DetailPage(flight: flight, actions: detailActions),
+                        ),
+                      );
+                    },
+                    child: const CoverWidget(
+                      key: _cardKey,
+                      fileServer: 'https://example.com',
+                      path: '/cover.jpg',
+                      id: 'comic_1',
+                      pictureType: PictureType.cover,
+                      from: 'test',
+                      width: 120,
+                      height: 160,
+                      foreground: KeyedSubtree(
+                        key: _foregroundKey,
+                        child: SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 详情页：封面走 flight.destination，整体由 ComicCoverTransition 承包转场。
+class _DetailPage extends StatelessWidget {
+  const _DetailPage({required this.flight, this.actions = const []});
+
+  final ComicCoverFlight flight;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return ComicCoverTransition(
+      flight: flight,
+      child: Scaffold(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            flight.destination(
+              context,
+              const SizedBox(
+                key: _detailCoverKey,
+                width: 120,
+                height: 160,
+                child: ColoredBox(color: Color(0xFF335577)),
+              ),
+            ),
+            ...actions,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 深一层业务页面，用于验证压栈后返程飞行立刻失效。
+class _DeepPage extends StatelessWidget {
+  const _DeepPage({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(child: Text(label)),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Icon(Icons.close),
+      ),
+    );
+  }
+}
+
+void main() {
+  testWidgets('普通进出详情页时封面飞回原卡片', (tester) async {
+    final holder = _FlightHolder();
+    await tester.pumpWidget(
+      _app(
+        home: _ListPage(
+          holder: holder,
+          detailActions: [_popAction('pop_detail')],
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(_sourceOpacity(tester), 1);
+    final baseline = _foregroundCopies(tester);
+    expect(baseline, 1);
+
+    await tester.tap(find.byKey(_cardKey));
+    await tester.pumpAndSettle();
+
+    final flight = holder.value!;
+    expect(flight.sourceRoute, isNotNull);
+    expect(flight.returnInvalidated, isFalse);
+    // 入场动画结束后飞行卡片收起，源卡片在详情页期间保持隐藏。
+    expect(_foregroundCopies(tester), baseline);
+    expect(_sourceOpacity(tester), 0);
+
+    await tester.tap(find.text('pop_detail'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    // 正常退栈：飞行卡片在场，详情封面交给飞行卡片绘制。
+    expect(flight.returnInvalidated, isFalse);
+    expect(_foregroundCopies(tester), baseline + 1);
+    expect(_detailCoverOpacity(tester), 0);
+    expect(_sourceOpacity(tester), 0);
+
+    await tester.pumpAndSettle();
+    expect(flight.returnInvalidated, isFalse);
+    expect(_sourceOpacity(tester), 1);
+    expect(_foregroundCopies(tester), baseline);
+  });
+
+  testWidgets('未注册观测器时进出详情页仍不抛错', (tester) async {
+    final holder = _FlightHolder();
+    await tester.pumpWidget(
+      _app(
+        home: _ListPage(
+          holder: holder,
+          detailActions: [_popAction('pop_detail')],
+        ),
+        observers: const <NavigatorObserver>[],
+      ),
+    );
+    await tester.pump();
+    final baseline = _foregroundCopies(tester);
+
+    await tester.tap(find.byKey(_cardKey));
+    await tester.pumpAndSettle();
+    final flight = holder.value!;
+    expect(flight.returnInvalidated, isFalse);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('pop_detail'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    // 没有观测器时退回按坐标推演的旧路径：返程照常飞回。
+    expect(_foregroundCopies(tester), baseline + 1);
+
+    await tester.pumpAndSettle();
+    expect(_sourceOpacity(tester), 1);
+  });
+
+  testWidgets('详情页内弹窗与封面大图不影响返程飞行', (tester) async {
+    final holder = _FlightHolder();
+    await tester.pumpWidget(
+      _app(
+        home: _ListPage(
+          holder: holder,
+          detailActions: [
+            _action(
+              'open_dialog',
+              (context) => showDialog<void>(
+                context: context,
+                builder: (_) => const AlertDialog(title: Text('弹窗')),
+              ),
+            ),
+            _action(
+              'open_image',
+              (context) => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: 'FullRouteImageRoute'),
+                  builder: (_) => const _DeepPage(label: 'image_preview'),
+                ),
+              ),
+            ),
+            _popAction('pop_detail'),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    final baseline = _foregroundCopies(tester);
+
+    await tester.tap(find.byKey(_cardKey));
+    await tester.pumpAndSettle();
+    final flight = holder.value!;
+
+    await tester.tap(find.text('open_dialog'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(flight.returnInvalidated, isFalse);
+
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(flight.returnInvalidated, isFalse);
+
+    // 封面大图是放行的预览页，看完关掉还能飞回列表。
+    await tester.tap(find.text('open_image'));
+    await tester.pumpAndSettle();
+    expect(find.text('image_preview'), findsOneWidget);
+    expect(flight.returnInvalidated, isFalse);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(flight.returnInvalidated, isFalse);
+
+    await tester.tap(find.text('pop_detail'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(_foregroundCopies(tester), baseline + 1);
+    expect(_detailCoverOpacity(tester), 0);
+  });
+
+  testWidgets('详情页压入业务页面后立即吊销返程飞行', (tester) async {
+    final holder = _FlightHolder();
+    await tester.pumpWidget(
+      _app(
+        home: _ListPage(
+          holder: holder,
+          detailActions: [
+            _action(
+              'open_read',
+              (context) => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: 'ComicReadRoute'),
+                  builder: (_) => const _DeepPage(label: 'reader'),
+                ),
+              ),
+            ),
+            _popAction('pop_detail'),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    final baseline = _foregroundCopies(tester);
+
+    await tester.tap(find.byKey(_cardKey));
+    await tester.pumpAndSettle();
+    final flight = holder.value!;
+    expect(flight.returnInvalidated, isFalse);
+    expect(_sourceOpacity(tester), 0);
+
+    await tester.tap(find.text('open_read'));
+    await tester.pump();
+    await tester.pump();
+
+    // 深层页面压入的当帧就吊销返程，源卡片立刻恢复可见。
+    expect(flight.returnInvalidated, isTrue);
+    expect(flight.sourceBounds?.call(), isNull);
+    expect(_sourceOpacity(tester), 1);
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    // 回到详情页后封面已不再让位，退回列表只剩普通退场动画。
+    expect(_detailCoverOpacity(tester), 1);
+    await tester.tap(find.text('pop_detail'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(_foregroundCopies(tester), baseline);
+    expect(_detailCoverOpacity(tester), 1);
+
+    await tester.pumpAndSettle();
+    expect(_sourceOpacity(tester), 1);
+  });
+
+  testWidgets('popUntil 跨层退栈时不再飞回被摘除的来源页', (tester) async {
+    final holder = _FlightHolder();
+    await tester.pumpWidget(
+      _app(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: 'SearchResultRoute'),
+                    builder: (_) => _ListPage(
+                      holder: holder,
+                      detailActions: [
+                        _action(
+                          'pop_to_root',
+                          (context) =>
+                              Navigator.of(context).popUntil((r) => r.isFirst),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                child: const Text('open_search'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('open_search'));
+    await tester.pumpAndSettle();
+    final baseline = _foregroundCopies(tester);
+
+    await tester.tap(find.byKey(_cardKey));
+    await tester.pumpAndSettle();
+    final flight = holder.value!;
+    expect(flight.sourceRoute, isNotNull);
+    expect(flight.returnInvalidated, isFalse);
+
+    await tester.tap(find.text('pop_to_root'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    // 中间层被一次摘掉：返程吊销，详情封面保持可见，不再飞回。
+    expect(flight.returnInvalidated, isTrue);
+    expect(_detailCoverOpacity(tester), 1);
+    expect(_foregroundCopies(tester), baseline);
+
+    await tester.pumpAndSettle();
+    expect(find.text('open_search'), findsOneWidget);
+  });
+
+  testWidgets('来源路由失效后即使有离屏 anchor 也不返回坐标', (tester) async {
+    final holder = _FlightHolder();
+    await tester.pumpWidget(
+      _app(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: 'SearchResultRoute'),
+                    builder: (_) => _ListPage(holder: holder, topPadding: 900),
+                  ),
+                ),
+                child: const Text('open_search'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('open_search'));
+    await tester.pumpAndSettle();
+
+    // 卡片被推到首屏之外：有起点，但没有实际测量值可用。
+    final scope = tester.element(
+      find
+          .ancestor(
+            of: find.byKey(_cardKey, skipOffstage: false),
+            matching: find.byType(Builder, skipOffstage: false),
+          )
+          .first,
+    );
+    final flight = holder.value = CoverWidget.flightFrom(scope, title: '离屏卡片');
+    expect(flight.canFly, isTrue);
+    expect(flight.sourceRoute, isNotNull);
+    expect(flight.sourceBounds?.call(), isNotNull);
+
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    // 来源页已经不在栈里：即便锚点还能推算，也不再返回目标坐标。
+    expect(flight.sourceRoute!.isActive, isFalse);
+    expect(flight.sourceBounds?.call(), isNull);
+  });
+
+  testWidgets('来源路由被移除时立即吊销返程飞行', (tester) async {
+    final holder = _FlightHolder();
+    await tester.pumpWidget(
+      _app(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    settings: const RouteSettings(name: 'SearchResultRoute'),
+                    builder: (_) => _ListPage(
+                      holder: holder,
+                      detailActions: [
+                        _action(
+                          'remove_source',
+                          (context) => Navigator.of(context)
+                              .removeRoute(holder.value!.sourceRoute!),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                child: const Text('open_search'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('open_search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(_cardKey));
+    await tester.pumpAndSettle();
+
+    final flight = holder.value!;
+    expect(flight.returnInvalidated, isFalse);
+
+    await tester.tap(find.text('remove_source'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(flight.returnInvalidated, isTrue);
+    expect(flight.sourceBounds?.call(), isNull);
+  });
+
+  testWidgets('吊销返程后即便仍能推算出坐标也不再绘制飞行卡片', (tester) async {
+    // 手工坐标的转场：sourceBounds 始终有值，用来单独验证吊销后的收尾逻辑。
+    const bounds = Rect.fromLTWH(40, 40, 120, 160);
+    late ModalRoute<dynamic> homeRoute;
+    late ComicCoverFlight flight;
+
+    await tester.pumpWidget(
+      _app(
+        home: Builder(
+          builder: (context) {
+            homeRoute = ModalRoute.of(context)!;
+            return Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () {
+                    flight = ComicCoverFlight(
+                      title: '手动坐标',
+                      start: bounds,
+                      sourceRoute: homeRoute,
+                      sourceBounds: () => bounds,
+                      foreground: const KeyedSubtree(
+                        key: _foregroundKey,
+                        child: SizedBox.expand(),
+                      ),
+                    );
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        settings: const RouteSettings(name: 'ComicInfoRoute'),
+                        builder: (_) => _DetailPage(
+                          flight: flight,
+                          actions: [_popAction('pop_detail')],
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('open_detail'),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // 对照组：返程有效时飞行卡片照常绘制，详情封面让位。
+    await tester.tap(find.text('open_detail'));
+    await tester.pumpAndSettle();
+    expect(flight.returnInvalidated, isFalse);
+    expect(_foregroundCopies(tester), 0);
+
+    await tester.tap(find.text('pop_detail'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(_foregroundCopies(tester), 1);
+    expect(_detailCoverOpacity(tester), 0);
+    await tester.pumpAndSettle();
+
+    // 吊销后：坐标照旧能算，但不再绘制飞行卡片，封面交给普通退场动画。
+    await tester.tap(find.text('open_detail'));
+    await tester.pumpAndSettle();
+    expect(flight.returnInvalidated, isFalse);
+    flight.invalidateReturn();
+    expect(flight.returnInvalidated, isTrue);
+
+    await tester.tap(find.text('pop_detail'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(flight.sourceBounds?.call(), isNotNull);
+    expect(_foregroundCopies(tester), 0);
+    expect(_detailCoverOpacity(tester), 1);
+  });
+}

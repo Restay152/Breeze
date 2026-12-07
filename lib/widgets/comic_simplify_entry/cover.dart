@@ -62,11 +62,15 @@ class CoverWidget extends StatefulWidget {
         final picture = state._pictureInfo;
         final ref = WeakReference(state);
         final label = title.isEmpty ? state.widget.title ?? '' : title;
-        result = ComicCoverFlight(
+        // 记录来源路由：返程飞行只在它仍然紧贴详情页下方时才成立。
+        final sourceRoute = ModalRoute.of(card);
+        late final ComicCoverFlight flight;
+        flight = ComicCoverFlight(
           title: label,
           image: image,
           pendingImage: image == null ? state._awaitThumbnail() : null,
           start: start,
+          sourceRoute: sourceRoute,
           radius: state._radius,
           sourceShadows: state._shadows,
           foreground: state.widget.foreground == null
@@ -74,8 +78,15 @@ class CoverWidget extends StatefulWidget {
               : InheritedTheme.captureAll(element, state.widget.foreground!),
           sourceViewport: viewport,
           sourceObstacles: ComicCoverObstacle.visibleBounds(element),
-          onDepart: (route) => ref.target?._hideThumbnail(route, picture),
+          onDepart: (route) =>
+              ref.target?._hideThumbnail(route, picture, flight),
+          onReturnInvalidated: () => ref.target?._revealThumbnail(flight),
           sourceBounds: () {
+            // 来源页已经不在栈里、或返程被吊销时不再给出目标位置：详情页
+            // 直接走普通退场动画，封面不再飞向早已失效的原地。
+            if (flight.returnInvalidated || sourceRoute?.isActive != true) {
+              return null;
+            }
             final current = ref.target;
             if (current != null &&
                 current.mounted &&
@@ -89,6 +100,7 @@ class CoverWidget extends StatefulWidget {
                 : null;
           },
         );
+        result = flight;
         return;
       }
       element.visitChildren(visit);
@@ -119,15 +131,34 @@ class _CoverWidgetState extends State<CoverWidget> {
 
   ModalRoute<dynamic>? _coverRoute;
 
-  void _hideThumbnail(ModalRoute<dynamic> route, PictureInfo picture) {
+  void _hideThumbnail(
+    ModalRoute<dynamic> route,
+    PictureInfo picture,
+    ComicCoverFlight flight,
+  ) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !route.isActive || !identical(_pictureInfo, picture)) {
+      if (!mounted ||
+          flight.returnInvalidated ||
+          !route.isActive ||
+          !identical(_pictureInfo, picture)) {
         return;
       }
       setState(() => _coverRoute = route);
       route.completed.then((_) {
         if (mounted && _coverRoute == route) setState(() => _coverRoute = null);
       });
+    });
+  }
+
+  /// 返程吊销后立刻恢复原卡片：详情页只剩普通退场动画，原位置不该留空洞。
+  ///
+  /// 观测器在导航更新路由的同一帧里回调，setState 推迟到帧末更安全。
+  void _revealThumbnail(ComicCoverFlight flight) {
+    if (!mounted || !identical(_coverRoute, flight.detailRoute)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !flight.returnInvalidated) return;
+      if (!identical(_coverRoute, flight.detailRoute)) return;
+      setState(() => _coverRoute = null);
     });
   }
 

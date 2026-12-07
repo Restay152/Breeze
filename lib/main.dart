@@ -63,6 +63,8 @@ import 'package:zephyr/util/font/font_profile.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/util/storage/manage_cache.dart';
 import 'package:zephyr/util/rust/rust_loader.dart';
+import 'package:zephyr/widgets/comic_cover_transition.dart'
+    show ComicCoverFlightObserver;
 import 'package:zephyr/widgets/database_incompatible_app.dart';
 import 'package:zephyr/widgets/server_setup_app.dart';
 import 'package:zephyr/widgets/startup_failure_app.dart';
@@ -1109,7 +1111,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
               return MaterialApp.router(
                 routerConfig: appRouter.config(
-                  navigatorObservers: () => [AutoRouteObserver()],
+                  // 深层跳转 / 跨层退栈时吊销封面返程飞行，避免飞回已失效的位置。
+                  navigatorObservers: () => [
+                    AutoRouteObserver(),
+                    ComicCoverFlightObserver(),
+                  ],
                 ),
                 scrollBehavior: AppScrollBehavior(
                   showScrollbar: globalSettingState.effectiveShowScrollbar,

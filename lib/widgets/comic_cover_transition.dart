@@ -72,6 +72,7 @@ class ComicCoverFlight {
     this.image,
     this.pendingImage,
     this.start,
+    this.sourceRoute,
     this.sourceBounds,
     this.radius = 0,
     this.sourceViewport,
@@ -79,21 +80,46 @@ class ComicCoverFlight {
     this.sourceObstacles = const [],
     this.foreground,
     this.onDepart,
+    this.onReturnInvalidated,
   });
 
   final String title;
   final ImageProvider? image;
   final Future<ImageProvider?>? pendingImage;
   final Rect? start;
+
+  /// 卡片所在的列表路由。返程飞行只对「仍然存活且紧贴详情页下方」的它有效。
+  final ModalRoute<dynamic>? sourceRoute;
   final Rect? Function()? sourceBounds;
   final Rect? sourceViewport;
   final List<BoxShadow>? sourceShadows;
   final List<ComicCoverObstacleBounds> sourceObstacles;
   final Widget? foreground;
   final ValueChanged<ModalRoute<dynamic>>? onDepart;
+
+  /// 返程被吊销时回调源卡片，让它立刻恢复显示，别在普通退场动画里留空洞。
+  final VoidCallback? onReturnInvalidated;
   ModalRoute<dynamic>? _route;
+  bool _returnInvalidated = false;
 
   bool get canFly => start != null;
+
+  /// 已绑定的详情路由；尚未进入转场时为 null。
+  ModalRoute<dynamic>? get detailRoute => _route;
+
+  /// 返程飞行已被吊销。单向状态，一旦置位不再恢复。
+  bool get returnInvalidated => _returnInvalidated;
+
+  /// 深层跳转、跨层退栈或来源列表消失时吊销返程飞行：此后封面的反向动画
+  /// 只是普通页面退场，既不再飞回原地，也不再隐藏源卡片。
+  void invalidateReturn() {
+    if (_returnInvalidated) return;
+    _returnInvalidated = true;
+    if (_route case final route?) {
+      ComicCoverFlightObserver.unregister(route, this);
+    }
+    onReturnInvalidated?.call();
+  }
 
   Widget get preview =>
       ComicCoverPreview(image: image, pendingImage: pendingImage);
@@ -103,6 +129,9 @@ class ComicCoverFlight {
 
   void _attach(PageRoute<dynamic> route, Animation<double> animation) {
     if (_route == route) return;
+    if (_route case final previous?) {
+      ComicCoverFlightObserver.unregister(previous, this);
+    }
     _route = route;
     final movement = CurvedAnimation(
       parent: animation,
@@ -110,7 +139,11 @@ class ComicCoverFlight {
       reverseCurve: _curve.flipped,
     );
     _movement = movement;
-    route.completed.then((_) => movement.dispose());
+    route.completed.then((_) {
+      movement.dispose();
+      ComicCoverFlightObserver.unregister(route, this);
+    });
+    ComicCoverFlightObserver.register(route, this);
     onDepart?.call(route);
   }
 
@@ -200,13 +233,95 @@ class ComicCoverFlight {
                   MediaQuery.disableAnimationsOf(context) ||
                   eInkInstantRoutes ||
                   (animation.status == AnimationStatus.reverse &&
-                      sourceBounds?.call() == null)
+                      (returnInvalidated || sourceBounds?.call() == null))
               ? 1
               : 0,
           child: child,
         ),
       ),
     );
+  }
+}
+
+/// 统一追踪仍在等待返程的封面转场。
+///
+/// 返程飞行只对「来源列表仍然存活且紧贴在详情页正下方」这一种情况成立：
+/// 详情页之上压入业务页面、来源页被移除或替换、跨层退栈都会让原位置失效，
+/// 此时必须吊销返程，否则封面会飞向早已不在栈里的坐标。
+class ComicCoverFlightObserver extends NavigatorObserver {
+  /// 详情页之上允许压入的路由。「点开封面看一眼大图再关掉」不算离开列表。
+  static const passthroughRoutes = {'FullRouteImageRoute'};
+
+  /// 活跃转场登记表：详情路由 → 转场。
+  ///
+  /// 不依赖具体实例，宿主没注册观测器时只是没人来吊销，转场退回按坐标
+  /// 推演的行为，不会抛错。
+  static final _flights = <ModalRoute<dynamic>, ComicCoverFlight>{};
+
+  /// 由 [ComicCoverFlight] 在绑定详情路由时登记。
+  static void register(ModalRoute<dynamic> route, ComicCoverFlight flight) {
+    if (flight.returnInvalidated) return;
+    _flights[route] = flight;
+  }
+
+  /// 转场结束或被吊销后清理登记。
+  static void unregister(ModalRoute<dynamic> route, ComicCoverFlight flight) {
+    if (identical(_flights[route], flight)) _flights.remove(route);
+  }
+
+  /// 遍历时取快照：吊销会立即从登记表里移除条目。
+  static Iterable<MapEntry<ModalRoute<dynamic>, ComicCoverFlight>>
+  get _snapshot => _flights.entries.toList(growable: false);
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // Dialog / BottomSheet / 菜单都是 PopupRoute，不属于离开详情页。
+    if (route is! PageRoute<dynamic>) return;
+    if (passthroughRoutes.contains(route.settings.name)) return;
+    for (final MapEntry(key: detail, value: flight) in _snapshot) {
+      if (identical(detail, route)) continue;
+      // 详情页正上方压入业务页面：返程目标已不再是紧邻的列表页。
+      if (identical(previousRoute, detail)) flight.invalidateReturn();
+    }
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    for (final MapEntry(key: detail, value: flight) in _snapshot) {
+      if (identical(route, flight.sourceRoute)) {
+        // 来源列表自己也在退栈（popUntil 会一次摘掉多层），返程无处可落。
+        flight.invalidateReturn();
+        continue;
+      }
+      if (!identical(route, detail)) continue;
+      final source = flight.sourceRoute;
+      // 只有紧贴在详情页正下方、且仍然存活的来源页才允许飞回。
+      final adjacent =
+          source != null &&
+          identical(previousRoute, source) &&
+          source.isActive &&
+          (route.navigator == null || source.navigator == route.navigator);
+      if (!adjacent) flight.invalidateReturn();
+    }
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    for (final MapEntry(key: detail, value: flight) in _snapshot) {
+      if (identical(route, detail) || identical(route, flight.sourceRoute)) {
+        flight.invalidateReturn();
+      }
+    }
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute == null) return;
+    for (final MapEntry(key: detail, value: flight) in _snapshot) {
+      if (identical(oldRoute, detail) || identical(oldRoute, flight.sourceRoute)) {
+        flight.invalidateReturn();
+      }
+    }
   }
 }
 
@@ -292,6 +407,10 @@ class _ComicCoverTransitionState extends State<ComicCoverTransition> {
             builder: (context, thumbnail) {
               if (animation.isCompleted) return const SizedBox.shrink();
               final returning = animation.status == AnimationStatus.reverse;
+              // 返程已吊销：完全交给普通页面退场动画，不再绘制飞行卡片。
+              if (returning && flight.returnInvalidated) {
+                return const SizedBox.shrink();
+              }
               final source = returning
                   ? flight.sourceBounds?.call()
                   : flight.start;

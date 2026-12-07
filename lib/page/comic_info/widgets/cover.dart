@@ -223,8 +223,12 @@ class DetailCoverReveal extends StatelessWidget {
       animation: entrance,
       child: child,
       builder: (context, image) {
+        // 反向退场时保持详情图，别在页面滑走的过程中退回模糊缩略图。
+        final settled =
+            entrance.isCompleted ||
+            entrance.status == AnimationStatus.reverse;
         // Navigator 离屏测量时会临时将路由动画设为完成。
-        final reveal = ready && route?.offstage != true && entrance.isCompleted;
+        final reveal = ready && route?.offstage != true && settled;
         return TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: reveal ? 1 : 0),
           duration: reveal ? const Duration(milliseconds: 110) : Duration.zero,
