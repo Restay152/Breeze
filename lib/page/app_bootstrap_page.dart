@@ -82,8 +82,9 @@ class _AppBootstrapViewState extends State<AppBootstrapView> {
 
     updateStatus(t.appBootstrap.initializing);
     await ensureLocalComicPluginInstalled();
-    if (!AppClientModeStore.isServerMode)
+    if (!AppClientModeStore.isServerMode) {
       await ensurePersonalImageSearchPluginInstalled();
+    }
     await PluginRegistryService.I.init();
     PluginCloudUpdateService.I.scheduleSilentCloudUpdate(
       delay: const Duration(minutes: 1),
