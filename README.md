@@ -43,6 +43,9 @@
 
 > **注：** 插件功能仍在beta阶段，可能会有较大改动，不建议基于此开发插件，仅适合学习用途。
 
+<details>
+<summary>开发指南（点击展开）</summary>
+
 ### 1. 核心工具链安装
 
 在开始之前，请确保基础工具已正确安装并处于最新稳定版：
@@ -76,9 +79,16 @@
 - **Android**: 确保 `local.properties` 中已指向正确的 SDK 路径。
 - **Windows/Linux**: 确保安装了 Visual Studio (C++) 或相应的 GCC 工具链，以支持 Rust 的本地编译。
 
+</details>
+
 # 🚀 如何安装
 
+> 各平台安装说明较长，已默认折叠。点击对应平台的「安装步骤（点击展开）」查看完整步骤。
+
 ### 📱 Android
+
+<details>
+<summary>安装步骤（点击展开）</summary>
 
 - 前往 [Releases 页面](https://github.com/breeze-project-org/Breeze/releases) 下载 `app-arm64-v8a-release.apk`。
 
@@ -86,7 +96,12 @@
 
 > **HarmonyOS 4.x 及更早版本**仍可安装 APK；**HarmonyOS NEXT / 5.0 及以上**不再兼容 APK，请使用下面的 HAP 安装方式。
 
+</details>
+
 ### 📱 HarmonyOS NEXT / 5.0+
+
+<details>
+<summary>安装步骤（点击展开）</summary>
 
 HarmonyOS NEXT 只支持 `.hap`，且未上架应用必须签名后才能安装。Breeze 的 Release 提供的是**未签名 arm64 HAP**，需要你自己完成签名。
 
@@ -175,11 +190,21 @@ hdc shell aa start -a EntryAbility -b com.zephyr.breeze.ohos
 
 > 以上视频/图文为第三方教程，仅用于说明签名和安装流程；具体菜单可能随 DevEco Studio 版本变化。开发构建与测试签名脚本见 [docs/ohos_build.md](docs/ohos_build.md)。
 
+</details>
+
 ### 🪟 Windows
+
+<details>
+<summary>安装步骤（点击展开）</summary>
 
 - 下载 `windows-installer.exe` 后直接运行即可完成安装。
 
+</details>
+
 ### 🐧 Linux
+
+<details>
+<summary>安装步骤（点击展开）</summary>
 
 Linux 版本同时提供 Flatpak 和 DEB 两种安装包。请根据你的发行版选择对应的安装方式。
 
@@ -252,7 +277,12 @@ flatpak run io.github.windy.breeze
 
 > 旧的单文件 `breeze-*.flatpak` 仍可在 Release 页面下载手动安装，但无法通过 `flatpak update` 更新，建议改用上面的软件源方式。
 
+</details>
+
 ### 💻 macOS
+
+<details>
+<summary>安装步骤（点击展开）</summary>
 
 macOS 用户推荐使用 Homebrew 来安装和管理 Breeze。当然，你也可以直接下载 DMG 文件手动安装。
 
@@ -300,7 +330,12 @@ brew uninstall --zap breeze
 >
 > _(备选方法：在“应用程序”文件夹中找到 Breeze，按住 `Control` 键点击应用图标，然后在弹出的菜单中选择“打开”。)_
 
+</details>
+
 ### 📱 iOS / iPadOS
+
+<details>
+<summary>安装步骤（点击展开）</summary>
 
 由于 iOS 系统的封闭性，未上架 App Store 的应用需要通过“侧载 (Sideloading)”并自行签名才能安装。请前往 [Releases 页面](https://github.com/breeze-project-org/Breeze/releases) 下载无签名的 `Breeze-iOS.ipa` 文件，并使用以下工具之一进行安装：
 
@@ -320,6 +355,8 @@ AltStore 是目前最稳定且对新手友好的 iOS 侧载工具，支持通过
 
 - **Sideloadly**：免越狱、支持 Windows 和 macOS 的强大桌面自签工具。([官网与教程](https://sideloadly.io/))
 - **TrollStore (巨魔商店)**：如果你的 iOS 系统版本在特定的漏洞支持范围内，**强烈推荐**使用巨魔商店实现永久免签安装，永不掉签。([TrollStore 支持版本及安装指南](https://ios.cfw.guide/installing-trollstore/))
+
+</details>
 
 ---
 
