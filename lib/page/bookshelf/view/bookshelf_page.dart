@@ -5,10 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/global/global_setting.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/bookshelf/bookshelf.dart';
-import 'package:zephyr/page/bookshelf/service/bookshelf_grid_preference.dart';
 import 'package:zephyr/page/search/widget/search_input_dialog.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -511,15 +511,17 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
       availableSources: availableSources,
       sourceOptions: sourceOptions,
       initialHideFolders: initialHideFolders,
-      initialGridColumns: BookshelfGridPreference.normalize(
-        BookshelfGridPreference.columns.value,
-      ),
+      initialGridColumns: context.readLocalPreference().bookshelf.gridColumns,
     );
 
     if (result == null || !mounted) return;
 
     if (context.calmMetrics.isPhone) {
-      unawaited(BookshelfGridPreference.save(result.gridColumns));
+      unawaited(
+        context.read<LocalPreferenceCubit>().setBookshelfGridColumns(
+          result.gridColumns,
+        ),
+      );
     }
 
     context.read<GlobalSettingCubit>().updateBookshelfSetting(

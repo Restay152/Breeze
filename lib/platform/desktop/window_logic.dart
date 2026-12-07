@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:screen_retriever/screen_retriever.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:zephyr/config/global/global_setting.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/platform/desktop/desktop_window.dart';
@@ -40,9 +40,6 @@ enum DesktopCloseBehavior {
 }
 
 class WindowLogic {
-  static const _windowMaximizedPrefsKey = 'desktop_window_maximized';
-  static const _closeBehaviorPrefsKey = 'desktop_close_behavior';
-
   static const _saveDebounceDuration = Duration(milliseconds: 500);
   static Timer? _saveTimer;
 
@@ -191,24 +188,18 @@ class WindowLogic {
   }
 
   static Future<bool> _loadWindowMaximized() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_windowMaximizedPrefsKey) ?? false;
+    final state = (await LocalPreferenceCubit.ensureLoaded()).state;
+    return state.desktopWindow.maximized;
   }
 
-  static Future<void> _saveWindowMaximized(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_windowMaximizedPrefsKey, value);
-  }
+  static Future<void> _saveWindowMaximized(bool value) =>
+      LocalPreferenceCubit.instance.setDesktopWindowMaximized(value);
 
   static Future<DesktopCloseBehavior> loadCloseBehavior() async {
-    final prefs = await SharedPreferences.getInstance();
-    return DesktopCloseBehavior.fromName(
-      prefs.getString(_closeBehaviorPrefsKey),
-    );
+    final state = (await LocalPreferenceCubit.ensureLoaded()).state;
+    return state.desktopWindow.closeBehavior;
   }
 
-  static Future<void> saveCloseBehavior(DesktopCloseBehavior value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_closeBehaviorPrefsKey, value.name);
-  }
+  static Future<void> saveCloseBehavior(DesktopCloseBehavior value) =>
+      LocalPreferenceCubit.instance.setDesktopCloseBehavior(value);
 }

@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/global/global_setting.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/model/comic_info_meta.dart';
@@ -51,6 +52,9 @@ void main() {
           BlocProvider<GlobalSettingCubit>.value(value: global),
           BlocProvider<BookshelfSearchCubit>(
             create: (_) => BookshelfSearchCubit(),
+          ),
+          BlocProvider<LocalPreferenceCubit>.value(
+            value: LocalPreferenceCubit.instance,
           ),
         ],
         child: const MaterialApp(

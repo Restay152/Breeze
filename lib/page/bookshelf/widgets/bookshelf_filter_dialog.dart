@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/bookshelf/models/shelf_page_mode.dart';
-import 'package:zephyr/page/bookshelf/service/bookshelf_grid_preference.dart';
 import 'package:zephyr/ui/ui.dart';
 
 /// 书架筛选弹窗的返回值。
@@ -70,7 +70,7 @@ Future<BookshelfFilterResult?> showBookshelfFilterSheet(
       availableSources: availableSourceSet,
       // 历史没有文件夹体系，也没有按观看时间排序。
       supportsFolders: mode != ShelfPageMode.history,
-      gridColumns: BookshelfGridPreference.normalize(initialGridColumns),
+      gridColumns: normalizeBookshelfGridColumns(initialGridColumns),
       supportsGridColumns: supportsGridColumns,
     ),
   );

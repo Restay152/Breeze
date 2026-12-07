@@ -25,6 +25,7 @@ import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.dart';
 import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
 import 'package:zephyr/cubit/favorite_keys_cubit.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/i18n_helper.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -42,8 +43,6 @@ import 'package:zephyr/database/database.dart';
 import 'package:zephyr/database/database_errors.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
-import 'package:zephyr/page/bookshelf/service/bookshelf_grid_preference.dart';
-import 'package:zephyr/page/comic_read/method/webtoon_scroll_preference.dart';
 import 'package:zephyr/platform/desktop/desktop_window.dart';
 import 'package:zephyr/platform/desktop/system_tray.dart';
 import 'package:zephyr/platform/desktop/window_logic.dart';
@@ -324,6 +323,7 @@ Future<void> _runNativeClient(List<String> args) async {
             BlocProvider.value(value: comicFollowCubit),
             BlocProvider.value(value: comicReadPreferenceCubit),
             BlocProvider.value(value: favoriteKeysCubit),
+            BlocProvider.value(value: LocalPreferenceCubit.instance),
           ],
           child: const MyApp(),
         ),
@@ -403,6 +403,7 @@ Future<void> _runNativeClient(List<String> args) async {
                   BlocProvider.value(value: comicFollowCubit),
                   BlocProvider.value(value: comicReadPreferenceCubit),
                   BlocProvider.value(value: favoriteKeysCubit),
+                  BlocProvider.value(value: LocalPreferenceCubit.instance),
                 ],
                 child: MyApp(),
               ),
@@ -485,7 +486,7 @@ Future<void> _runWebClient() async {
   _startupStage = '初始化国际化';
   LocaleSettings.setLocale(AppLocale.enUs);
 
-  // Web 端唯一的本地存储是 SharedPreferences：服务器地址、书架列数、设备 ID
+  // Web 端唯一的本地存储是 SharedPreferences：服务器地址、本机偏好、设备 ID
   // 都在这里，先实例化一次，避免各调用点重复初始化。
   _startupStage = '初始化本地偏好';
   await SharedPreferences.getInstance();
@@ -519,6 +520,7 @@ Future<void> _startWebClient() async {
           BlocProvider.value(value: comicFollowCubit),
           BlocProvider.value(value: comicReadPreferenceCubit),
           BlocProvider.value(value: favoriteKeysCubit),
+          BlocProvider.value(value: LocalPreferenceCubit.instance),
         ],
         child: const MyApp(),
       ),
@@ -545,9 +547,10 @@ Future<void> _startWebClient() async {
 /// Rust 侧的代理 / DoH / 日志转发设置。数据读写经 `RemoteDatabase` 走 HTTP，
 /// 实时变更来自 `RemoteDatabase.connect` 启动的 `/api/v1/ws` 订阅。
 Future<(GlobalSettingCubit, PluginRegistryCubit)> _initWebServices() async {
-  _startupStage = '初始化书架偏好';
-  await BookshelfGridPreference.ensureLoaded();
-  await WebtoonScrollPreference.ensureLoaded();
+  // 本机偏好（书架列数、条漫滑动限速、RealSR、窗口、字体、同步块元数据）
+  // 统一存一个 JSON 键，首次启动时把历史散落键一次性迁移进来。
+  _startupStage = '初始化本机偏好';
+  await LocalPreferenceCubit.ensureLoaded();
 
   _startupStage = '打开远端数据库';
   // path / legacyObjectBoxDir 在 Web 实现里被忽略（见 database_opener_web.dart）。
@@ -596,11 +599,11 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
   _startupStage = '同步设备 ID';
   await ensureSyncDeviceId();
 
-  // 书架网格列数只存本机 SharedPreferences（不进 SQLite、不参与同步），
-  // 启动时读一次，书架与筛选弹窗直接共享 ValueNotifier。
-  _startupStage = '初始化书架偏好';
-  await BookshelfGridPreference.ensureLoaded();
-  await WebtoonScrollPreference.ensureLoaded();
+  // 本机偏好（书架列数、条漫滑动限速、RealSR、窗口、字体、同步块元数据）
+  // 统一存一个 JSON 键，首次启动时把历史散落键一次性迁移进来。
+  // 必须在 FontProfileController.init() 之前完成，它要从这里读自定义字体。
+  _startupStage = '初始化本机偏好';
+  await LocalPreferenceCubit.ensureLoaded();
 
   // 初始化 i18n：先设置默认中文，待 GlobalSettingCubit 加载后再根据用户设置或系统语言切换。
   _startupStage = '初始化国际化';

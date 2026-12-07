@@ -1,14 +1,12 @@
-import 'dart:async';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/page/comic_read/controller/reader_volume_controller.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/method/webtoon_scroll_physics.dart';
-import 'package:zephyr/page/comic_read/method/webtoon_scroll_preference.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_slot_builder.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_transition_style.dart';
@@ -57,24 +55,23 @@ class _ColumnModeWidgetState extends State<ColumnModeWidget> {
   bool get _isDoublePage => widget.enableDoublePage;
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(WebtoonScrollPreference.ensureLoaded());
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<WebtoonScrollConfig>(
-      valueListenable: WebtoonScrollPreference.config,
-      builder: (context, scrollConfig, _) {
+    return BlocSelector<
+      LocalPreferenceCubit,
+      LocalPreferenceState,
+      (bool, int)
+    >(
+      selector: (state) =>
+          (state.webtoon.limitEnabled, state.webtoon.speedPercent),
+      builder: (context, scrollConfig) {
         final rawBasePhysics = widget.parentPhysics != null
             ? widget.parentPhysics!.applyTo(
                 const AlwaysScrollableScrollPhysics(),
               )
             : const AlwaysScrollableScrollPhysics();
-        final basePhysics = scrollConfig.limitEnabled
+        final basePhysics = scrollConfig.$1
             ? WebtoonDampedScrollPhysics(
-                speedPercent: scrollConfig.speedPercent,
+                speedPercent: scrollConfig.$2,
                 parent: rawBasePhysics,
               )
             : rawBasePhysics;

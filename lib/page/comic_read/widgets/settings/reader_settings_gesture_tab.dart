@@ -158,55 +158,48 @@ class _WebtoonTapPageTurnSection extends StatelessWidget {
   }
 }
 
-/// 仅保存在本机 SharedPreferences 的条漫滑动限速设置，不随配置同步。
-class _WebtoonScrollSection extends StatefulWidget {
+/// 仅保存在本机偏好（[LocalPreferenceCubit]）的条漫滑动限速设置，不随配置同步。
+class _WebtoonScrollSection extends StatelessWidget {
   const _WebtoonScrollSection();
 
   @override
-  State<_WebtoonScrollSection> createState() => _WebtoonScrollSectionState();
-}
-
-class _WebtoonScrollSectionState extends State<_WebtoonScrollSection> {
-  @override
-  void initState() {
-    super.initState();
-    unawaited(WebtoonScrollPreference.ensureLoaded());
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<WebtoonScrollConfig>(
-      valueListenable: WebtoonScrollPreference.config,
-      builder: (context, config, _) {
-        return _SettingsSection(
-          title: t.reader.webtoonScrollSection,
-          children: [
-            _SettingsSwitchTile(
-              title: t.reader.webtoonScrollLimit,
-              subtitle: t.reader.webtoonScrollLimitSubtitle,
-              value: config.limitEnabled,
-              onChanged: (value) {
-                HapticFeedback.selectionClick();
-                unawaited(WebtoonScrollPreference.save(limitEnabled: value));
-              },
-            ),
-            if (config.limitEnabled)
-              _SettingsSliderCard(
-                title: t.reader.webtoonScrollSpeed,
-                value: config.speedPercent,
-                min: WebtoonScrollPreference.minSpeedPercent,
-                max: WebtoonScrollPreference.maxSpeedPercent,
-                divisions:
-                    WebtoonScrollPreference.maxSpeedPercent -
-                    WebtoonScrollPreference.minSpeedPercent,
-                suffix: t.reader.percent,
-                onChanged: (value) {
-                  unawaited(WebtoonScrollPreference.save(speedPercent: value));
-                },
+    final localPreference = context.watchLocalPreference();
+
+    return _SettingsSection(
+      title: t.reader.webtoonScrollSection,
+      children: [
+        _SettingsSwitchTile(
+          title: t.reader.webtoonScrollLimit,
+          subtitle: t.reader.webtoonScrollLimitSubtitle,
+          value: localPreference.webtoon.limitEnabled,
+          onChanged: (value) {
+            HapticFeedback.selectionClick();
+            unawaited(
+              context.read<LocalPreferenceCubit>().setWebtoonScroll(
+                limitEnabled: value,
               ),
-          ],
-        );
-      },
+            );
+          },
+        ),
+        if (localPreference.webtoon.limitEnabled)
+          _SettingsSliderCard(
+            title: t.reader.webtoonScrollSpeed,
+            value: localPreference.webtoon.speedPercent,
+            min: minWebtoonScrollSpeedPercent,
+            max: maxWebtoonScrollSpeedPercent,
+            divisions:
+                maxWebtoonScrollSpeedPercent - minWebtoonScrollSpeedPercent,
+            suffix: t.reader.percent,
+            onChanged: (value) {
+              unawaited(
+                context.read<LocalPreferenceCubit>().setWebtoonScroll(
+                  speedPercent: value,
+                ),
+              );
+            },
+          ),
+      ],
     );
   }
 }

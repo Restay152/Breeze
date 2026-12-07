@@ -8,9 +8,9 @@ import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
-import 'package:zephyr/page/comic_read/method/webtoon_scroll_preference.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 

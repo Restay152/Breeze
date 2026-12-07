@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
-import 'package:zephyr/page/comic_read/method/webtoon_scroll_preference.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 
 /// 限制条漫模式下的惯性滑动速度与滑行距离，并屏蔽连划速度叠加。
 ///
@@ -16,7 +16,7 @@ class WebtoonDampedScrollPhysics extends ScrollPhysics {
   final int speedPercent;
 
   int get normalizedSpeedPercent =>
-      WebtoonScrollPreference.normalizeSpeedPercent(speedPercent);
+      normalizeWebtoonScrollSpeedPercent(speedPercent);
 
   double get _factor => normalizedSpeedPercent / 100.0;
 

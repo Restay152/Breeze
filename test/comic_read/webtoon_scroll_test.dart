@@ -3,49 +3,57 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/page/comic_read/method/webtoon_scroll_physics.dart';
-import 'package:zephyr/page/comic_read/method/webtoon_scroll_preference.dart';
 
 void main() {
-  setUp(() {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    WebtoonScrollPreference.resetForTest();
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<LocalPreferenceCubit> loadWith(Map<String, Object> values) async {
+    SharedPreferences.setMockInitialValues(values);
+    LocalPreferenceCubit.resetForTest();
+    return LocalPreferenceCubit.ensureLoaded();
+  }
+
+  test('normalizeWebtoonScrollSpeedPercent 将百分比限制在 10-100', () {
+    expect(normalizeWebtoonScrollSpeedPercent(-5), 10);
+    expect(normalizeWebtoonScrollSpeedPercent(0), 10);
+    expect(normalizeWebtoonScrollSpeedPercent(10), 10);
+    expect(normalizeWebtoonScrollSpeedPercent(50), 50);
+    expect(normalizeWebtoonScrollSpeedPercent(100), 100);
+    expect(normalizeWebtoonScrollSpeedPercent(150), 100);
   });
 
-  test('normalizeSpeedPercent 将百分比限制在 10-100', () {
-    expect(WebtoonScrollPreference.normalizeSpeedPercent(-5), 10);
-    expect(WebtoonScrollPreference.normalizeSpeedPercent(0), 10);
-    expect(WebtoonScrollPreference.normalizeSpeedPercent(10), 10);
-    expect(WebtoonScrollPreference.normalizeSpeedPercent(50), 50);
-    expect(WebtoonScrollPreference.normalizeSpeedPercent(100), 100);
-    expect(WebtoonScrollPreference.normalizeSpeedPercent(150), 100);
-  });
-
-  test('从 SharedPreferences 读取条漫滑动限速配置并归一化非法值', () async {
-    SharedPreferences.setMockInitialValues(<String, Object>{
+  test('旧键迁移后读取条漫滑动限速配置并归一化非法值', () async {
+    final cubit = await loadWith(<String, Object>{
       'webtoon_scroll_limit_enabled': true,
       'webtoon_scroll_speed_percent': 999,
     });
 
-    await WebtoonScrollPreference.ensureLoaded();
-
-    expect(WebtoonScrollPreference.config.value.limitEnabled, isTrue);
-    expect(WebtoonScrollPreference.config.value.speedPercent, 100);
+    expect(cubit.state.webtoon.limitEnabled, isTrue);
+    expect(cubit.state.webtoon.speedPercent, 100);
   });
 
-  test('save 同步更新 ValueNotifier 与 SharedPreferences', () async {
+  test('setWebtoonScroll 同步更新状态与统一 JSON 存储', () async {
+    final cubit = await loadWith(<String, Object>{});
+
+    await cubit.setWebtoonScroll(limitEnabled: true, speedPercent: 35);
+    expect(cubit.state.webtoon.limitEnabled, isTrue);
+    expect(cubit.state.webtoon.speedPercent, 35);
+
+    await cubit.setWebtoonScroll(limitEnabled: false);
+    expect(cubit.state.webtoon.limitEnabled, isFalse);
+    expect(cubit.state.webtoon.speedPercent, 35);
+
     final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('webtoon_scroll_limit_enabled'), isFalse);
+    expect(prefs.containsKey('webtoon_scroll_speed_percent'), isFalse);
 
-    await WebtoonScrollPreference.save(limitEnabled: true, speedPercent: 35);
-    expect(WebtoonScrollPreference.config.value.limitEnabled, isTrue);
-    expect(WebtoonScrollPreference.config.value.speedPercent, 35);
-    expect(prefs.getBool('webtoon_scroll_limit_enabled'), isTrue);
-    expect(prefs.getInt('webtoon_scroll_speed_percent'), 35);
-
-    await WebtoonScrollPreference.save(limitEnabled: false);
-    expect(WebtoonScrollPreference.config.value.limitEnabled, isFalse);
-    expect(WebtoonScrollPreference.config.value.speedPercent, 35);
-    expect(prefs.getBool('webtoon_scroll_limit_enabled'), isFalse);
+    // 重新冷启动能读回同样的值。
+    LocalPreferenceCubit.resetForTest();
+    final reloaded = await LocalPreferenceCubit.ensureLoaded();
+    expect(reloaded.state.webtoon.limitEnabled, isFalse);
+    expect(reloaded.state.webtoon.speedPercent, 35);
   });
 
   test('WebtoonDampedScrollPhysics 关闭惯性叠加并限制最大速度与滑行距离', () {

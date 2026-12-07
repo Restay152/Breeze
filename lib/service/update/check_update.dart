@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:permission_guard/permission_guard.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/network/utils/github_proxy.dart';
@@ -23,14 +23,8 @@ import 'package:zephyr/util/ohos/file_bridge.dart';
 import 'package:zephyr/widgets/toast.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
-/// 「一周内不再提醒」静默期截止时间的存储键（毫秒时间戳）。
-const String updateSnoozeUntilPrefsKey = 'update_snooze_until_ms';
-
 /// 「一周内不再提醒」的静默时长。
 const Duration updateSnoozeDuration = Duration(days: 7);
-
-/// 用户已查看过更新日志的版本号存储键。
-const String changelogSeenVersionPrefsKey = 'changelog_seen_version';
 
 /// 检测到的可用更新；非空时「更新日志」条目展示 NEW 徽标。
 /// 只做界面提示，不额外发送通知。
@@ -40,8 +34,8 @@ final ValueNotifier<GithubReleaseJson?> pendingAppUpdate =
 /// 该版本的更新日志是否已看过（看过则不再展示 NEW 徽标）。
 Future<bool> isChangelogSeen(String version) async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(changelogSeenVersionPrefsKey) == version;
+    final state = (await LocalPreferenceCubit.ensureLoaded()).state;
+    return state.update.changelogSeenVersion == version;
   } catch (e, stackTrace) {
     logger.e('读取更新日志已读版本失败', error: e, stackTrace: stackTrace);
     return false;
@@ -55,8 +49,7 @@ Future<void> markChangelogSeen([String? version]) async {
   pendingAppUpdate.value = null;
   if (seenVersion == null) return;
   try {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(changelogSeenVersionPrefsKey, seenVersion);
+    await LocalPreferenceCubit.instance.setChangelogSeenVersion(seenVersion);
   } catch (e, stackTrace) {
     logger.e('保存更新日志已读版本失败', error: e, stackTrace: stackTrace);
   }
@@ -65,9 +58,9 @@ Future<void> markChangelogSeen([String? version]) async {
 /// 更新提醒是否处于「一周内不再提醒」的静默期。
 Future<bool> isUpdateReminderSnoozed() async {
   try {
-    final prefs = await SharedPreferences.getInstance();
-    final untilMs = prefs.getInt(updateSnoozeUntilPrefsKey);
-    if (untilMs == null) return false;
+    final untilMs =
+        (await LocalPreferenceCubit.ensureLoaded()).state.update.snoozeUntilMs;
+    if (untilMs <= 0) return false;
     return DateTime.now().millisecondsSinceEpoch < untilMs;
   } catch (e, stackTrace) {
     logger.e('读取更新提醒静默时间失败', error: e, stackTrace: stackTrace);
@@ -78,11 +71,10 @@ Future<bool> isUpdateReminderSnoozed() async {
 /// 设置「一周内不再提醒」。
 Future<bool> snoozeUpdateReminderForWeek() async {
   try {
-    final prefs = await SharedPreferences.getInstance();
     final untilMs = DateTime.now()
         .add(updateSnoozeDuration)
         .millisecondsSinceEpoch;
-    await prefs.setInt(updateSnoozeUntilPrefsKey, untilMs);
+    await LocalPreferenceCubit.instance.setUpdateSnoozeUntilMs(untilMs);
     return true;
   } catch (e, stackTrace) {
     logger.e('保存更新提醒静默时间失败', error: e, stackTrace: stackTrace);

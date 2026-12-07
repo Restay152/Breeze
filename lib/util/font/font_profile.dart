@@ -3,21 +3,9 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
-
-const _fontSettingKeys = <int, String>{
-  100: 'font_profile_w100',
-  200: 'font_profile_w200',
-  300: 'font_profile_w300',
-  400: 'font_profile_w400',
-  500: 'font_profile_w500',
-  600: 'font_profile_w600',
-  700: 'font_profile_w700',
-  800: 'font_profile_w800',
-  900: 'font_profile_w900',
-};
 
 const fontWeightLabels = <int, String>{
   100: 'Thin',
@@ -36,18 +24,18 @@ class FontProfileController extends ChangeNotifier {
 
   static final FontProfileController instance = FontProfileController._();
 
-  SharedPreferences? _prefs;
   Map<int, String> _paths = const {};
   Map<int, String> _families = const {};
 
   Map<int, String> get paths => _paths;
 
   Future<void> init() async {
-    _prefs ??= await SharedPreferences.getInstance();
+    final storedPaths =
+        (await LocalPreferenceCubit.ensureLoaded()).state.font.profilePaths;
     final nextPaths = <int, String>{};
     final nextFamilies = <int, String>{};
-    for (final entry in _fontSettingKeys.entries) {
-      final path = _prefs!.getString(entry.value)?.trim() ?? '';
+    for (final entry in storedPaths.entries) {
+      final path = entry.value.trim();
       if (path.isEmpty) continue;
       final family = await _registerFont(entry.key, path);
       if (family == null) continue;
@@ -68,17 +56,15 @@ class FontProfileController extends ChangeNotifier {
   Future<bool> setPath(int weight, String path) async {
     // 浏览器无法把字体文件复制到受管目录，导入能力在 Web 上直接拒绝。
     if (isWeb) return false;
-    _prefs ??= await SharedPreferences.getInstance();
     final normalizedPath = path.trim();
     final nextPaths = Map<int, String>.from(_paths);
     final nextFamilies = Map<int, String>.from(_families);
-    final key = _fontSettingKeys[weight]!;
     final previousPath = _paths[weight];
 
     if (normalizedPath.isEmpty) {
       nextPaths.remove(weight);
       nextFamilies.remove(weight);
-      await _prefs!.remove(key);
+      await LocalPreferenceCubit.instance.setFontProfilePath(weight, null);
       await _deleteIfManaged(previousPath);
       _paths = nextPaths;
       _families = nextFamilies;
@@ -95,7 +81,7 @@ class FontProfileController extends ChangeNotifier {
 
     nextPaths[weight] = storedPath;
     nextFamilies[weight] = family;
-    await _prefs!.setString(key, storedPath);
+    await LocalPreferenceCubit.instance.setFontProfilePath(weight, storedPath);
     if (previousPath != null && previousPath != storedPath) {
       await _deleteIfManaged(previousPath);
     }
@@ -106,11 +92,8 @@ class FontProfileController extends ChangeNotifier {
   }
 
   Future<void> clearAll() async {
-    _prefs ??= await SharedPreferences.getInstance();
     final managedPaths = _paths.values.toList(growable: false);
-    for (final key in _fontSettingKeys.values) {
-      await _prefs!.remove(key);
-    }
+    await LocalPreferenceCubit.instance.clearFontProfiles();
     _paths = {};
     _families = {};
     for (final path in managedPaths) {

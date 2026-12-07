@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/global/setting_updated_at.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/database/database.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
@@ -17,7 +17,6 @@ import 'package:zephyr/network/sync/settings_sync_payload.dart';
 import 'package:zephyr/network/sync/webdav_sync_service.dart';
 
 const String _settingsSyncSchemaVersion = 'v3';
-const String _settingsBlockMetaPrefsKey = 'sync.settings.block.meta.v3';
 
 const String _appearanceBlockName = 'appearance';
 const String _libraryBlockName = 'library';
@@ -1162,9 +1161,11 @@ Future<PluginBlockApplyResult> applyPluginBlockDataInWorker(
 
 Future<Map<String, _LocalSettingsBlockMeta>>
 _loadLocalSettingsBlockMeta() async {
-  final prefs = await SharedPreferences.getInstance();
-  final raw = prefs.getString(_settingsBlockMetaPrefsKey);
-  if (raw == null || raw.trim().isEmpty) {
+  final raw = (await LocalPreferenceCubit.ensureLoaded())
+      .state
+      .sync
+      .settingsBlockMetaJson;
+  if (raw.trim().isEmpty) {
     return <String, _LocalSettingsBlockMeta>{};
   }
 
@@ -1183,11 +1184,12 @@ _loadLocalSettingsBlockMeta() async {
 Future<void> _persistLocalSettingsBlockMeta(
   Map<String, _LocalSettingsBlockMeta> nextMeta,
 ) async {
-  final prefs = await SharedPreferences.getInstance();
   final payload = {
     for (final entry in nextMeta.entries) entry.key: entry.value.toJson(),
   };
-  await prefs.setString(_settingsBlockMetaPrefsKey, jsonEncode(payload));
+  await LocalPreferenceCubit.instance.setSyncSettingsBlockMetaJson(
+    jsonEncode(payload),
+  );
 }
 
 Future<void> _updateLocalSettingsSyncTime(

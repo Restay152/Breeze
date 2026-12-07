@@ -21,7 +21,7 @@ import 'package:zephyr/page/bookshelf/method/local_comic_picker.dart';
 import 'package:zephyr/page/bookshelf/models/models.dart';
 import 'package:zephyr/page/bookshelf/service/comic_folder_service.dart';
 import 'package:zephyr/page/bookshelf/service/comic_link_service.dart';
-import 'package:zephyr/page/bookshelf/service/bookshelf_grid_preference.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_cover_picker.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_target_picker.dart';
 import 'package:zephyr/page/bookshelf/widgets/bookshelf_empty_view.dart';
@@ -37,7 +37,8 @@ import 'package:zephyr/service/download/download_service_manager.dart';
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/ui/ui.dart';
-import 'package:zephyr/widgets/comic_cover_transition.dart' show ComicCoverObstacle;
+import 'package:zephyr/widgets/comic_cover_transition.dart'
+    show ComicCoverObstacle;
 import 'package:zephyr/util/text/chinese_convert.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_grid.dart';
@@ -305,10 +306,15 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
           child: Stack(
             children: [
               Positioned.fill(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: BookshelfGridPreference.columns,
-                  builder: (context, _, _) => _buildBody(context),
-                ),
+                child:
+                    BlocSelector<
+                      LocalPreferenceCubit,
+                      LocalPreferenceState,
+                      int
+                    >(
+                      selector: (state) => state.bookshelf.gridColumns,
+                      builder: (context, columns) => _buildBody(context),
+                    ),
               ),
               _buildSelectionBar(context, state),
               // 顶部悬浮导航：选择模式下隐藏，由底部悬浮操作条接管。
@@ -550,7 +556,9 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 160),
               opacity: _navVisible ? 1 : 0,
-              child: ComicCoverObstacle(child: _buildNavMenuButton(context, state)),
+              child: ComicCoverObstacle(
+                child: _buildNavMenuButton(context, state),
+              ),
             ),
           ),
         ),
@@ -568,7 +576,9 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 160),
               opacity: pillHidden ? 0 : 1,
-              child: ComicCoverObstacle(child: _buildBreadcrumbPill(context, state)),
+              child: ComicCoverObstacle(
+                child: _buildBreadcrumbPill(context, state),
+              ),
             ),
           ),
         ),
@@ -752,7 +762,7 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
             // 自定义列数只对手机生效；平板与桌面保持自适应，鸿蒙同样由
             // CalmMetrics 按目标平台与显示器短边判定。
             final phoneColumns = context.calmMetrics.isPhone
-                ? BookshelfGridPreference.customColumns
+                ? context.watchLocalPreference().bookshelf.customGridColumns
                 : null;
             final hideFolders = state.hideFolders;
             final keyword = _normalizeSearchText(

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/global/global_setting.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/bookshelf/bloc/folder_shelf_bloc.dart';
@@ -28,6 +29,9 @@ void main() {
           providers: [
             BlocProvider(create: (_) => GlobalSettingCubit()),
             BlocProvider(create: (_) => PluginRegistryCubit()),
+            BlocProvider<LocalPreferenceCubit>.value(
+              value: LocalPreferenceCubit.instance,
+            ),
           ],
           child: MaterialApp(
             theme: CalmTheme.build(brightness: Brightness.light),

@@ -1,4 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/page/setting/real_sr/service/android_ncnn_model_config.dart';
 import 'package:zephyr/util/coreml/coreml_model_config.dart';
@@ -11,23 +11,11 @@ bool get _isDesktop =>
 
 /// RealSR / Real-CUGAN 超分设置
 ///
-/// 这些配置不进入 ObjectBox 的 [GlobalSettingState]，而是直接存在
-/// SharedPreferences 中，避免把“功能开关”和“全局配置”混在一起。
+/// 这些配置不进入 ObjectBox 的 [GlobalSettingState]，也不进 SQLite：
+/// 它们是「本机能力开关」，真正的存储在 [LocalPreferenceCubit]，
+/// 这里只做类型转换与平台相关的默认值 / 上限处理。
 class RealSrSettings {
   RealSrSettings._();
-
-  static const _keyAutoUpscale = 'realsr_auto_upscale';
-  static const _keyResolutionThreshold = 'realsr_resolution_threshold';
-  static const _keyConcurrency = 'realsr_concurrency';
-  static const _keyNoiseLevel = 'realsr_noise_level';
-  static const _keyTileSize = 'realsr_tile_size';
-  static const _keyCoreMLFamily = 'realsr_coreml_family';
-  static const _keyCoreMLVariant = 'realsr_coreml_variant';
-  static const _keyAndroidNcnnMode = 'realsr_android_ncnn_mode';
-  static const _keyAndroidNcnnNoise = 'realsr_android_ncnn_noise';
-  static const _keyDesktopNcnnMode = 'realsr_desktop_ncnn_mode';
-  static const _keyDesktopNcnnNoise = 'realsr_desktop_ncnn_noise';
-  static const _keyOhosUseCpu = 'realsr_ohos_use_cpu';
 
   /// 根据当前运行平台返回推荐的默认并发数。
   ///
@@ -43,23 +31,17 @@ class RealSrSettings {
     return 1;
   }
 
-  static Future<bool> loadAutoUpscale() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_keyAutoUpscale) ?? false;
-  }
+  static Future<LocalPreferenceState> _state() async =>
+      (await LocalPreferenceCubit.ensureLoaded()).state;
 
-  static Future<void> saveAutoUpscale(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyAutoUpscale, value);
-  }
+  static Future<bool> loadAutoUpscale() async =>
+      (await _state()).realSr.autoUpscale;
+
+  static Future<void> saveAutoUpscale(bool value) =>
+      LocalPreferenceCubit.instance.setRealSrAutoUpscale(value);
 
   static Future<RealSrResolutionThreshold> loadResolutionThreshold() async {
-    final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString(_keyResolutionThreshold);
-    final value = RealSrResolutionThreshold.values.firstWhere(
-      (e) => e.name == name,
-      orElse: () => RealSrResolutionThreshold.p720,
-    );
+    final value = (await _state()).realSr.resolutionThreshold;
 
     // 桌面端最高 2160p，移动设备最高 1080p
     const desktopMax = RealSrResolutionThreshold.p2160;
@@ -74,57 +56,34 @@ class RealSrSettings {
 
   static Future<void> saveResolutionThreshold(
     RealSrResolutionThreshold value,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyResolutionThreshold, value.name);
-  }
+  ) => LocalPreferenceCubit.instance.setRealSrResolutionThreshold(value);
 
-  static Future<int> loadConcurrency() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_keyConcurrency) ?? defaultConcurrency;
-  }
+  static Future<int> loadConcurrency() async =>
+      (await _state()).realSr.concurrencyOrNull ?? defaultConcurrency;
 
-  static Future<void> saveConcurrency(int value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyConcurrency, value);
-  }
+  static Future<void> saveConcurrency(int value) =>
+      LocalPreferenceCubit.instance.setRealSrConcurrency(value);
 
-  static Future<int> loadTileSize() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getInt(_keyTileSize) ?? 256;
-  }
+  static Future<int> loadTileSize() async => (await _state()).realSr.tileSize;
 
-  static Future<void> saveTileSize(int value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyTileSize, value);
-  }
+  static Future<void> saveTileSize(int value) =>
+      LocalPreferenceCubit.instance.setRealSrTileSize(value);
 
-  static Future<RealSrNoiseLevel> loadNoiseLevel() async {
-    final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString(_keyNoiseLevel);
-    return RealSrNoiseLevel.values.firstWhere(
-      (e) => e.name == name,
-      orElse: () => RealSrNoiseLevel.conservative,
-    );
-  }
+  static Future<RealSrNoiseLevel> loadNoiseLevel() async =>
+      (await _state()).realSr.noiseLevel;
 
-  static Future<void> saveNoiseLevel(RealSrNoiseLevel value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyNoiseLevel, value.name);
-  }
+  static Future<void> saveNoiseLevel(RealSrNoiseLevel value) =>
+      LocalPreferenceCubit.instance.setRealSrNoiseLevel(value);
 
   /// iOS / macOS 使用的 CoreML 模型族，默认 waifu2x（速度优先）。
   static Future<CoreMLModelFamily> loadCoreMLFamily() async {
-    final prefs = await SharedPreferences.getInstance();
-    final id = prefs.getString(_keyCoreMLFamily);
-    return CoreMLModelConfig.familyById(id ?? '') ??
+    final id = (await _state()).realSr.coreMlFamilyId;
+    return CoreMLModelConfig.familyById(id) ??
         CoreMLModelConfig.defaultFamily;
   }
 
-  static Future<void> saveCoreMLFamily(CoreMLModelFamily value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCoreMLFamily, value.id);
-  }
+  static Future<void> saveCoreMLFamily(CoreMLModelFamily value) =>
+      LocalPreferenceCubit.instance.setRealSrCoreMlFamilyId(value.id);
 
   /// iOS / macOS 使用的 CoreML 模型变体。
   ///
@@ -132,85 +91,48 @@ class RealSrSettings {
   static Future<CoreMLModelVariant> loadCoreMLVariant(
     CoreMLModelFamily family,
   ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final fileName = prefs.getString(_keyCoreMLVariant);
-    return CoreMLModelConfig.variantByFileName(family, fileName ?? '') ??
+    final fileName = (await _state()).realSr.coreMlVariantFileName;
+    return CoreMLModelConfig.variantByFileName(family, fileName) ??
         family.variants.first;
   }
 
-  static Future<void> saveCoreMLVariant(CoreMLModelVariant value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCoreMLVariant, value.fileName);
-  }
+  static Future<void> saveCoreMLVariant(CoreMLModelVariant value) =>
+      LocalPreferenceCubit.instance.setRealSrCoreMlVariantFileName(
+        value.fileName,
+      );
 
   /// Android 使用的 NCNN 超分模式，默认效率优先（waifu2x）。
-  static Future<AndroidNcnnMode> loadAndroidNcnnMode() async {
-    final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString(_keyAndroidNcnnMode);
-    return AndroidNcnnMode.values.firstWhere(
-      (e) => e.name == name,
-      orElse: () => AndroidNcnnModelConfig.defaultMode,
-    );
-  }
+  static Future<AndroidNcnnMode> loadAndroidNcnnMode() async =>
+      (await _state()).realSr.androidNcnnMode;
 
-  static Future<void> saveAndroidNcnnMode(AndroidNcnnMode value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyAndroidNcnnMode, value.name);
-  }
+  static Future<void> saveAndroidNcnnMode(AndroidNcnnMode value) =>
+      LocalPreferenceCubit.instance.setRealSrAndroidNcnnMode(value);
 
   /// Android 使用的 NCNN 降噪档位，默认无降噪（适合漫画）。
-  static Future<AndroidNcnnNoise> loadAndroidNcnnNoise() async {
-    final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString(_keyAndroidNcnnNoise);
-    return AndroidNcnnNoise.values.firstWhere(
-      (e) => e.name == name,
-      orElse: () => AndroidNcnnModelConfig.defaultNoise,
-    );
-  }
+  static Future<AndroidNcnnNoise> loadAndroidNcnnNoise() async =>
+      (await _state()).realSr.androidNcnnNoise;
 
-  static Future<void> saveAndroidNcnnNoise(AndroidNcnnNoise value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyAndroidNcnnNoise, value.name);
-  }
+  static Future<void> saveAndroidNcnnNoise(AndroidNcnnNoise value) =>
+      LocalPreferenceCubit.instance.setRealSrAndroidNcnnNoise(value);
 
   /// 桌面端（Windows / Linux）使用的 NCNN 超分模式。
-  static Future<AndroidNcnnMode> loadDesktopNcnnMode() async {
-    final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString(_keyDesktopNcnnMode);
-    return AndroidNcnnMode.values.firstWhere(
-      (e) => e.name == name,
-      orElse: () => AndroidNcnnModelConfig.defaultMode,
-    );
-  }
+  static Future<AndroidNcnnMode> loadDesktopNcnnMode() async =>
+      (await _state()).realSr.desktopNcnnMode;
 
-  static Future<void> saveDesktopNcnnMode(AndroidNcnnMode value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyDesktopNcnnMode, value.name);
-  }
+  static Future<void> saveDesktopNcnnMode(AndroidNcnnMode value) =>
+      LocalPreferenceCubit.instance.setRealSrDesktopNcnnMode(value);
 
   /// 桌面端（Windows / Linux）使用的 NCNN 降噪档位。
-  static Future<AndroidNcnnNoise> loadDesktopNcnnNoise() async {
-    final prefs = await SharedPreferences.getInstance();
-    final name = prefs.getString(_keyDesktopNcnnNoise);
-    return AndroidNcnnNoise.values.firstWhere(
-      (e) => e.name == name,
-      orElse: () => AndroidNcnnModelConfig.defaultNoise,
-    );
-  }
+  static Future<AndroidNcnnNoise> loadDesktopNcnnNoise() async =>
+      (await _state()).realSr.desktopNcnnNoise;
 
-  static Future<void> saveDesktopNcnnNoise(AndroidNcnnNoise value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyDesktopNcnnNoise, value.name);
-  }
+  static Future<void> saveDesktopNcnnNoise(AndroidNcnnNoise value) =>
+      LocalPreferenceCubit.instance.setRealSrDesktopNcnnNoise(value);
 
   /// OHOS 是否使用 CPU 超分（默认 false，优先使用 Vulkan GPU）。
-  static Future<bool> loadOhosUseCpu() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_keyOhosUseCpu) ?? false;
-  }
+  static Future<bool> loadOhosUseCpu() async =>
+      (await _state()).realSr.ohosUseCpu;
 
-  static Future<void> saveOhosUseCpu(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyOhosUseCpu, value);
-  }
+  static Future<void> saveOhosUseCpu(bool value) =>
+      LocalPreferenceCubit.instance.setRealSrOhosUseCpu(value);
 }
