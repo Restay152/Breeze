@@ -1,0 +1,167 @@
+name: Personal Android
+
+on:
+  push:
+    branches: [personal/soutu]
+  pull_request:
+    branches: [personal/soutu]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 发布通过检查的个人 APK
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    if: github.repository == 'Restay152/Breeze'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      RUSTUP_TOOLCHAIN: 1.96.1
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_DEV_OPT_LEVEL: 0
+      ORG_GRADLE_PROJECT_personalBuild: 'true'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: 释放预装工具空间
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+      - name: 读取 Flutter 版本
+        id: sdk
+        run: echo "flutter=$(python3 -c 'import json; print(json.load(open(".fvmrc"))["flutter"])')" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.sdk.outputs.flutter }}
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: personal/plugins/soutubot/package-lock.json
+      - name: 测试上游同步逻辑
+        run: python3 -m unittest discover -s personal -p "test_*.py" -v
+      - name: 构建并测试搜图插件
+        working-directory: personal/plugins/soutubot
+        run: npm ci && npm test
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: android-actions/setup-android@v4
+      - name: 安装原生编译依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm-dev libclang-dev clang ninja-build pkg-config libssl-dev
+          rustup toolchain install 1.96.1 --profile minimal --component rustfmt
+          rustup target add aarch64-linux-android --toolchain 1.96.1
+          sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0' 'ndk;29.0.14206865' 'cmake;3.22.1'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: personal-android
+      - name: 安装固定版本的代码生成器
+        run: |
+          base='https://github.com/fzyzcjy/flutter_rust_bridge/releases/download/v2.13.0'
+          name='flutter_rust_bridge_codegen-x86_64-unknown-linux-musl-v2.13.0.tgz'
+          curl -fsSL "$base/$name" -o "$RUNNER_TEMP/$name"
+          curl -fsSL "$base/$name.sha256" -o "$RUNNER_TEMP/$name.sha256"
+          cd "$RUNNER_TEMP"
+          echo "$(cut -d' ' -f1 "$name.sha256")  $name" | sha256sum --check
+          tar -xzf "$name" -C "$HOME/.cargo/bin"
+      - run: flutter pub get
+      - name: 统一生成路由、状态和国际化
+        run: dart ./script/codegen/code_generate.dart
+      - name: 静态检查
+        run: dart analyze --fatal-infos lib/page/image_search lib/plugin/personal_image_search_plugin.dart lib/page/discover lib/page/navigation_bar.dart lib/page/app_bootstrap_page.dart lib/service/update lib/page/change_log_page.dart test/page/image_search test/service/personal_update_test.dart
+      - name: 测试任务状态、图片处理和更新隔离
+        run: flutter test test/page/image_search test/service/personal_update_test.dart --reporter expanded
+      - name: 缓存 Android 超分依赖
+        uses: actions/cache@v5
+        with:
+          path: |
+            third_party/android_ncnn_deps
+            third_party/ncnn-src
+            third_party/RealSR-NCNN-Android
+          key: personal-ncnn-${{ runner.os }}-${{ hashFiles('script/android/*.py', 'android/app/src/main/cpp/waifu2x_cli/CMakeLists.txt') }}
+      - name: 构建 Android 超分组件
+        run: |
+          python3 script/android/prepare_android_waifu2x_deps.py
+          python3 script/android/build_ncnn_static_android.py
+          python3 script/android/build_waifu2x_cli_android.py
+      - name: 检查 PR 的 Android 编译
+        if: github.event_name == 'pull_request'
+        run: flutter build apk --debug --target-platform android-arm64 --dart-define=BREEZE_UPDATE_REPOSITORY=Restay152/Breeze
+      - name: 准备个人签名
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PERSONAL_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/breeze-soutu.jks"
+          echo "BREEZE_PERSONAL_KEYSTORE=$RUNNER_TEMP/breeze-soutu.jks" >> "$GITHUB_ENV"
+      - name: 设置个人版本号
+        run: |
+          upstream_version=$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)
+          echo "PERSONAL_VERSION=$upstream_version-soutu.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "PERSONAL_BUILD_NUMBER=$((1000000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: 构建个人 ARM64 APK
+        if: github.event_name != 'pull_request'
+        env:
+          BREEZE_PERSONAL_KEY_ALIAS: ${{ secrets.PERSONAL_KEY_ALIAS }}
+          BREEZE_PERSONAL_KEY_PASSWORD: ${{ secrets.PERSONAL_KEY_PASSWORD }}
+          BREEZE_PERSONAL_STORE_PASSWORD: ${{ secrets.PERSONAL_STORE_PASSWORD }}
+        run: |
+          flutter build apk --release --target-platform android-arm64 \
+            --build-name "$PERSONAL_VERSION" --build-number "$PERSONAL_BUILD_NUMBER" \
+            --dart-define=BREEZE_UPDATE_REPOSITORY=Restay152/Breeze
+          cp build/app/outputs/flutter-apk/app-release.apk "build/Breeze-Soutu-$PERSONAL_VERSION-arm64-v8a.apk"
+      - uses: actions/upload-artifact@v6
+        if: github.event_name != 'pull_request'
+        with:
+          name: breeze-soutu-arm64
+          path: build/Breeze-Soutu-*.apk
+      - name: 上传生成代码供本地核对
+        uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: personal-generated-code
+          path: |
+            lib/config/router/router.gr.dart
+            lib/page/image_search/cubit/image_search_cubit.freezed.dart
+            lib/i18n/strings*.g.dart
+      - name: 清理临时签名
+        if: always()
+        run: rm -f "$RUNNER_TEMP/breeze-soutu.jks"
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/personal/soutu'
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: breeze-soutu-arm64
+          path: apk
+      - name: 发布个人版
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=$(find apk -name '*.apk' -print -quit)
+          version=$(basename "$file" | sed 's/^Breeze-Soutu-//;s/-arm64-v8a.apk$//')
+          gh release create "v$version" "$file" --target "$GITHUB_SHA" --title "Breeze 搜图个人版 $version" --notes-file personal/RELEASE_NOTES.md

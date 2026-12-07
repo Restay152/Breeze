@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:zephyr/page/image_search/service/image_share_service.dart';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -75,6 +77,20 @@ class _NavigationBarState extends State<NavigationBar> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      if (!AppClientModeStore.isServerMode) {
+        await ImageShareService.instance.attach(
+          onImage: (path) {
+            final route = ImageSearchRoute(sharedPath: path);
+            if (appRouter.current.name == ImageSearchRoute.name) {
+              unawaited(appRouter.replace(route));
+            } else {
+              unawaited(appRouter.push(route));
+            }
+          },
+          onError: (message) => showErrorToast(message),
+        );
+      }
+      if (!mounted) return;
       // 应用更新检查依赖原生安装包 / dart:io 下载，浏览器里没有对应能力。
       if (!isWeb) {
         checkUpdate(context);
@@ -145,6 +161,7 @@ class _NavigationBarState extends State<NavigationBar> {
 
   @override
   void dispose() {
+    ImageShareService.instance.detach();
     _globalSettingSubscription?.cancel();
     _autoSyncTimer?.cancel();
     _serverSyncSubscription?.cancel();

@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
+import 'package:zephyr/plugin/personal_image_search_plugin.dart';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -79,6 +82,8 @@ class _AppBootstrapViewState extends State<AppBootstrapView> {
 
     updateStatus(t.appBootstrap.initializing);
     await ensureLocalComicPluginInstalled();
+    if (!AppClientModeStore.isServerMode)
+      await ensurePersonalImageSearchPluginInstalled();
     await PluginRegistryService.I.init();
     PluginCloudUpdateService.I.scheduleSilentCloudUpdate(
       delay: const Duration(minutes: 1),

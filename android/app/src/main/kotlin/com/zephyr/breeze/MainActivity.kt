@@ -68,9 +68,22 @@ class MainActivity: FlutterFragmentActivity() {
     private var pendingComicPickerResult: MethodChannel.Result? = null
     private var pendingComicPickerDestDir: String? = null
 
+    private var imageShareBridge: ImageShareBridge? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         initRustlsPlatformVerifier(applicationContext)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        imageShareBridge?.handle(intent)
+    }
+
+    override fun onDestroy() {
+        imageShareBridge?.close()
+        super.onDestroy()
     }
 
     override fun createFlutterFragment(): FlutterFragment {
@@ -94,6 +107,7 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        imageShareBridge = ImageShareBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger).also { it.handle(intent) }
         
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

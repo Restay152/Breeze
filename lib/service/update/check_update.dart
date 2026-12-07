@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:zephyr/service/update/personal_update.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -114,7 +117,10 @@ Future<String> getAppVersion() async {
 
 Future<GithubReleaseJson> getCloudVersion() async {
   const releasesApi =
-      "https://api.github.com/repos/breeze-project-org/Breeze/releases/latest";
+      'https://api.github.com/repos/$appUpdateRepository/releases/latest';
+  if (isPersonalUpdateChannel) {
+    return GithubReleaseJson.fromJson(await fetchReleaseData(releasesApi));
+  }
 
   try {
     logger.d('尝试使用自建 API: $breezeLatestReleaseApi');
@@ -183,23 +189,7 @@ Future<GithubReleaseJson> getCloudVersion() async {
 bool isUpdateAvailable(String cloudVersion, String localVersion) {
   logger.d('App version: $localVersion\nCloud version: $cloudVersion');
 
-  cloudVersion = cloudVersion.replaceFirst('v', '');
-
-  final cloudVersionParts = cloudVersion.split('.');
-  final localVersionParts = localVersion.split('.');
-
-  for (int i = 0; i < 3; i++) {
-    final int cloudPart = int.parse(cloudVersionParts[i]);
-    final int localPart = int.parse(localVersionParts[i]);
-
-    if (cloudPart > localPart) {
-      return true;
-    } else if (cloudPart < localPart) {
-      return false;
-    }
-  }
-
-  return false;
+  return compareAppVersions(cloudVersion, localVersion) > 0;
 }
 
 Future<void> installApk(String apkUrl) async {
@@ -265,12 +255,18 @@ Future<void> checkUpdate(BuildContext context) async {
   if (!context.mounted) return;
   // 静默期只抑制弹窗，仍然检测版本，好让「更新日志」保留 NEW 徽标。
   final snoozed = await isUpdateReminderSnoozed();
-  final temp = await getCloudVersion();
+  final GithubReleaseJson temp;
+  try {
+    temp = await getCloudVersion();
+  } catch (e, stackTrace) {
+    logger.w('检查更新失败', error: e, stackTrace: stackTrace);
+    return;
+  }
   final cloudVersion = temp.tagName;
   final releaseInfo = temp.body;
   final String localVersion = await getAppVersion();
   final url =
-      'https://github.com/breeze-project-org/Breeze/releases/tag/$cloudVersion';
+      'https://github.com/$appUpdateRepository/releases/tag/$cloudVersion';
   DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
   String arch = t.update.unknownArch;
   try {

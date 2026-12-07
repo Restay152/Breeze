@@ -43,9 +43,10 @@ fun findRustlsPlatformVerifierProject(): String {
     return File(File(manifestPath).parentFile, "maven").path
 }
 
+val personalBuild = providers.gradleProperty("personalBuild").orNull == "true"
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
+if (!personalBuild && keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
@@ -69,6 +70,8 @@ android {
 
     defaultConfig {
         // sentry v10 原生层要求 API 26+，Flutter 默认 24 会导致 release 构建失败
+        applicationId = if (personalBuild) "com.zephyr.breeze.soutu" else "com.zephyr.breeze"
+        manifestPlaceholders["appLabel"] = if (personalBuild) "Breeze 搜图个人版" else "Breeze"
         minSdk = 26
         targetSdk = 36
         versionCode = flutter.versionCode
@@ -77,10 +80,17 @@ android {
 
     signingConfigs {
         create("release") {
-            keyAlias = keystoreProperties.getProperty("keyAlias")
-            keyPassword = keystoreProperties.getProperty("keyPassword")
-            storeFile = keystoreProperties.getProperty("storeFile")?.let { project.file(it) }
-            storePassword = keystoreProperties.getProperty("storePassword")
+            if (personalBuild) {
+                keyAlias = System.getenv("BREEZE_PERSONAL_KEY_ALIAS")
+                keyPassword = System.getenv("BREEZE_PERSONAL_KEY_PASSWORD")
+                storeFile = System.getenv("BREEZE_PERSONAL_KEYSTORE")?.let { file(it) }
+                storePassword = System.getenv("BREEZE_PERSONAL_STORE_PASSWORD")
+            } else {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { project.file(it) }
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
         }
     }
 

@@ -1,0 +1,26 @@
+name: Personal upstream sync
+on:
+  schedule:
+    - cron: '15 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+concurrency:
+  group: personal-upstream-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.repository == 'Restay152/Breeze'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: personal/soutu
+          fetch-depth: 0
+      - name: 为上游稳定版创建待审查 PR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 personal/sync_upstream.py

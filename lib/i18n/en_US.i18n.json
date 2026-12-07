@@ -1576,5 +1576,26 @@
   "dialog": {
     "hideOrClose": "Hide to tray or close app",
     "rememberChoice": "Remember my choice"
+  },
+  "imageSearch": {
+    "title": "Image search",
+    "hint": "Select an image, or share one from Telegram or your gallery. Images are uploaded to soutubot.moe.",
+    "select": "Select image",
+    "strict": "Strict matching",
+    "resize": "Server image processing",
+    "preparing": "Preparing image…",
+    "uploading": "Uploading image…",
+    "queued": "Queued…",
+    "running": "Searching…",
+    "cancel": "Cancel",
+    "retry": "Retry / resume task",
+    "partial": "Some sources did not respond. Available results are shown below.",
+    "empty": "No matches found. Try cropping the screenshot or turning off strict matching.",
+    "lowScore": "Low similarity. Check the cover and title.",
+    "detail": "Open details",
+    "website": "Open website",
+    "missingPlugin": "Source missing or disabled",
+    "installHint": "Install and enable this source, and complete its login or API configuration, then return to this result.",
+    "install": "Plugin store"
   }
 }

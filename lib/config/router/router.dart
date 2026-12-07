@@ -37,6 +37,7 @@ class AppRouter extends RootStackRouter {
     AutoRoute(page: LoginRoute.page),
     AutoRoute(page: ComicListRoute.page),
     AutoRoute(page: DiscoverRoute.page),
+    AutoRoute(page: ImageSearchRoute.page),
     AutoRoute(page: SearchResultRoute.page),
     AutoRoute(page: SearchAggregateResultRoute.page),
     AutoRoute(page: ComicInfoRoute.page),

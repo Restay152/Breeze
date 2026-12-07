@@ -1577,5 +1577,26 @@
   "dialog": {
     "hideOrClose": "隐藏到托盘或关闭程序",
     "rememberChoice": "记住我的选择"
+  },
+  "imageSearch": {
+    "title": "以图搜图",
+    "hint": "选择图片，或从 Telegram、相册分享一张图片到这里。图片将上传至 soutubot.moe。",
+    "select": "选择图片",
+    "strict": "严格匹配",
+    "resize": "服务端图像处理",
+    "preparing": "正在处理图片…",
+    "uploading": "正在上传图片…",
+    "queued": "正在排队…",
+    "running": "正在搜索…",
+    "cancel": "取消",
+    "retry": "重试 / 查询原任务",
+    "partial": "部分来源未返回结果，以下为已获取的结果。",
+    "empty": "没有找到匹配图片，试试裁剪截图或关闭严格匹配。",
+    "lowScore": "相似度较低，请核对封面与标题。",
+    "detail": "打开详情",
+    "website": "打开网页",
+    "missingPlugin": "图源未安装或未启用",
+    "installHint": "请先在插件管理中安装、启用此图源，并完成其登录或 API 配置，然后回来打开结果。",
+    "install": "插件商店"
   }
 }

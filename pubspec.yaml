@@ -53,6 +53,7 @@ dependencies:
   # 数据模型与本地存储
   json_annotation: ^4.12.0 # 模型: JSON 注解
   freezed_annotation: ^3.0.0 # 模型: Freezed 注解
+  image: ^4.9.0 # 搜图上传前压缩
   file_selector: ^1.1.0 # 文件: 文件选择器
   file_selector_platform_interface: ^2.7.0 # 文件: OHOS 平台实现接口
   shared_preferences: ^2.5.4 # 文件: 键值对存储器
@@ -160,6 +161,7 @@ flutter:
     - asset/image/bika_image/cat_leaderboard.jpg
     - asset/image/bika_image/cat_random.jpg
     - asset/image/assets/default_cover.png
+    - asset/plugins/soutubot.bundle.cjs
     - .env.proxy
 
 sentry:

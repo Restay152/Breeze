@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:zephyr/page/image_search/models/image_search_result.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/page/comic_list/models/comic_list_scene.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
@@ -31,6 +32,15 @@ class DiscoverRouter {
     }
 
     switch (type) {
+      case 'openImageSearch':
+        await context.pushRoute(
+          ImageSearchRoute(
+            providerId: resolveComicActionSource(
+              asJsonMap(action['payload']),
+              currentFrom,
+            ),
+          ),
+        );
       case 'openSearch':
         await _openSearch(
           context,
@@ -220,7 +230,7 @@ class DiscoverRouter {
       return;
     }
 
-    final source = currentFrom.trim();
+    final source = resolveComicActionSource(payload, currentFrom);
     if (source.isEmpty) {
       return;
     }
@@ -233,6 +243,7 @@ class DiscoverRouter {
         comicId: comicId,
         from: source,
         type: ComicEntryType.normal,
+        extern: asJsonMap(payload['extern']),
       ),
     );
   }

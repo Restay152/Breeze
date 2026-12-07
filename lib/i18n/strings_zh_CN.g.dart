@@ -83,6 +83,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$web$zh_CN web = Translations$web$zh_CN.internal(_root);
 	late final Translations$update$zh_CN update = Translations$update$zh_CN.internal(_root);
 	late final Translations$dialog$zh_CN dialog = Translations$dialog$zh_CN.internal(_root);
+	late final Translations$imageSearch$zh_CN imageSearch = Translations$imageSearch$zh_CN.internal(_root);
 }
 
 // Path: database
@@ -4930,6 +4931,72 @@ class Translations$dialog$zh_CN {
 	String get rememberChoice => '记住我的选择';
 }
 
+// Path: imageSearch
+class Translations$imageSearch$zh_CN {
+	Translations$imageSearch$zh_CN.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh-CN: '以图搜图'
+	String get title => '以图搜图';
+
+	/// zh-CN: '选择图片，或从 Telegram、相册分享一张图片到这里。图片将上传至 soutubot.moe。'
+	String get hint => '选择图片，或从 Telegram、相册分享一张图片到这里。图片将上传至 soutubot.moe。';
+
+	/// zh-CN: '选择图片'
+	String get select => '选择图片';
+
+	/// zh-CN: '严格匹配'
+	String get strict => '严格匹配';
+
+	/// zh-CN: '服务端图像处理'
+	String get resize => '服务端图像处理';
+
+	/// zh-CN: '正在处理图片…'
+	String get preparing => '正在处理图片…';
+
+	/// zh-CN: '正在上传图片…'
+	String get uploading => '正在上传图片…';
+
+	/// zh-CN: '正在排队…'
+	String get queued => '正在排队…';
+
+	/// zh-CN: '正在搜索…'
+	String get running => '正在搜索…';
+
+	/// zh-CN: '取消'
+	String get cancel => '取消';
+
+	/// zh-CN: '重试 / 查询原任务'
+	String get retry => '重试 / 查询原任务';
+
+	/// zh-CN: '部分来源未返回结果，以下为已获取的结果。'
+	String get partial => '部分来源未返回结果，以下为已获取的结果。';
+
+	/// zh-CN: '没有找到匹配图片，试试裁剪截图或关闭严格匹配。'
+	String get empty => '没有找到匹配图片，试试裁剪截图或关闭严格匹配。';
+
+	/// zh-CN: '相似度较低，请核对封面与标题。'
+	String get lowScore => '相似度较低，请核对封面与标题。';
+
+	/// zh-CN: '打开详情'
+	String get detail => '打开详情';
+
+	/// zh-CN: '打开网页'
+	String get website => '打开网页';
+
+	/// zh-CN: '图源未安装或未启用'
+	String get missingPlugin => '图源未安装或未启用';
+
+	/// zh-CN: '请先在插件管理中安装、启用此图源，并完成其登录或 API 配置，然后回来打开结果。'
+	String get installHint => '请先在插件管理中安装、启用此图源，并完成其登录或 API 配置，然后回来打开结果。';
+
+	/// zh-CN: '插件商店'
+	String get install => '插件商店';
+}
+
 /// The flat map containing all translations for locale <zh-CN>.
 /// Only for edge cases! For simple maps, use the map function of this library.
 ///
@@ -6444,6 +6511,25 @@ extension on Translations {
 			'update.unknownArch' => '未知',
 			'dialog.hideOrClose' => '隐藏到托盘或关闭程序',
 			'dialog.rememberChoice' => '记住我的选择',
+			'imageSearch.title' => '以图搜图',
+			'imageSearch.hint' => '选择图片，或从 Telegram、相册分享一张图片到这里。图片将上传至 soutubot.moe。',
+			'imageSearch.select' => '选择图片',
+			'imageSearch.strict' => '严格匹配',
+			'imageSearch.resize' => '服务端图像处理',
+			'imageSearch.preparing' => '正在处理图片…',
+			'imageSearch.uploading' => '正在上传图片…',
+			'imageSearch.queued' => '正在排队…',
+			'imageSearch.running' => '正在搜索…',
+			'imageSearch.cancel' => '取消',
+			'imageSearch.retry' => '重试 / 查询原任务',
+			'imageSearch.partial' => '部分来源未返回结果，以下为已获取的结果。',
+			'imageSearch.empty' => '没有找到匹配图片，试试裁剪截图或关闭严格匹配。',
+			'imageSearch.lowScore' => '相似度较低，请核对封面与标题。',
+			'imageSearch.detail' => '打开详情',
+			'imageSearch.website' => '打开网页',
+			'imageSearch.missingPlugin' => '图源未安装或未启用',
+			'imageSearch.installHint' => '请先在插件管理中安装、启用此图源，并完成其登录或 API 配置，然后回来打开结果。',
+			'imageSearch.install' => '插件商店',
 			_ => null,
 		};
 	}

@@ -1,4 +1,5 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/router/router.gr.dart';
@@ -37,6 +38,12 @@ class _DiscoverView extends StatelessWidget {
       showBack: false,
       maxContentWidth: 880,
       actions: [
+        if (!AppClientModeStore.isServerMode)
+          CalmIconButton(
+            icon: Icons.image_search_outlined,
+            tooltip: t.imageSearch.title,
+            onPressed: () => context.pushRoute(ImageSearchRoute()),
+          ),
         CalmIconButton(
           icon: Icons.search_rounded,
           tooltip: t.discover.search,

@@ -115,3 +115,10 @@ native/generated/ir.json
 /test/fixtures/manual_import/
 
 .tmp/
+
+# 个人搜图插件构建缓存（构建时生成随包资源）
+/personal/plugins/soutubot/dist/
+/asset/plugins/soutubot.bundle.cjs
+/personal/.secrets/
+
+/personal/__pycache__/

@@ -78,6 +78,7 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 	@override late final _Translations$web$en_US web = _Translations$web$en_US._(_root);
 	@override late final _Translations$update$en_US update = _Translations$update$en_US._(_root);
 	@override late final _Translations$dialog$en_US dialog = _Translations$dialog$en_US._(_root);
+	@override late final _Translations$imageSearch$en_US imageSearch = _Translations$imageSearch$en_US._(_root);
 }
 
 // Path: database
@@ -1922,6 +1923,34 @@ class _Translations$dialog$en_US extends Translations$dialog$zh_CN {
 	@override String get rememberChoice => 'Remember my choice';
 }
 
+// Path: imageSearch
+class _Translations$imageSearch$en_US extends Translations$imageSearch$zh_CN {
+	_Translations$imageSearch$en_US._(TranslationsEnUs root) : this._root = root, super.internal(root);
+
+	final TranslationsEnUs _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Image search';
+	@override String get hint => 'Select an image, or share one from Telegram or your gallery. Images are uploaded to soutubot.moe.';
+	@override String get select => 'Select image';
+	@override String get strict => 'Strict matching';
+	@override String get resize => 'Server image processing';
+	@override String get preparing => 'Preparing image…';
+	@override String get uploading => 'Uploading image…';
+	@override String get queued => 'Queued…';
+	@override String get running => 'Searching…';
+	@override String get cancel => 'Cancel';
+	@override String get retry => 'Retry / resume task';
+	@override String get partial => 'Some sources did not respond. Available results are shown below.';
+	@override String get empty => 'No matches found. Try cropping the screenshot or turning off strict matching.';
+	@override String get lowScore => 'Low similarity. Check the cover and title.';
+	@override String get detail => 'Open details';
+	@override String get website => 'Open website';
+	@override String get missingPlugin => 'Source missing or disabled';
+	@override String get installHint => 'Install and enable this source, and complete its login or API configuration, then return to this result.';
+	@override String get install => 'Plugin store';
+}
+
 /// The flat map containing all translations for locale <en-US>.
 /// Only for edge cases! For simple maps, use the map function of this library.
 ///
@@ -3435,6 +3464,25 @@ extension on TranslationsEnUs {
 			'update.unknownArch' => 'Unknown',
 			'dialog.hideOrClose' => 'Hide to tray or close app',
 			'dialog.rememberChoice' => 'Remember my choice',
+			'imageSearch.title' => 'Image search',
+			'imageSearch.hint' => 'Select an image, or share one from Telegram or your gallery. Images are uploaded to soutubot.moe.',
+			'imageSearch.select' => 'Select image',
+			'imageSearch.strict' => 'Strict matching',
+			'imageSearch.resize' => 'Server image processing',
+			'imageSearch.preparing' => 'Preparing image…',
+			'imageSearch.uploading' => 'Uploading image…',
+			'imageSearch.queued' => 'Queued…',
+			'imageSearch.running' => 'Searching…',
+			'imageSearch.cancel' => 'Cancel',
+			'imageSearch.retry' => 'Retry / resume task',
+			'imageSearch.partial' => 'Some sources did not respond. Available results are shown below.',
+			'imageSearch.empty' => 'No matches found. Try cropping the screenshot or turning off strict matching.',
+			'imageSearch.lowScore' => 'Low similarity. Check the cover and title.',
+			'imageSearch.detail' => 'Open details',
+			'imageSearch.website' => 'Open website',
+			'imageSearch.missingPlugin' => 'Source missing or disabled',
+			'imageSearch.installHint' => 'Install and enable this source, and complete its login or API configuration, then return to this result.',
+			'imageSearch.install' => 'Plugin store',
 			_ => null,
 		};
 	}

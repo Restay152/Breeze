@@ -1,3 +1,4 @@
+import 'package:zephyr/service/update/personal_update.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
@@ -15,7 +16,7 @@ import 'package:zephyr/util/system/external_link.dart';
 const _proxyReleasesApiUrl =
     '$breezeGithubApi/repos/breeze-project-org/Breeze/releases';
 const _githubReleasesApiUrl =
-    'https://api.github.com/repos/breeze-project-org/Breeze/releases';
+    'https://api.github.com/repos/$appUpdateRepository/releases';
 
 @RoutePage()
 class ChangelogPage extends StatefulWidget {
@@ -80,7 +81,10 @@ class _ChangelogPageState extends State<ChangelogPage> {
       final requestPage = refresh ? 1 : _page;
 
       List<GithubReleaseJson>? newData;
-      for (final url in [_proxyReleasesApiUrl, _githubReleasesApiUrl]) {
+      for (final url in [
+        if (!isPersonalUpdateChannel) _proxyReleasesApiUrl,
+        _githubReleasesApiUrl,
+      ]) {
         try {
           final response = await fetch(
             url,
