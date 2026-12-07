@@ -17,19 +17,18 @@ import 'package:zephyr/widgets/comic_simplify_entry/cover.dart';
 
 @RoutePage()
 class ImageSearchPage extends StatelessWidget {
-  const ImageSearchPage({
-    super.key,
-    this.providerId = imageSearchPluginId,
-    this.sharedPath,
-  });
-  final String providerId;
+  const ImageSearchPage({super.key, this.providerId, this.sharedPath});
+  final String? providerId;
   final String? sharedPath;
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) =>
-        ImageSearchCubit(api: PluginImageSearchApi(providerId: providerId)),
-    child: _ImageSearchView(providerId: providerId, sharedPath: sharedPath),
-  );
+  Widget build(BuildContext context) {
+    final source = providerId ?? imageSearchPluginId;
+    return BlocProvider(
+      create: (_) =>
+          ImageSearchCubit(api: PluginImageSearchApi(providerId: source)),
+      child: _ImageSearchView(providerId: source, sharedPath: sharedPath),
+    );
+  }
 }
 
 class _ImageSearchView extends StatefulWidget {

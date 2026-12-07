@@ -1017,7 +1017,7 @@ class GlobalSettingRouteArgs {
 class ImageSearchRoute extends _i50.PageRouteInfo<ImageSearchRouteArgs> {
   ImageSearchRoute({
     _i51.Key? key,
-    String providerId = imageSearchPluginId,
+    String? providerId,
     String? sharedPath,
     List<_i50.PageRouteInfo>? children,
   }) : super(
@@ -1048,15 +1048,11 @@ class ImageSearchRoute extends _i50.PageRouteInfo<ImageSearchRouteArgs> {
 }
 
 class ImageSearchRouteArgs {
-  const ImageSearchRouteArgs({
-    this.key,
-    this.providerId = imageSearchPluginId,
-    this.sharedPath,
-  });
+  const ImageSearchRouteArgs({this.key, this.providerId, this.sharedPath});
 
   final _i51.Key? key;
 
-  final String providerId;
+  final String? providerId;
 
   final String? sharedPath;
 

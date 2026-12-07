@@ -89,7 +89,10 @@ class _ChangelogPageState extends State<ChangelogPage> {
           final response = await fetch(
             url,
             query: {'page': requestPage, 'per_page': _perPage},
-            headers: {'Accept': 'application/vnd.github.v3+json'},
+            headers: {
+              'Accept': 'application/vnd.github.v3+json',
+              'User-Agent': 'Breeze',
+            },
           );
 
           final body = response.text;
