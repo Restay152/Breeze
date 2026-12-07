@@ -136,7 +136,9 @@ class _ImageSearchViewState extends State<_ImageSearchView> {
               TextButton.icon(
                 onPressed: cubit.retry,
                 icon: const Icon(Icons.refresh),
-                label: Text(t.imageSearch.retry),
+                label: Text(
+                  state.jobId == null ? t.discover.search : t.imageSearch.retry,
+                ),
               ),
             if (state.partial) Text(t.imageSearch.partial),
             for (final warning in state.warnings) Text(warning),

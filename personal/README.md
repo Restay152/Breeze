@@ -47,9 +47,9 @@ flutter test test/page/image_search test/service/personal_update_test.dart
 
 工具版本以 `.fvmrc`、`rust/rust-toolchain.toml`、`android/app/build.gradle.kts` 为准。还需 LLVM/Clang、对应系统的 C/C++ 工具链、Java 21、Android SDK/NDK。Windows 上只有 Rust 而没有 MSVC 时，原生资产测试和完整代码生成无法完成。
 
-GitHub Actions 的 `Personal Android` 会构建插件、运行统一代码生成、静态检查与任务测试，构建 ARM64 APK。普通 push 仅上传构建产物；在 `personal/soutu` 手动运行并勾选 `publish`，通过检查后才创建个人 Release。PR 运行调试编译且不使用个人签名。
+GitHub Actions 的 `Personal Android` 会构建插件、运行统一代码生成、静态检查与任务测试，构建 ARM64 APK。普通 push 仅上传构建产物；在 `personal/soutu` 手动运行并勾选 `publish`，通过检查后才创建个人 Release。PR 和同步分支运行调试编译且不使用个人签名；只有 `personal/soutu` 构建使用签名密钥。
 
-个人签名通过仓库 Secrets 提供：`PERSONAL_KEYSTORE_BASE64`、`PERSONAL_KEY_ALIAS`、`PERSONAL_KEY_PASSWORD`、`PERSONAL_STORE_PASSWORD`。不使用或修改官方 git-crypt 签名文件。首次生成的个人密钥须永久备份；丢失后无法给现有安装包签名升级。
+个人签名通过仓库 Secrets 提供：`PERSONAL_KEYSTORE_BASE64`、`PERSONAL_KEY_ALIAS`、`PERSONAL_KEY_PASSWORD`、`PERSONAL_STORE_PASSWORD`。不使用或修改官方 git-crypt 签名文件。公开证书指纹记录在 `personal/signing-certificate.sha256`，CI 会校验 APK 的包名、分享入口、ARM64 组件及该签名。首次生成的个人密钥须永久备份；丢失后无法给现有安装包签名升级。
 
 本地发布构建需配置同一套签名环境变量（不要写入仓库）：
 

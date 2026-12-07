@@ -16,6 +16,7 @@ def github(path, method="GET", body=None):
         "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
         "Accept": "application/vnd.github+json",
         "User-Agent": "Breeze-personal-sync",
+        "Content-Type": "application/json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
     request = urllib.request.Request(

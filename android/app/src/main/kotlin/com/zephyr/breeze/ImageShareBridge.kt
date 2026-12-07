@@ -42,15 +42,16 @@ class ImageShareBridge(private val context: Context, messenger: BinaryMessenger)
     @Suppress("DEPRECATION")
     fun handle(intent: Intent?) {
         if (intent == null || intent.action !in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
-        val multiple = intent.action == Intent.ACTION_SEND_MULTIPLE
+        val multiple = intent.action == Intent.ACTION_SEND_MULTIPLE || (intent.clipData?.itemCount ?: 0) > 1
         intent.action = null // Activity 重建时不重复上传。
         val current = ++generation
         if (multiple || intent.type?.startsWith("image/") != true) {
             publish(mapOf("error" to "每次请只分享一张 JPEG、PNG 或 WebP 图片。"))
             return
         }
-        val uri = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        val streamUri = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
             else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        val uri = streamUri ?: intent.clipData?.let { if (it.itemCount == 1) it.getItemAt(0).uri else null } ?: intent.data
         if (uri?.scheme != "content") {
             publish(mapOf("error" to "无法读取分享图片，请使用系统相册分享。")); return
         }

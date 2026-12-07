@@ -64,6 +64,11 @@ class ImageSearchCubit extends Cubit<ImageSearchState> {
         strict: strict ?? state.strict,
         resize: resize ?? state.resize,
         jobId: null,
+        phase: ImageSearchPhase.idle,
+        items: [],
+        warnings: [],
+        partial: false,
+        error: null,
       ),
     );
   }
@@ -77,6 +82,8 @@ class ImageSearchCubit extends Cubit<ImageSearchState> {
         items: [],
         jobId: null,
         image: null,
+        warnings: [],
+        partial: false,
       ),
     );
     try {
