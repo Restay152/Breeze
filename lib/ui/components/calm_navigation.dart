@@ -318,7 +318,7 @@ class _CalmSidebarItemState extends State<CalmSidebarItem> {
                 ? c.accentSoft
                 : _hovered
                 ? c.surface2
-                : Colors.transparent,
+                : c.surface2.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(11),
           ),
           child: Row(

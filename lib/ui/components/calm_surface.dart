@@ -199,7 +199,7 @@ class _CalmListTileState extends State<CalmListTile> {
           decoration: BoxDecoration(
             color: _hovered && clickable
                 ? c.surface2.withValues(alpha: 0.7)
-                : Colors.transparent,
+                : c.surface2.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(widget.borderRadius),
           ),
           child: Row(

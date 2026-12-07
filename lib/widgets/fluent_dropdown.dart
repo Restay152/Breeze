@@ -569,7 +569,7 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
         ? selectedColor
         : isActive
         ? hoverColor
-        : Colors.transparent;
+        : hoverColor.withValues(alpha: 0);
     final disabledColor = c.text3;
     final iconColor = entry.enabled ? c.text2 : disabledColor;
 
