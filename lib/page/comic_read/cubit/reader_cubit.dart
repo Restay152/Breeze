@@ -46,4 +46,9 @@ class ReaderCubit extends Cubit<ReaderState> {
     if (state.isComicRolling == rolling) return;
     emit(state.copyWith(isComicRolling: rolling));
   }
+
+  void updateIsZoomed(bool isZoomed) {
+    if (state.isZoomed == isZoomed) return;
+    emit(state.copyWith(isZoomed: isZoomed));
+  }
 }

@@ -932,6 +932,13 @@ class _Translations$reader$en_US extends Translations$reader$zh_CN {
 	@override String get preloadImageCountSubtitle => 'Download images after the current reading position in advance';
 	@override String get preloadChapterCount => 'Preloaded chapter count';
 	@override String get preloadChapterCountSubtitle => 'Load following chapter information in advance';
+	@override String get imageDecodeMode => 'Image decode mode';
+	@override String get imageDecodeSmart => 'Smart HD';
+	@override String get imageDecodeSmartSubtitle => 'Decode to screen pixels normally to save memory; switch active pages to full resolution when zoomed';
+	@override String get imageDecodeScreen => 'Screen pixels';
+	@override String get imageDecodeScreenSubtitle => 'Always decode to screen physical pixel width; lowest memory usage, may blur when zoomed on low-DPI screens';
+	@override String get imageDecodeOriginal => 'Original';
+	@override String get imageDecodeOriginalSubtitle => 'Always decode at full original resolution; sharpest quality at the cost of higher memory usage';
 	@override String get background => 'Background';
 	@override String get auto => 'Auto';
 	@override String get black => 'Black';
@@ -1000,7 +1007,7 @@ class _Translations$reader$en_US extends Translations$reader$zh_CN {
 	@override String get zoomedContinuousScrollSubtitle => 'Webtoon mode only. After zooming, drag vertically with one finger to keep scrolling; turn off if gestures misbehave';
 	@override String get webtoonScrollSection => 'Webtoon scrolling';
 	@override String get webtoonScrollLimit => 'Limit webtoon scroll speed';
-	@override String get webtoonScrollLimitSubtitle => 'Reduces fling glide distance and disables consecutive swipe boost (stored locally on this device only)';
+	@override String get webtoonScrollLimitSubtitle => 'Reduces fling glide distance and disables consecutive swipe boost';
 	@override String get webtoonScrollSpeed => 'Fling momentum';
 	@override String get screenHeightPercent => '% screen height';
 	@override String get milliseconds => 'ms';
@@ -2724,6 +2731,13 @@ extension on TranslationsEnUs {
 			'reader.preloadImageCountSubtitle' => 'Download images after the current reading position in advance',
 			'reader.preloadChapterCount' => 'Preloaded chapter count',
 			'reader.preloadChapterCountSubtitle' => 'Load following chapter information in advance',
+			'reader.imageDecodeMode' => 'Image decode mode',
+			'reader.imageDecodeSmart' => 'Smart HD',
+			'reader.imageDecodeSmartSubtitle' => 'Decode to screen pixels normally to save memory; switch active pages to full resolution when zoomed',
+			'reader.imageDecodeScreen' => 'Screen pixels',
+			'reader.imageDecodeScreenSubtitle' => 'Always decode to screen physical pixel width; lowest memory usage, may blur when zoomed on low-DPI screens',
+			'reader.imageDecodeOriginal' => 'Original',
+			'reader.imageDecodeOriginalSubtitle' => 'Always decode at full original resolution; sharpest quality at the cost of higher memory usage',
 			'reader.background' => 'Background',
 			'reader.auto' => 'Auto',
 			'reader.black' => 'Black',
@@ -2792,7 +2806,7 @@ extension on TranslationsEnUs {
 			'reader.zoomedContinuousScrollSubtitle' => 'Webtoon mode only. After zooming, drag vertically with one finger to keep scrolling; turn off if gestures misbehave',
 			'reader.webtoonScrollSection' => 'Webtoon scrolling',
 			'reader.webtoonScrollLimit' => 'Limit webtoon scroll speed',
-			'reader.webtoonScrollLimitSubtitle' => 'Reduces fling glide distance and disables consecutive swipe boost (stored locally on this device only)',
+			'reader.webtoonScrollLimitSubtitle' => 'Reduces fling glide distance and disables consecutive swipe boost',
 			'reader.webtoonScrollSpeed' => 'Fling momentum',
 			'reader.screenHeightPercent' => '% screen height',
 			'reader.milliseconds' => 'ms',
@@ -2967,6 +2981,8 @@ extension on TranslationsEnUs {
 			'cache.autoClean' => 'Auto clean cache',
 			'cache.autoCleanSubtitle' => 'Automatically clean old cache when exceeding limit',
 			'cache.calculating' => 'Calculating...',
+			_ => null,
+		} ?? switch (path) {
 			'cache.calculateFailed' => 'Calculate failed',
 			'dataBackup.serverExportHint' => 'In full C/S mode the backup is exported by the server (JSON)',
 			'dataBackup.serverImportHint' => 'Pick a .json backup exported by the server',
@@ -2974,8 +2990,6 @@ extension on TranslationsEnUs {
 			'dataBackup.webDownloadFailed' => 'Browser download failed',
 			'dataBackup.serverImportConfirm' => 'Server data will be restored from the backup and current data overwritten.',
 			'dataBackup.serverImportSuccess' => 'Server data restored',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.title' => 'Data Import/Export',
 			'dataBackup.exportSection' => 'Export',
 			'dataBackup.importSection' => 'Import',

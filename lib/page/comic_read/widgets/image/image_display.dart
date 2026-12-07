@@ -39,6 +39,8 @@ class _ImageDisplayState extends State<ImageDisplay> {
   double? _aspectRatio;
   bool _einkDelayFinished = true;
   bool _wasRowActive = false;
+  bool _hasLoadedFrame = false;
+  bool _upgradedToOriginal = false;
 
   bool get isColumn => widget.isColumn;
 
@@ -56,6 +58,8 @@ class _ImageDisplayState extends State<ImageDisplay> {
     if (widget.imagePath != oldWidget.imagePath) {
       _stopListening();
       _aspectRatio = null;
+      _hasLoadedFrame = false;
+      _upgradedToOriginal = false;
       _resolveImageMeta();
     }
 
@@ -210,6 +214,25 @@ class _ImageDisplayState extends State<ImageDisplay> {
     final currentPageIndex = context.select(
       (ReaderCubit c) => c.state.currentSlot,
     );
+    final decodeMode = readSetting.imageDecodeMode;
+    final isZoomed = context.select((ReaderCubit c) => c.state.isZoomed);
+    final isZoomTarget = isColumn
+        ? (currentPageIndex - widget.pageSlotIndex).abs() <= 1
+        : currentPageIndex == widget.pageSlotIndex;
+
+    if (decodeMode == ReaderImageDecodeMode.smart && isZoomed && isZoomTarget) {
+      // 单页一旦在放大时切过原图，缩回时不立刻退回 ResizeImage，避免来回缩放闪烁/重复解码。
+      _upgradedToOriginal = true;
+    } else if (decodeMode != ReaderImageDecodeMode.smart) {
+      _upgradedToOriginal = false;
+    }
+
+    final useOriginalResolution = switch (decodeMode) {
+      ReaderImageDecodeMode.original => true,
+      ReaderImageDecodeMode.screenFit => false,
+      ReaderImageDecodeMode.smart => _upgradedToOriginal,
+    };
+
     final canUseEinkMask =
         !isColumn && readMode != 0 && readSetting.einkOptimization;
     final isActiveRowImage =
@@ -232,7 +255,8 @@ class _ImageDisplayState extends State<ImageDisplay> {
         final width = constraints.maxWidth;
         // cacheWidth 的单位是物理像素；这里手动乘 devicePixelRatio，
         // 等价于 Flutter 3.50 的 useLogicalCacheSize（OHOS fork 3.47 没有该参数）。
-        final decodeWidth = width.isFinite && width >= 1
+        final decodeWidth =
+            !useOriginalResolution && width.isFinite && width >= 1
             ? (width * MediaQuery.devicePixelRatioOf(context)).ceil()
             : null;
 
@@ -274,18 +298,19 @@ class _ImageDisplayState extends State<ImageDisplay> {
             alignment: widget.imageAlignment,
             gaplessPlayback: true,
             frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-              if (wasSynchronouslyLoaded || frame != null) {
-                if (!isColumn &&
-                    canUseEinkMask &&
-                    isActiveRowImage &&
-                    !_einkDelayFinished) {
-                  return Container(width: width, color: Colors.white);
-                }
-                return child;
+              final frameReady = wasSynchronouslyLoaded || frame != null;
+              if (frameReady && !_hasLoadedFrame) {
+                _hasLoadedFrame = true;
               }
 
               if (canUseEinkMask && isActiveRowImage && !_einkDelayFinished) {
                 return Container(width: width, color: Colors.white);
+              }
+
+              // 切换 ImageProvider（如放大升到原图）时即使开了 gaplessPlayback，
+              // Flutter 也会先把 frame 重置为 null；这里保留已出帧的旧图直到原图就绪，避免闪白/转圈。
+              if (frameReady || _hasLoadedFrame) {
+                return child;
               }
               return loadingPlaceholder();
             },

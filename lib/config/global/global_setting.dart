@@ -23,6 +23,13 @@ enum ReaderInfoHorizontalPosition { left, center, right }
 
 enum ReaderBackgroundMode { auto, black, white, grey }
 
+/// 阅读页图片解码模式。
+///
+/// - [smart]：平时按屏幕物理像素宽度解码，放大后当前活跃页自动切换为原图分辨率。
+/// - [screenFit]：始终按屏幕物理像素宽度解码，内存占用最低。
+/// - [original]：始终按原图分辨率解码。
+enum ReaderImageDecodeMode { smart, screenFit, original }
+
 enum ReaderTapPageTurnMode { fullScreen, leftHand, rightHand }
 
 enum SyncServiceType { none, webdav, s3 }
@@ -446,6 +453,7 @@ abstract class ReadSettingState with _$ReadSettingState {
     @Default(12) int pageInfoEdgePadding,
     @Default(82) int pageInfoOpacityPercent,
     @Default(12) int pageInfoFontSize,
+    @Default(ReaderImageDecodeMode.smart) ReaderImageDecodeMode imageDecodeMode,
   }) = _ReadSettingState;
 
   factory ReadSettingState.fromJson(Map<String, dynamic> json) =>

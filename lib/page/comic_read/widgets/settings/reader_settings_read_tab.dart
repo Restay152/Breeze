@@ -35,6 +35,8 @@ class _ReaderSettingsReadTab extends StatelessWidget {
           const SizedBox(height: 18),
           const _PreloadSection(),
           const SizedBox(height: 18),
+          const _ImageDecodeSection(),
+          const SizedBox(height: 18),
           const _ReadExperienceSection(),
         ],
       ),
@@ -400,6 +402,58 @@ class _PreloadSection extends StatelessWidget {
               effective,
               (current) => current.copyWith(preloadChapterCount: value),
             );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ImageDecodeSection extends StatelessWidget {
+  const _ImageDecodeSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final effective = context.watchTargetReadSetting();
+
+    Future<void> selectDecodeMode(ReaderImageDecodeMode mode) async {
+      if (effective.imageDecodeMode == mode) return;
+      HapticFeedback.selectionClick();
+      await context.updateEffectiveReadSetting(
+        effective,
+        (current) => current.copyWith(imageDecodeMode: mode),
+      );
+    }
+
+    return _SettingsSection(
+      title: t.reader.imageDecodeMode,
+      children: [
+        _SettingsChipRow([
+          _SettingsChoiceChip(
+            title: t.reader.imageDecodeSmart,
+            selected: effective.imageDecodeMode == ReaderImageDecodeMode.smart,
+            onTap: () => selectDecodeMode(ReaderImageDecodeMode.smart),
+          ),
+          _SettingsChoiceChip(
+            title: t.reader.imageDecodeScreen,
+            selected:
+                effective.imageDecodeMode == ReaderImageDecodeMode.screenFit,
+            onTap: () => selectDecodeMode(ReaderImageDecodeMode.screenFit),
+          ),
+          _SettingsChoiceChip(
+            title: t.reader.imageDecodeOriginal,
+            selected:
+                effective.imageDecodeMode == ReaderImageDecodeMode.original,
+            onTap: () => selectDecodeMode(ReaderImageDecodeMode.original),
+          ),
+        ]),
+        _SettingsNoticeCard(
+          text: switch (effective.imageDecodeMode) {
+            ReaderImageDecodeMode.smart => t.reader.imageDecodeSmartSubtitle,
+            ReaderImageDecodeMode.screenFit =>
+              t.reader.imageDecodeScreenSubtitle,
+            ReaderImageDecodeMode.original =>
+              t.reader.imageDecodeOriginalSubtitle,
           },
         ),
       ],

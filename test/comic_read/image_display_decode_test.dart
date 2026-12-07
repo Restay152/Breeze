@@ -17,56 +17,87 @@ final Uint8List _onePixelPng = base64Decode(
   'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
 
+class _FakeGlobalSettingCubit extends GlobalSettingCubit {
+  void setReadSetting(ReadSettingState readSetting) {
+    emit(state.copyWith(readSetting: readSetting));
+  }
+}
+
+Future<File> _createTempPngFile(WidgetTester tester) async {
+  final tempDir = Directory.systemTemp.createTempSync('image_display_');
+  addTearDown(() {
+    try {
+      tempDir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // 图片异步读取可能仍持有句柄，临时目录交给系统清理。
+    }
+  });
+  return File('${tempDir.path}/page.png')..writeAsBytesSync(_onePixelPng);
+}
+
+Future<void> _pumpImageDisplay(
+  WidgetTester tester, {
+  required File imageFile,
+  required GlobalSettingCubit globalCubit,
+  required ReaderCubit readerCubit,
+  double width = 400,
+  bool isColumn = true,
+  int pageSlotIndex = 0,
+}) async {
+  final sizeCubit = ImageSizeCubit.create(
+    defaultWidth: width,
+    count: 5,
+    sourceTag: 'test',
+    pageKeys: const ['page_0', 'page_1', 'page_2', 'page_3', 'page_4'],
+    chapterOrder: 0,
+    persistedCache: const {},
+  );
+  addTearDown(sizeCubit.close);
+
+  await tester.pumpWidget(
+    MultiBlocProvider(
+      providers: [
+        BlocProvider<GlobalSettingCubit>.value(value: globalCubit),
+        BlocProvider(create: (_) => ComicReadPreferenceCubit()),
+        BlocProvider<ReaderCubit>.value(value: readerCubit),
+        BlocProvider<ImageSizeCubit>.value(value: sizeCubit),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: width,
+            child: ImageDisplay(
+              imagePath: imageFile.path,
+              isColumn: isColumn,
+              pageSlotIndex: pageSlotIndex,
+              sizeCacheIndex: pageSlotIndex,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 void main() {
   testWidgets('高 DPI 下按屏幕物理像素解码（cacheWidth = 逻辑宽度 × dpr）', (tester) async {
     tester.view.devicePixelRatio = 3.0;
     tester.view.physicalSize = const Size(1200, 2400);
     addTearDown(tester.view.reset);
 
-    final tempDir = Directory.systemTemp.createTempSync('image_display_');
-    addTearDown(() {
-      try {
-        tempDir.deleteSync(recursive: true);
-      } on FileSystemException {
-        // 图片异步读取可能仍持有句柄，临时目录交给系统清理。
-      }
-    });
-    final imageFile = File('${tempDir.path}/page.png')
-      ..writeAsBytesSync(_onePixelPng);
-
-    final globalCubit = GlobalSettingCubit();
+    final imageFile = await _createTempPngFile(tester);
+    final globalCubit = _FakeGlobalSettingCubit();
     final readerCubit = ReaderCubit();
-    final sizeCubit = ImageSizeCubit.create(
-      defaultWidth: 400,
-      count: 1,
-      sourceTag: 'test',
-      pageKeys: const ['page_0'],
-      chapterOrder: 0,
-      persistedCache: const {},
-    );
+    addTearDown(() {
+      globalCubit.close();
+      readerCubit.close();
+    });
 
-    await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: globalCubit),
-          BlocProvider.value(value: ComicReadPreferenceCubit()),
-          BlocProvider.value(value: readerCubit),
-          BlocProvider.value(value: sizeCubit),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 400,
-              child: ImageDisplay(
-                imagePath: imageFile.path,
-                isColumn: true,
-                pageSlotIndex: 0,
-                sizeCacheIndex: 0,
-              ),
-            ),
-          ),
-        ),
-      ),
+    await _pumpImageDisplay(
+      tester,
+      imageFile: imageFile,
+      globalCubit: globalCubit,
+      readerCubit: readerCubit,
     );
 
     final image = tester.widget<Image>(find.byType(Image));
@@ -74,5 +105,120 @@ void main() {
     expect(provider, isA<ResizeImage>());
     // 逻辑宽度 400 × dpr 3；若直接传逻辑宽度，高 DPI 下会按 400 物理像素解码而发虚。
     expect((provider as ResizeImage).width, 1200);
+  });
+
+  testWidgets('智能高清模式：低分辨率屏平时按屏幕像素，放大后活跃页切换为原图并保持', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(360, 480);
+    addTearDown(tester.view.reset);
+
+    final imageFile = await _createTempPngFile(tester);
+    final globalCubit = _FakeGlobalSettingCubit();
+    final readerCubit = ReaderCubit();
+    addTearDown(() {
+      globalCubit.close();
+      readerCubit.close();
+    });
+
+    await _pumpImageDisplay(
+      tester,
+      imageFile: imageFile,
+      globalCubit: globalCubit,
+      readerCubit: readerCubit,
+      width: 360,
+      isColumn: false,
+      pageSlotIndex: 0,
+    );
+
+    // 1. 未放大时使用屏幕物理像素宽度 360。
+    var image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<ResizeImage>());
+    expect((image.image as ResizeImage).width, 360);
+
+    // 2. 放大后活跃页切换为原图分辨率（不再包 ResizeImage）。
+    readerCubit.updateIsZoomed(true);
+    await tester.pump();
+
+    image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<FileImage>());
+
+    // 3. 缩回 1.0 后当前页仍保持原图，避免反复重解码和闪烁。
+    readerCubit.updateIsZoomed(false);
+    await tester.pump();
+
+    image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<FileImage>());
+  });
+
+  testWidgets('智能高清模式：非活跃远端槽位放大时不提前触发原图解码', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(360, 480);
+    addTearDown(tester.view.reset);
+
+    final imageFile = await _createTempPngFile(tester);
+    final globalCubit = _FakeGlobalSettingCubit();
+    final readerCubit = ReaderCubit()..updateCurrentSlot(0);
+    addTearDown(() {
+      globalCubit.close();
+      readerCubit.close();
+    });
+
+    await _pumpImageDisplay(
+      tester,
+      imageFile: imageFile,
+      globalCubit: globalCubit,
+      readerCubit: readerCubit,
+      width: 360,
+      isColumn: true,
+      pageSlotIndex: 3,
+    );
+
+    readerCubit.updateIsZoomed(true);
+    await tester.pump();
+
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<ResizeImage>());
+    expect((image.image as ResizeImage).width, 360);
+  });
+
+  testWidgets('屏幕像素模式：放大后仍保持 ResizeImage；原图模式：未放大也直接解码原图', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(360, 480);
+    addTearDown(tester.view.reset);
+
+    final imageFile = await _createTempPngFile(tester);
+    final globalCubit = _FakeGlobalSettingCubit()
+      ..setReadSetting(
+        const ReadSettingState(
+          imageDecodeMode: ReaderImageDecodeMode.screenFit,
+        ),
+      );
+    final readerCubit = ReaderCubit()..updateIsZoomed(true);
+    addTearDown(() {
+      globalCubit.close();
+      readerCubit.close();
+    });
+
+    await _pumpImageDisplay(
+      tester,
+      imageFile: imageFile,
+      globalCubit: globalCubit,
+      readerCubit: readerCubit,
+      width: 360,
+    );
+
+    var image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<ResizeImage>());
+    expect((image.image as ResizeImage).width, 360);
+
+    // 切换到原图分辨率模式，即使未放大也直接用原图。
+    readerCubit.updateIsZoomed(false);
+    globalCubit.setReadSetting(
+      const ReadSettingState(imageDecodeMode: ReaderImageDecodeMode.original),
+    );
+    await tester.pump();
+
+    image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<FileImage>());
   });
 }

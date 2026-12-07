@@ -438,6 +438,12 @@ _ReadSettingState _$ReadSettingStateFromJson(Map<String, dynamic> json) =>
       pageInfoOpacityPercent:
           (json['pageInfoOpacityPercent'] as num?)?.toInt() ?? 82,
       pageInfoFontSize: (json['pageInfoFontSize'] as num?)?.toInt() ?? 12,
+      imageDecodeMode:
+          $enumDecodeNullable(
+            _$ReaderImageDecodeModeEnumMap,
+            json['imageDecodeMode'],
+          ) ??
+          ReaderImageDecodeMode.smart,
     );
 
 Map<String, dynamic> _$ReadSettingStateToJson(
@@ -490,6 +496,7 @@ Map<String, dynamic> _$ReadSettingStateToJson(
   'pageInfoEdgePadding': instance.pageInfoEdgePadding,
   'pageInfoOpacityPercent': instance.pageInfoOpacityPercent,
   'pageInfoFontSize': instance.pageInfoFontSize,
+  'imageDecodeMode': _$ReaderImageDecodeModeEnumMap[instance.imageDecodeMode]!,
 };
 
 const _$ReaderTapPageTurnModeEnumMap = {
@@ -514,6 +521,12 @@ const _$ReaderInfoHorizontalPositionEnumMap = {
   ReaderInfoHorizontalPosition.left: 'left',
   ReaderInfoHorizontalPosition.center: 'center',
   ReaderInfoHorizontalPosition.right: 'right',
+};
+
+const _$ReaderImageDecodeModeEnumMap = {
+  ReaderImageDecodeMode.smart: 'smart',
+  ReaderImageDecodeMode.screenFit: 'screenFit',
+  ReaderImageDecodeMode.original: 'original',
 };
 
 _EInkSettingState _$EInkSettingStateFromJson(Map<String, dynamic> json) =>

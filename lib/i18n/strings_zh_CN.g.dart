@@ -2484,6 +2484,27 @@ class Translations$reader$zh_CN {
 	/// zh-CN: '提前加载后续章节信息'
 	String get preloadChapterCountSubtitle => '提前加载后续章节信息';
 
+	/// zh-CN: '图片解码模式'
+	String get imageDecodeMode => '图片解码模式';
+
+	/// zh-CN: '智能高清'
+	String get imageDecodeSmart => '智能高清';
+
+	/// zh-CN: '平时按屏幕像素解码省内存；放大后自动对当前页面切换为原图分辨率'
+	String get imageDecodeSmartSubtitle => '平时按屏幕像素解码省内存；放大后自动对当前页面切换为原图分辨率';
+
+	/// zh-CN: '屏幕像素'
+	String get imageDecodeScreen => '屏幕像素';
+
+	/// zh-CN: '始终按屏幕物理像素宽度解码，最省内存，但低分辨率屏幕放大后会发虚'
+	String get imageDecodeScreenSubtitle => '始终按屏幕物理像素宽度解码，最省内存，但低分辨率屏幕放大后会发虚';
+
+	/// zh-CN: '原图分辨率'
+	String get imageDecodeOriginal => '原图分辨率';
+
+	/// zh-CN: '始终按原图完整分辨率解码，清晰度最高但会占用更多内存'
+	String get imageDecodeOriginalSubtitle => '始终按原图完整分辨率解码，清晰度最高但会占用更多内存';
+
 	/// zh-CN: '阅读背景'
 	String get background => '阅读背景';
 
@@ -2688,8 +2709,8 @@ class Translations$reader$zh_CN {
 	/// zh-CN: '限制条漫滑动速度'
 	String get webtoonScrollLimit => '限制条漫滑动速度';
 
-	/// zh-CN: '降低单次滑动后的惯性滑行距离并关闭连划加速（仅保存在本机，不随配置同步）'
-	String get webtoonScrollLimitSubtitle => '降低单次滑动后的惯性滑行距离并关闭连划加速（仅保存在本机，不随配置同步）';
+	/// zh-CN: '降低单次滑动后的惯性滑行距离并关闭连划加速'
+	String get webtoonScrollLimitSubtitle => '降低单次滑动后的惯性滑行距离并关闭连划加速';
 
 	/// zh-CN: '滑动惯性强度'
 	String get webtoonScrollSpeed => '滑动惯性强度';
@@ -5768,6 +5789,13 @@ extension on Translations {
 			'reader.preloadImageCountSubtitle' => '提前下载当前阅读位置之后的图片',
 			'reader.preloadChapterCount' => '预加载章节数量',
 			'reader.preloadChapterCountSubtitle' => '提前加载后续章节信息',
+			'reader.imageDecodeMode' => '图片解码模式',
+			'reader.imageDecodeSmart' => '智能高清',
+			'reader.imageDecodeSmartSubtitle' => '平时按屏幕像素解码省内存；放大后自动对当前页面切换为原图分辨率',
+			'reader.imageDecodeScreen' => '屏幕像素',
+			'reader.imageDecodeScreenSubtitle' => '始终按屏幕物理像素宽度解码，最省内存，但低分辨率屏幕放大后会发虚',
+			'reader.imageDecodeOriginal' => '原图分辨率',
+			'reader.imageDecodeOriginalSubtitle' => '始终按原图完整分辨率解码，清晰度最高但会占用更多内存',
 			'reader.background' => '阅读背景',
 			'reader.auto' => '自动',
 			'reader.black' => '黑色',
@@ -5836,7 +5864,7 @@ extension on Translations {
 			'reader.zoomedContinuousScrollSubtitle' => '仅条漫模式。放大后单指上下拖动可继续滚动；手势异常时请关闭',
 			'reader.webtoonScrollSection' => '条漫滑动',
 			'reader.webtoonScrollLimit' => '限制条漫滑动速度',
-			'reader.webtoonScrollLimitSubtitle' => '降低单次滑动后的惯性滑行距离并关闭连划加速（仅保存在本机，不随配置同步）',
+			'reader.webtoonScrollLimitSubtitle' => '降低单次滑动后的惯性滑行距离并关闭连划加速',
 			'reader.webtoonScrollSpeed' => '滑动惯性强度',
 			'reader.screenHeightPercent' => '% 屏高',
 			'reader.milliseconds' => 'ms',
@@ -6011,6 +6039,8 @@ extension on Translations {
 			'cache.sizeLimitSubtitle' => '达到上限后将自动清理旧缓存',
 			'cache.autoClean' => '自动清理缓存',
 			'cache.autoCleanSubtitle' => '关闭后将不再自动清理任何缓存',
+			_ => null,
+		} ?? switch (path) {
 			'cache.calculating' => '计算中...',
 			'cache.calculateFailed' => '计算失败',
 			'dataBackup.serverExportHint' => '完整 C/S 模式下备份由服务端导出（JSON）',
@@ -6018,8 +6048,6 @@ extension on Translations {
 			'dataBackup.webDownloadStarted' => '已开始下载备份文件',
 			'dataBackup.webDownloadFailed' => '浏览器下载失败',
 			'dataBackup.serverImportConfirm' => '将从备份恢复服务端数据，当前数据会被覆盖。',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.serverImportSuccess' => '服务端数据已恢复',
 			'dataBackup.title' => '数据导入/导出',
 			'dataBackup.exportSection' => '导出',
