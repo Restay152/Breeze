@@ -5,6 +5,17 @@ import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/ui/ui.dart';
 
 void main() {
+  const desktopVariants = TargetPlatformVariant(<TargetPlatform>{
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+    TargetPlatform.macOS,
+  });
+
+  const mobileVariants = TargetPlatformVariant(<TargetPlatform>{
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  });
+
   Future<void> pumpList(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -24,20 +35,23 @@ void main() {
     double amount, {
     Finder? target,
     Offset? at,
+    PointerDeviceKind kind = PointerDeviceKind.mouse,
+    Duration timeStamp = Duration.zero,
   }) async {
     final position = at ?? tester.getCenter(target ?? find.byType(ListView));
     await tester.sendEventToBinding(
       PointerScrollEvent(
         position: position,
         scrollDelta: Offset(0, amount),
-        kind: PointerDeviceKind.mouse,
+        kind: kind,
+        timeStamp: timeStamp,
       ),
     );
     await tester.pump();
   }
 
   testWidgets(
-    'wheel input accumulates and reverses from the visible position',
+    'desktop wheel input accumulates and reverses from the visible position',
     (tester) async {
       await pumpList(tester);
       final position = tester
@@ -57,7 +71,97 @@ void main() {
       await tester.pumpAndSettle();
       expect(position.pixels, closeTo(before - 40, 0.01));
     },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    variant: desktopVariants,
+  );
+
+  testWidgets(
+    'rapid discrete bursts reuse one wheel activity without mid-scroll ScrollEnd',
+    (tester) async {
+      var startCount = 0;
+      var endCount = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification is ScrollStartNotification) startCount++;
+              if (notification is ScrollEndNotification) endCount++;
+              return false;
+            },
+            child: ListView.builder(
+              itemExtent: 40,
+              itemCount: 100,
+              itemBuilder: (_, index) => Text('Row $index'),
+            ).withDesktopWheel(),
+          ),
+        ),
+      );
+
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      await wheel(tester, 100, timeStamp: const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 10));
+      final afterFirst = position.pixels;
+      expect(afterFirst, greaterThan(0));
+
+      await wheel(tester, 100, timeStamp: const Duration(milliseconds: 110));
+      await tester.pump(const Duration(milliseconds: 10));
+      final afterSecond = position.pixels;
+      expect(afterSecond, greaterThan(afterFirst));
+
+      await wheel(tester, 100, timeStamp: const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(position.pixels, greaterThan(afterSecond));
+      expect(startCount, 1);
+      expect(endCount, 0);
+
+      await tester.pumpAndSettle();
+      expect(position.pixels, closeTo(300, 0.01));
+      expect(startCount, 1);
+      expect(endCount, 1);
+    },
+    variant: desktopVariants,
+  );
+
+  testWidgets('trackpad pointer scroll bypasses desktop wheel smoothing', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    await wheel(tester, 100, kind: PointerDeviceKind.trackpad);
+    expect(position.pixels, 100);
+  }, variant: desktopVariants);
+
+  testWidgets(
+    'continuous high-res / free-spin micro-deltas bypass smoothing and reset after pause',
+    (tester) async {
+      await pumpList(tester);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+
+      // Two rapid small deltas establish a continuous stream.
+      await wheel(tester, 10, timeStamp: const Duration(milliseconds: 100));
+      expect(position.pixels, 10);
+      await wheel(tester, 12, timeStamp: const Duration(milliseconds: 112));
+      expect(position.pixels, 22);
+
+      // Even if a mid-stream frame exceeds the small threshold, keep passthrough.
+      await wheel(tester, 30, timeStamp: const Duration(milliseconds: 124));
+      expect(position.pixels, 52);
+
+      // Pausing > 45ms ends the continuous stream; next discrete notch smooths.
+      await tester.pump(const Duration(milliseconds: 60));
+      await wheel(tester, 100, timeStamp: const Duration(milliseconds: 200));
+      expect(position.pixels, lessThan(152));
+      await tester.pump(const Duration(milliseconds: 45));
+      expect(position.pixels, inExclusiveRange(52, 152));
+      await tester.pumpAndSettle();
+      expect(position.pixels, closeTo(152, 0.01));
+    },
+    variant: desktopVariants,
   );
 
   testWidgets('reduced motion preserves immediate wheel scrolling', (
@@ -74,16 +178,16 @@ void main() {
         .position;
     await wheel(tester, 100);
     expect(position.pixels, 100);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }, variant: desktopVariants);
 
-  testWidgets('other platforms keep native wheel handling', (tester) async {
+  testWidgets('mobile platforms keep native wheel handling', (tester) async {
     await pumpList(tester);
     final position = tester
         .state<ScrollableState>(find.byType(Scrollable))
         .position;
     await wheel(tester, 100);
     expect(position.pixels, 100);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+  }, variant: mobileVariants);
 
   testWidgets('CalmDialogSurface smoothly wheels even when mounted directly', (
     tester,
@@ -113,9 +217,9 @@ void main() {
     expect(position.pixels, inExclusiveRange(0, 100));
     await tester.pumpAndSettle();
     expect(position.pixels, closeTo(100, 0.01));
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }, variant: desktopVariants);
 
-  testWidgets('narrow showCalmSheet smoothly wheels on Windows', (
+  testWidgets('narrow showCalmSheet smoothly wheels on desktop', (
     tester,
   ) async {
     final view = tester.view;
@@ -153,7 +257,7 @@ void main() {
     expect(position.pixels, inExclusiveRange(0, 100));
     await tester.pumpAndSettle();
     expect(position.pixels, closeTo(100, 0.01));
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+  }, variant: desktopVariants);
 
   testWidgets(
     'sibling lists in CalmPageScaffold do not share PrimaryScrollController',
@@ -174,7 +278,7 @@ void main() {
                     itemExtent: 40,
                     itemCount: 100,
                     itemBuilder: (_, index) => Text('Left $index'),
-                  ).withWindowsWheel(),
+                  ).withDesktopWheel(),
                 ),
                 Expanded(
                   child: ListView.builder(
@@ -182,7 +286,7 @@ void main() {
                     itemExtent: 40,
                     itemCount: 100,
                     itemBuilder: (_, index) => Text('Right $index'),
-                  ).withWindowsWheel(),
+                  ).withDesktopWheel(),
                 ),
               ],
             ),
@@ -216,7 +320,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(rightPosition.pixels, closeTo(80, 0.01));
     },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    variant: desktopVariants,
   );
 
   testWidgets(
@@ -236,11 +340,11 @@ void main() {
                   child: SingleChildScrollView(
                     key: innerKey,
                     child: const SizedBox(height: 300, width: 200),
-                  ).withWindowsWheel(),
+                  ).withDesktopWheel(),
                 ),
                 const SizedBox(height: 1200),
               ],
-            ).withWindowsWheel(),
+            ).withDesktopWheel(),
           ),
         ),
       );
@@ -271,7 +375,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(outerPosition.pixels, closeTo(120, 0.01));
     },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    variant: desktopVariants,
   );
 
   testWidgets(
@@ -319,6 +423,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(position.pixels, closeTo(100, 0.01));
     },
-    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    variant: desktopVariants,
   );
 }

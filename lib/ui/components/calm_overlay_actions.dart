@@ -818,6 +818,7 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
       position.maxScrollExtent,
     );
     if (next == position.pixels) return;
+    CalmScrollController.recordWheelEvent(event);
     position.pointerScroll(delta);
     _syncScrollAffordances();
   }
