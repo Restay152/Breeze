@@ -75,3 +75,13 @@ test('chapter-only JM links keep website fallback instead of opening an album', 
   const result=normalizeResults({results:[{score:70,path_segments:[segment('jmcomic','123',{source_url:'https://18comic.vip/photo/123/'})]}]});
   assert.equal(result.items[0].readingTarget,null);
 });
+
+test('definitive upload rejection returns failed status without a follow-up request', async () => {
+  const original=globalThis.fetch; let calls=0;
+  globalThis.fetch=async()=>{calls++;return Response.json({detail:'限流'},{status:429});};
+  try {
+    const status=await startImageSearch({jobId:id,image:{mimeType:'image/png',base64:'AQID'}});
+    assert.deepEqual(status,{state:'failed',message:'限流'});
+    assert.equal(calls,1);
+  } finally { globalThis.fetch=original; }
+});

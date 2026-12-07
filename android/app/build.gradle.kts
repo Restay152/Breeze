@@ -72,6 +72,7 @@ android {
         // sentry v10 原生层要求 API 26+，Flutter 默认 24 会导致 release 构建失败
         applicationId = if (personalBuild) "com.zephyr.breeze.soutu" else "com.zephyr.breeze"
         manifestPlaceholders["appLabel"] = if (personalBuild) "Breeze 搜图个人版" else "Breeze"
+        manifestPlaceholders["appLaunchMode"] = if (personalBuild) "singleTask" else "singleTop"
         minSdk = 26
         targetSdk = 36
         versionCode = flutter.versionCode

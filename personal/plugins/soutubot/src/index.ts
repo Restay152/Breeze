@@ -68,6 +68,10 @@ export function normalizeResults(payload: unknown): Obj {
   };
 }
 
+class SearchHttpError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
 async function jsonRequest(path: string, init: RequestInit = {}, allowMissing = false): Promise<Obj> {
   let response: Response;
   try {
@@ -75,11 +79,15 @@ async function jsonRequest(path: string, init: RequestInit = {}, allowMissing = 
   } catch { throw new Error('网络连接中断，请检查网络后重试；已有任务会先查询进度。'); }
   let data: Obj;
   try { data = obj(await response.json()); }
-  catch { throw new Error('搜图服务返回了非 JSON 页面，可能需要在浏览器验证，稍后再试。'); }
+  catch {
+    const message = response.status === 429 ? '搜图服务限流，请稍后手动重试。' : '搜图服务返回了非 JSON 页面，可能需要在浏览器验证，稍后再试。';
+    if (response.status >= 400 && response.status < 500) throw new SearchHttpError(response.status, message);
+    throw new Error(message);
+  }
   if (response.status === 404 && allowMissing) return {state: 'not_found'};
   if (!response.ok) {
-    if (response.status === 429) throw new Error(text(data.detail) || '搜图服务限流，请稍后手动重试。');
-    throw new Error(text(data.detail) || `搜图服务请求失败（HTTP ${response.status}）。`);
+    if (response.status === 429) throw new SearchHttpError(response.status, text(data.detail) || '搜图服务限流，请稍后手动重试。');
+    throw new SearchHttpError(response.status, text(data.detail) || `搜图服务请求失败（HTTP ${response.status}）。`);
   }
   return data;
 }
@@ -122,7 +130,15 @@ export async function startImageSearch(input: Obj = {}): Promise<Obj> {
   form.append('metadata_mode', 'display');
   form.append('top_k', '25');
   form.append('image_processing_enabled', options.resize === false ? 'false' : 'true');
-  return convertStatus(await jsonRequest(`/api/search/jobs/${id}`, {method:'POST', body:form}));
+  try {
+    return await convertStatus(await jsonRequest(`/api/search/jobs/${id}`, {method:'POST', body:form}));
+  } catch (error) {
+    // 明确的请求拒绝不查询或重传；只有应答不确定时交给宿主查询原任务。
+    if (error instanceof SearchHttpError && error.status >= 400 && error.status < 500) {
+      return {state: 'failed', message: error.message};
+    }
+    throw error;
+  }
 }
 
 export async function pollImageSearch(input: Obj = {}): Promise<Obj> {
