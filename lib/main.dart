@@ -43,6 +43,7 @@ import 'package:zephyr/database/database_errors.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
 import 'package:zephyr/page/bookshelf/service/bookshelf_grid_preference.dart';
+import 'package:zephyr/page/comic_read/method/webtoon_scroll_preference.dart';
 import 'package:zephyr/platform/desktop/desktop_window.dart';
 import 'package:zephyr/platform/desktop/system_tray.dart';
 import 'package:zephyr/platform/desktop/window_logic.dart';
@@ -546,6 +547,7 @@ Future<void> _startWebClient() async {
 Future<(GlobalSettingCubit, PluginRegistryCubit)> _initWebServices() async {
   _startupStage = '初始化书架偏好';
   await BookshelfGridPreference.ensureLoaded();
+  await WebtoonScrollPreference.ensureLoaded();
 
   _startupStage = '打开远端数据库';
   // path / legacyObjectBoxDir 在 Web 实现里被忽略（见 database_opener_web.dart）。
@@ -598,6 +600,7 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
   // 启动时读一次，书架与筛选弹窗直接共享 ValueNotifier。
   _startupStage = '初始化书架偏好';
   await BookshelfGridPreference.ensureLoaded();
+  await WebtoonScrollPreference.ensureLoaded();
 
   // 初始化 i18n：先设置默认中文，待 GlobalSettingCubit 加载后再根据用户设置或系统语言切换。
   _startupStage = '初始化国际化';

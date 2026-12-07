@@ -2682,6 +2682,18 @@ class Translations$reader$zh_CN {
 	/// zh-CN: '仅条漫模式。放大后单指上下拖动可继续滚动；手势异常时请关闭'
 	String get zoomedContinuousScrollSubtitle => '仅条漫模式。放大后单指上下拖动可继续滚动；手势异常时请关闭';
 
+	/// zh-CN: '条漫滑动'
+	String get webtoonScrollSection => '条漫滑动';
+
+	/// zh-CN: '限制条漫滑动速度'
+	String get webtoonScrollLimit => '限制条漫滑动速度';
+
+	/// zh-CN: '降低单次滑动后的惯性滑行距离并关闭连划加速（仅保存在本机，不随配置同步）'
+	String get webtoonScrollLimitSubtitle => '降低单次滑动后的惯性滑行距离并关闭连划加速（仅保存在本机，不随配置同步）';
+
+	/// zh-CN: '滑动惯性强度'
+	String get webtoonScrollSpeed => '滑动惯性强度';
+
 	/// zh-CN: '% 屏高'
 	String get screenHeightPercent => '% 屏高';
 
@@ -5822,6 +5834,10 @@ extension on Translations {
 			'reader.experimentalFeatures' => '实验性功能',
 			'reader.zoomedContinuousScroll' => '条漫放大后连续滚动',
 			'reader.zoomedContinuousScrollSubtitle' => '仅条漫模式。放大后单指上下拖动可继续滚动；手势异常时请关闭',
+			'reader.webtoonScrollSection' => '条漫滑动',
+			'reader.webtoonScrollLimit' => '限制条漫滑动速度',
+			'reader.webtoonScrollLimitSubtitle' => '降低单次滑动后的惯性滑行距离并关闭连划加速（仅保存在本机，不随配置同步）',
+			'reader.webtoonScrollSpeed' => '滑动惯性强度',
 			'reader.screenHeightPercent' => '% 屏高',
 			'reader.milliseconds' => 'ms',
 			'reader.percent' => '%',
@@ -6002,12 +6018,12 @@ extension on Translations {
 			'dataBackup.webDownloadStarted' => '已开始下载备份文件',
 			'dataBackup.webDownloadFailed' => '浏览器下载失败',
 			'dataBackup.serverImportConfirm' => '将从备份恢复服务端数据，当前数据会被覆盖。',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.serverImportSuccess' => '服务端数据已恢复',
 			'dataBackup.title' => '数据导入/导出',
 			'dataBackup.exportSection' => '导出',
 			'dataBackup.importSection' => '导入',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.includeDownloads' => '包含下载的漫画',
 			'dataBackup.includeDownloadsSubtitle' => '导出时一并打包已下载的漫画文件',
 			'dataBackup.exportData' => '导出数据',

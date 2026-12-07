@@ -998,6 +998,10 @@ class _Translations$reader$en_US extends Translations$reader$zh_CN {
 	@override String get experimentalFeatures => 'Experimental features';
 	@override String get zoomedContinuousScroll => 'Continuous scrolling while zoomed';
 	@override String get zoomedContinuousScrollSubtitle => 'Webtoon mode only. After zooming, drag vertically with one finger to keep scrolling; turn off if gestures misbehave';
+	@override String get webtoonScrollSection => 'Webtoon scrolling';
+	@override String get webtoonScrollLimit => 'Limit webtoon scroll speed';
+	@override String get webtoonScrollLimitSubtitle => 'Reduces fling glide distance and disables consecutive swipe boost (stored locally on this device only)';
+	@override String get webtoonScrollSpeed => 'Fling momentum';
 	@override String get screenHeightPercent => '% screen height';
 	@override String get milliseconds => 'ms';
 	@override String get percent => '%';
@@ -2786,6 +2790,10 @@ extension on TranslationsEnUs {
 			'reader.experimentalFeatures' => 'Experimental features',
 			'reader.zoomedContinuousScroll' => 'Continuous scrolling while zoomed',
 			'reader.zoomedContinuousScrollSubtitle' => 'Webtoon mode only. After zooming, drag vertically with one finger to keep scrolling; turn off if gestures misbehave',
+			'reader.webtoonScrollSection' => 'Webtoon scrolling',
+			'reader.webtoonScrollLimit' => 'Limit webtoon scroll speed',
+			'reader.webtoonScrollLimitSubtitle' => 'Reduces fling glide distance and disables consecutive swipe boost (stored locally on this device only)',
+			'reader.webtoonScrollSpeed' => 'Fling momentum',
 			'reader.screenHeightPercent' => '% screen height',
 			'reader.milliseconds' => 'ms',
 			'reader.percent' => '%',
@@ -2966,12 +2974,12 @@ extension on TranslationsEnUs {
 			'dataBackup.webDownloadFailed' => 'Browser download failed',
 			'dataBackup.serverImportConfirm' => 'Server data will be restored from the backup and current data overwritten.',
 			'dataBackup.serverImportSuccess' => 'Server data restored',
+			_ => null,
+		} ?? switch (path) {
 			'dataBackup.title' => 'Data Import/Export',
 			'dataBackup.exportSection' => 'Export',
 			'dataBackup.importSection' => 'Import',
 			'dataBackup.includeDownloads' => 'Include downloaded comics',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.includeDownloadsSubtitle' => 'Pack downloaded comic files when exporting',
 			'dataBackup.exportData' => 'Export data',
 			'dataBackup.exportDataSubtitle' => 'Pack settings and data into zip',

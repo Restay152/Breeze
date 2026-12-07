@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
@@ -5,6 +7,8 @@ import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
 import 'package:zephyr/page/comic_read/controller/reader_volume_controller.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
+import 'package:zephyr/page/comic_read/method/webtoon_scroll_physics.dart';
+import 'package:zephyr/page/comic_read/method/webtoon_scroll_preference.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_slot_builder.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_transition_style.dart';
@@ -53,125 +57,144 @@ class _ColumnModeWidgetState extends State<ColumnModeWidget> {
   bool get _isDoublePage => widget.enableDoublePage;
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(WebtoonScrollPreference.ensureLoaded());
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final basePhysics = widget.parentPhysics != null
-        ? widget.parentPhysics!.applyTo(const AlwaysScrollableScrollPhysics())
-        : const AlwaysScrollableScrollPhysics();
-    // 锁定时仍挂父级物理：列表自身不接手势，但手工 drag 进来的
-    // 滚动需要父级的边界回弹和松手惯性。
-    final physics = !widget.disableScroll
-        ? basePhysics
-        : widget.preserveScrollPhysics
-        ? NeverScrollableScrollPhysics(parent: basePhysics)
-        : const NeverScrollableScrollPhysics();
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final hideTop = !context
-            .watchEffectiveReadSetting()
-            .comicReadTopContainer;
-        final padding = MediaQuery.paddingOf(context);
-        final viewPadding = MediaQuery.viewPaddingOf(context);
-        final readSetting = context.watchEffectiveReadSetting();
-        final backgroundColor = readSetting.resolveReaderBackgroundColor(
-          Theme.of(context).brightness,
-        );
-        final sidePaddingEnabled = readSetting.sidePaddingEnabled;
-        final sidePaddingPercent = readSetting.sidePaddingPercent;
-        final topInset = padding.top > 0 ? padding.top : viewPadding.top;
-        final bottomInset = padding.bottom > 0
-            ? padding.bottom
-            : viewPadding.bottom;
-
-        final double topPadding = hideTop ? 0 : topInset;
-        final double bottomPadding = bottomInset + 50;
-
-        final containerWidth = constraints.maxWidth;
-        final contentWidth = getConstrainedImageWidth(
-          containerWidth: containerWidth,
-          enableSidePadding: sidePaddingEnabled,
-          sidePaddingPercent: sidePaddingPercent,
-        );
-        final doublePageSlots = _isDoublePage
-            ? buildReadModeDoublePageSlots(
-                widget.entries,
-                insertLeadingBlank: readSetting.doublePageLeadingBlank,
+    return ValueListenableBuilder<WebtoonScrollConfig>(
+      valueListenable: WebtoonScrollPreference.config,
+      builder: (context, scrollConfig, _) {
+        final rawBasePhysics = widget.parentPhysics != null
+            ? widget.parentPhysics!.applyTo(
+                const AlwaysScrollableScrollPhysics(),
               )
-            : const <ReadModeDoublePageSlot>[];
-        final slotCount = _isDoublePage
-            ? doublePageSlots.length
-            : widget.entries.length;
+            : const AlwaysScrollableScrollPhysics();
+        final basePhysics = scrollConfig.limitEnabled
+            ? WebtoonDampedScrollPhysics(
+                speedPercent: scrollConfig.speedPercent,
+                parent: rawBasePhysics,
+              )
+            : rawBasePhysics;
+        // 锁定时仍挂父级物理：列表自身不接手势，但手工 drag 进来的
+        // 滚动需要父级的边界回弹和松手惯性。
+        final physics = !widget.disableScroll
+            ? basePhysics
+            : widget.preserveScrollPhysics
+            ? NeverScrollableScrollPhysics(parent: basePhysics)
+            : const NeverScrollableScrollPhysics();
 
-        const transitionStyle = ReadModeTransitionStyle.column;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final hideTop = !context
+                .watchEffectiveReadSetting()
+                .comicReadTopContainer;
+            final padding = MediaQuery.paddingOf(context);
+            final viewPadding = MediaQuery.viewPaddingOf(context);
+            final readSetting = context.watchEffectiveReadSetting();
+            final backgroundColor = readSetting.resolveReaderBackgroundColor(
+              Theme.of(context).brightness,
+            );
+            final sidePaddingEnabled = readSetting.sidePaddingEnabled;
+            final sidePaddingPercent = readSetting.sidePaddingPercent;
+            final topInset = padding.top > 0 ? padding.top : viewPadding.top;
+            final bottomInset = padding.bottom > 0
+                ? padding.bottom
+                : viewPadding.bottom;
 
-        final listView = ListView.builder(
-          padding: EdgeInsets.only(top: topPadding, bottom: bottomPadding),
-          physics: physics,
-          itemCount: slotCount,
-          itemBuilder: (ctx, index) => buildReadModeSlot(
-            context: ctx,
-            slotIndex: index,
-            singleItem: _isDoublePage
-                ? null
-                : ReadModeSlotItem(
-                    entryIndex: index,
-                    entry: widget.entries[index],
-                  ),
-            doublePageSlot: _isDoublePage ? doublePageSlots[index] : null,
-            axis: ReadModeAxis.column,
-            containerWidth: containerWidth,
-            contentWidth: contentWidth,
-            backgroundColor: backgroundColor,
-            isRtl: widget.isRtl,
-            comicId: widget.comicId,
-            from: widget.from,
-            onTransitionAction: widget.onTransitionAction,
-            transitionStyle: transitionStyle,
-          ),
-          // Flutter 3.50 推荐 scrollCacheExtent，但 OHOS fork(3.47) 没有；
-          // cacheExtent 两端都可用，保留并忽略弃用提示。
-          // ignore: deprecated_member_use
-          cacheExtent: context.screenHeight * 2,
-          controller: widget.scrollController,
-          addRepaintBoundaries: false,
-        );
+            final double topPadding = hideTop ? 0 : topInset;
+            final double bottomPadding = bottomInset + 50;
 
-        // 维护"用户正在滚动"标记：仅由真实拖拽（dragDetails 非空）开始，
-        // 直到松手后的惯性/回弹完全结束（ScrollEnd）才复位，供自动滚动让位。
-        return NotificationListener<ScrollNotification>(
-          onNotification: (notification) {
-            if (notification is ScrollStartNotification &&
-                notification.dragDetails != null) {
-              widget.onUserScrollActiveChanged(true);
-            } else if (notification is ScrollEndNotification) {
-              widget.onUserScrollActiveChanged(false);
-            }
-            return false;
+            final containerWidth = constraints.maxWidth;
+            final contentWidth = getConstrainedImageWidth(
+              containerWidth: containerWidth,
+              enableSidePadding: sidePaddingEnabled,
+              sidePaddingPercent: sidePaddingPercent,
+            );
+            final doublePageSlots = _isDoublePage
+                ? buildReadModeDoublePageSlots(
+                    widget.entries,
+                    insertLeadingBlank: readSetting.doublePageLeadingBlank,
+                  )
+                : const <ReadModeDoublePageSlot>[];
+            final slotCount = _isDoublePage
+                ? doublePageSlots.length
+                : widget.entries.length;
+
+            const transitionStyle = ReadModeTransitionStyle.column;
+
+            final listView = ListView.builder(
+              padding: EdgeInsets.only(top: topPadding, bottom: bottomPadding),
+              physics: physics,
+              itemCount: slotCount,
+              itemBuilder: (ctx, index) => buildReadModeSlot(
+                context: ctx,
+                slotIndex: index,
+                singleItem: _isDoublePage
+                    ? null
+                    : ReadModeSlotItem(
+                        entryIndex: index,
+                        entry: widget.entries[index],
+                      ),
+                doublePageSlot: _isDoublePage ? doublePageSlots[index] : null,
+                axis: ReadModeAxis.column,
+                containerWidth: containerWidth,
+                contentWidth: contentWidth,
+                backgroundColor: backgroundColor,
+                isRtl: widget.isRtl,
+                comicId: widget.comicId,
+                from: widget.from,
+                onTransitionAction: widget.onTransitionAction,
+                transitionStyle: transitionStyle,
+              ),
+              // Flutter 3.50 推荐 scrollCacheExtent，但 OHOS fork(3.47) 没有；
+              // cacheExtent 两端都可用，保留并忽略弃用提示。
+              // ignore: deprecated_member_use
+              cacheExtent: context.screenHeight * 2,
+              controller: widget.scrollController,
+              addRepaintBoundaries: false,
+            );
+
+            // 维护"用户正在滚动"标记：仅由真实拖拽（dragDetails 非空）开始，
+            // 直到松手后的惯性/回弹完全结束（ScrollEnd）才复位，供自动滚动让位。
+            return NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (notification is ScrollStartNotification &&
+                    notification.dragDetails != null) {
+                  widget.onUserScrollActiveChanged(true);
+                } else if (notification is ScrollEndNotification) {
+                  widget.onUserScrollActiveChanged(false);
+                }
+                return false;
+              },
+              child: ListViewObserver(
+                controller: widget.observerController,
+                onObserve: (resultMap) {
+                  final all = resultMap.displayingChildIndexList;
+                  if (all.isEmpty) return;
+
+                  final int middleValue = all[all.length ~/ 2];
+                  if (slotCount <= 0) return;
+
+                  final clampedPageIndex = middleValue.clamp(0, slotCount - 1);
+                  widget.onGlobalSlotChanged(clampedPageIndex);
+
+                  final cubit = context.read<ReaderCubit>();
+                  if (cubit.state.currentSlot != clampedPageIndex) {
+                    cubit.updateCurrentSlot(clampedPageIndex);
+                  }
+
+                  if (cubit.state.isMenuVisible) {
+                    cubit.updateMenuVisible(visible: false);
+                    widget.volumeController.enableInterception();
+                  }
+                },
+                child: listView,
+              ),
+            );
           },
-          child: ListViewObserver(
-            controller: widget.observerController,
-            onObserve: (resultMap) {
-              final all = resultMap.displayingChildIndexList;
-              if (all.isEmpty) return;
-
-              final int middleValue = all[all.length ~/ 2];
-              if (slotCount <= 0) return;
-
-              final clampedPageIndex = middleValue.clamp(0, slotCount - 1);
-              widget.onGlobalSlotChanged(clampedPageIndex);
-
-              final cubit = context.read<ReaderCubit>();
-              if (cubit.state.currentSlot != clampedPageIndex) {
-                cubit.updateCurrentSlot(clampedPageIndex);
-              }
-
-              if (cubit.state.isMenuVisible) {
-                cubit.updateMenuVisible(visible: false);
-                widget.volumeController.enableInterception();
-              }
-            },
-            child: listView,
-          ),
         );
       },
     );

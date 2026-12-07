@@ -15,6 +15,8 @@ class _ReaderSettingsGestureTab extends StatelessWidget {
           const SizedBox(height: 18),
           const _WebtoonTapPageTurnSection(),
           const SizedBox(height: 18),
+          const _WebtoonScrollSection(),
+          const SizedBox(height: 18),
           const _DoubleTapSection(),
           if (isAndroidPhone) const SizedBox(height: 18),
           if (isAndroidPhone) const _VolumeKeyPageTurnSection(),
@@ -152,6 +154,59 @@ class _WebtoonTapPageTurnSection extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// 仅保存在本机 SharedPreferences 的条漫滑动限速设置，不随配置同步。
+class _WebtoonScrollSection extends StatefulWidget {
+  const _WebtoonScrollSection();
+
+  @override
+  State<_WebtoonScrollSection> createState() => _WebtoonScrollSectionState();
+}
+
+class _WebtoonScrollSectionState extends State<_WebtoonScrollSection> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(WebtoonScrollPreference.ensureLoaded());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<WebtoonScrollConfig>(
+      valueListenable: WebtoonScrollPreference.config,
+      builder: (context, config, _) {
+        return _SettingsSection(
+          title: t.reader.webtoonScrollSection,
+          children: [
+            _SettingsSwitchTile(
+              title: t.reader.webtoonScrollLimit,
+              subtitle: t.reader.webtoonScrollLimitSubtitle,
+              value: config.limitEnabled,
+              onChanged: (value) {
+                HapticFeedback.selectionClick();
+                unawaited(WebtoonScrollPreference.save(limitEnabled: value));
+              },
+            ),
+            if (config.limitEnabled)
+              _SettingsSliderCard(
+                title: t.reader.webtoonScrollSpeed,
+                value: config.speedPercent,
+                min: WebtoonScrollPreference.minSpeedPercent,
+                max: WebtoonScrollPreference.maxSpeedPercent,
+                divisions:
+                    WebtoonScrollPreference.maxSpeedPercent -
+                    WebtoonScrollPreference.minSpeedPercent,
+                suffix: t.reader.percent,
+                onChanged: (value) {
+                  unawaited(WebtoonScrollPreference.save(speedPercent: value));
+                },
+              ),
+          ],
+        );
+      },
     );
   }
 }
