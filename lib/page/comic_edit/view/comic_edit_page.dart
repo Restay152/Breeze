@@ -1385,10 +1385,12 @@ class _ImageTile extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: selected
                           ? c.accent.withValues(alpha: 0.22)
-                          : Colors.transparent,
+                          : c.accent.withValues(alpha: 0),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: selected ? c.accent : Colors.transparent,
+                        color: selected
+                            ? c.accent
+                            : c.accent.withValues(alpha: 0),
                         width: 2,
                       ),
                     ),

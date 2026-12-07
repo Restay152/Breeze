@@ -42,12 +42,15 @@ class ComicOperationWidget extends StatefulWidget {
     this.inline = false,
   });
 
-  const ComicOperationWidget.pending({super.key, required this.from, this.inline = false})
-      : normalInfo = null,
-        comicInfo = null,
-        initialCollected = false,
-        collectionTargetId = null,
-        collectionTargetName = null;
+  const ComicOperationWidget.pending({
+    super.key,
+    required this.from,
+    this.inline = false,
+  }) : normalInfo = null,
+       comicInfo = null,
+       initialCollected = false,
+       collectionTargetId = null,
+       collectionTargetName = null;
 
   @override
   State<ComicOperationWidget> createState() => _ComicOperationWidgetState();
@@ -572,7 +575,7 @@ class _OperationCardState extends State<_OperationCard> {
         ? accent.withValues(alpha: hovering ? 0.45 : 0.28)
         : hovering
         ? c.borderStrong
-        : (inline ? c.border : Colors.transparent);
+        : (inline ? c.border : c.borderStrong.withValues(alpha: 0));
     final fontSize = inline
         ? m.bodyCompact
         : (compact ? m.bodyCompact : m.bodyLarge);

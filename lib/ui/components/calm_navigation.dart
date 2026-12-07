@@ -113,7 +113,9 @@ class _BottomNavCell extends StatelessWidget {
                     width: pillWidth,
                     height: pillHeight,
                     decoration: BoxDecoration(
-                      color: active ? c.accentSoft : Colors.transparent,
+                      color: active
+                          ? c.accentSoft
+                          : c.accentSoft.withValues(alpha: 0),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     alignment: Alignment.center,

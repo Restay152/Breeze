@@ -328,7 +328,7 @@ class _RootTargetTile extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 140),
       decoration: BoxDecoration(
-        color: selected ? c.accentSoft : Colors.transparent,
+        color: selected ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
         borderRadius: BorderRadius.circular(12),
       ),
       child: CalmListTile(
@@ -370,7 +370,7 @@ class _CalmRadioDot extends StatelessWidget {
         height: m.checkboxSize,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: selected ? c.accent : Colors.transparent,
+          color: selected ? c.accent : c.accent.withValues(alpha: 0),
           border: Border.all(
             color: selected ? c.accent : c.borderStrong,
             width: 1.6,
@@ -467,7 +467,7 @@ Widget buildFolderTreeTile({
       AnimatedContainer(
         duration: const Duration(milliseconds: 140),
         decoration: BoxDecoration(
-          color: isSelected ? c.accentSoft : Colors.transparent,
+          color: isSelected ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
           borderRadius: BorderRadius.circular(12),
         ),
         child: CalmListTile(

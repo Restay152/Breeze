@@ -381,7 +381,7 @@ class CalmColorGrid extends StatelessWidget {
                   border: Border.all(
                     color: seed == selected
                         ? c.accentBorder
-                        : Colors.transparent,
+                        : c.accentBorder.withValues(alpha: 0),
                     width: 1.4,
                   ),
                 ),

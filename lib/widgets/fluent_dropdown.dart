@@ -388,7 +388,9 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
   void initState() {
     super.initState();
     _activeIndex = widget.metrics.selectedIndex;
-    _scrollController = CalmScrollController(initialScrollOffset: _initialOffset());
+    _scrollController = CalmScrollController(
+      initialScrollOffset: _initialOffset(),
+    );
     // 菜单挂在 OverlayEntry 里，是路由 FocusScope 的兄弟节点而不是子节点，
     // 所以 autofocus 会被 FocusManager 丢弃（scope.focusedChild 非空）。
     // 必须等首帧挂载完成后显式请求焦点，键盘导航才可用。
@@ -594,7 +596,9 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
                   vertical: _kItemVPadding,
                 ),
                 decoration: BoxDecoration(
-                  color: entry.enabled ? background : Colors.transparent,
+                  color: entry.enabled
+                      ? background
+                      : hoverColor.withValues(alpha: 0),
                   borderRadius: BorderRadius.circular(widget.itemBorderRadius),
                 ),
                 child: Row(
@@ -634,7 +638,9 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
                     curve: Curves.easeOut,
                     width: _kIndicatorWidth,
                     decoration: BoxDecoration(
-                      color: isSelected ? c.accent : Colors.transparent,
+                      color: isSelected
+                          ? c.accent
+                          : c.accent.withValues(alpha: 0),
                       borderRadius: BorderRadius.circular(_kIndicatorWidth),
                     ),
                   ),
@@ -1102,7 +1108,7 @@ class _FluentDropdownState<T> extends State<FluentDropdown<T>>
   // CalmUI 触发器：与 CalmDropdown 一致的胶囊底，靠 surface2 / surfaceHover
   // 区分静息与交互态，焦点/展开时用主色描边。
   Color _triggerFill(CalmColors c) {
-    if (!_enabled) return Colors.transparent;
+    if (!_enabled) return c.surface2.withValues(alpha: 0);
     if (_isPressed || _isHovered || _isOpen) return c.surfaceHover;
     return c.surface2;
   }

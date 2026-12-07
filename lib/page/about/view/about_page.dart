@@ -435,7 +435,7 @@ class _LinkCardState extends State<_LinkCard> {
           decoration: BoxDecoration(
             color: _hovered
                 ? c.surface2.withValues(alpha: 0.7)
-                : Colors.transparent,
+                : c.surface2.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(

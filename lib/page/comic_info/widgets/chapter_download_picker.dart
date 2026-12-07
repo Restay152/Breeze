@@ -805,10 +805,10 @@ class _ChapterTile extends StatelessWidget {
         ? c.surface2
         : selected
         ? c.accentSoft
-        : Colors.transparent;
+        : c.accentSoft.withValues(alpha: 0);
     final borderColor = selected
         ? c.accentBorder
-        : (dimmed ? Colors.transparent : c.border);
+        : (dimmed ? c.border.withValues(alpha: 0) : c.border);
     final titleColor = downloaded
         ? c.text3
         : busy

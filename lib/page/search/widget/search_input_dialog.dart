@@ -468,7 +468,9 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: _hovered ? c.accentBorder : c.accentBorder.withValues(alpha: 0),
+          color: _hovered
+              ? c.accentBorder
+              : c.accentBorder.withValues(alpha: 0),
           width: 1.4,
         ),
       ),
@@ -536,7 +538,9 @@ class _SearchQueryFieldState extends State<SearchQueryField>
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(999),
           side: BorderSide(
-            color: _isExpanded ? c.accentBorder : Colors.transparent,
+            color: _isExpanded
+                ? c.accentBorder
+                : c.accentBorder.withValues(alpha: 0),
             width: 1.4,
           ),
         ),

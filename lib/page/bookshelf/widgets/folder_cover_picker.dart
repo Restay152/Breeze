@@ -140,7 +140,7 @@ class _CoverPickerRow extends StatelessWidget {
       duration: const Duration(milliseconds: 140),
       margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
-        color: selected ? c.accentSoft : Colors.transparent,
+        color: selected ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
         borderRadius: BorderRadius.circular(12),
       ),
       child: CalmListTile(

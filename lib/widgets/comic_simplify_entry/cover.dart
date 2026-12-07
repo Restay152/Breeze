@@ -45,10 +45,7 @@ class CoverWidget extends StatefulWidget {
   });
 
   /// 点击时只查当前卡片的封面，避免与其它列表中相同漫画的缩略图混淆。
-  static ComicCoverFlight flightFrom(
-    BuildContext card, {
-    String title = '',
-  }) {
+  static ComicCoverFlight flightFrom(BuildContext card, {String title = ''}) {
     ComicCoverFlight? result;
     void visit(Element element) {
       if (result != null) return;
@@ -56,9 +53,12 @@ class CoverWidget extends StatefulWidget {
         final state = element.state as _CoverWidgetState;
         final image = state._imageProvider;
         final start = ComicCoverFlight.bounds(element);
-        final viewport = ComicCoverFlight.viewportOf(element) ??
+        final viewport =
+            ComicCoverFlight.viewportOf(element) ??
             (Offset.zero & MediaQuery.sizeOf(element));
-        final anchor = start == null ? null : ComicCoverFlight.scrollAnchor(element, start);
+        final anchor = start == null
+            ? null
+            : ComicCoverFlight.scrollAnchor(element, start);
         final picture = state._pictureInfo;
         final ref = WeakReference(state);
         final label = title.isEmpty ? state.widget.title ?? '' : title;
@@ -324,7 +324,9 @@ class _CoverWidgetState extends State<CoverWidget> {
           border: Border.all(
             color: widget.selected
                 ? c.accent
-                : (widget.roundedCorner ? c.border : Colors.transparent),
+                : (widget.roundedCorner
+                      ? c.border
+                      : c.accent.withValues(alpha: 0)),
             width: widget.selected ? 3 : 1,
           ),
         ),

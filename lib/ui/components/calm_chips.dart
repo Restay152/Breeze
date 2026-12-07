@@ -493,7 +493,9 @@ class _PillTabItem extends StatelessWidget {
             vertical: 4,
           ),
           decoration: BoxDecoration(
-            color: active ? calm.accentSoft : Colors.transparent,
+            color: active
+                ? calm.accentSoft
+                : calm.accentSoft.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(999),
           ),
           child: Row(

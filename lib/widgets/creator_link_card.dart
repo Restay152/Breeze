@@ -78,7 +78,7 @@ class _CreatorLinkCardState extends State<CreatorLinkCard> {
               border: Border.all(
                 color: _hovered && tappable
                     ? c.accentBorder
-                    : Colors.transparent,
+                    : c.accentBorder.withValues(alpha: 0),
               ),
               boxShadow: c.shadowSm,
             ),

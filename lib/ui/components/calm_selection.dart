@@ -147,7 +147,7 @@ class CalmCheckboxTile extends StatelessWidget {
             vertical: m.rowVPadding(c),
           ),
           decoration: BoxDecoration(
-            color: value ? c.accentSoft : Colors.transparent,
+            color: value ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(11),
           ),
           child: Row(
@@ -399,7 +399,7 @@ class _CalmPinFieldState extends State<CalmPinField> {
                           ? c.accent
                           : i < text.length
                           ? c.accentBorder
-                          : Colors.transparent,
+                          : c.accentBorder.withValues(alpha: 0),
                       width: 1.6,
                     ),
                   ),

@@ -776,12 +776,12 @@ class _CalmCircleIconButtonState extends State<_CalmCircleIconButton> {
     final m = context.calmMetrics;
     final enabled = widget.isEnabled;
     final bg = !enabled
-        ? Colors.transparent
+        ? c.surfaceHover.withValues(alpha: 0)
         : _pressed
         ? c.accentSoft
         : _hovered
         ? c.surfaceHover
-        : Colors.transparent;
+        : c.surfaceHover.withValues(alpha: 0);
     final fg = !enabled
         ? c.text3.withValues(alpha: 0.45)
         : (_hovered || _pressed)

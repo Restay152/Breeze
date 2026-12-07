@@ -338,7 +338,7 @@ class _CalmTextFieldState extends State<CalmTextField> {
                   ? c.danger.withValues(alpha: 0.5)
                   : _focused
                   ? c.accentBorder
-                  : Colors.transparent,
+                  : c.accentBorder.withValues(alpha: 0),
               width: 1.5,
             ),
           ),
@@ -516,7 +516,7 @@ class _CalmTextAreaState extends State<CalmTextArea> {
                   ? c.danger.withValues(alpha: 0.5)
                   : _focused
                   ? c.accentBorder
-                  : Colors.transparent,
+                  : c.accentBorder.withValues(alpha: 0),
               width: 1.5,
             ),
           ),
