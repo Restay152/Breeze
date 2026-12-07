@@ -33,10 +33,16 @@ class WebtoonDampedScrollPhysics extends ScrollPhysics {
     );
   }
 
-  @override
+  // Flutter 3.50 新增了 ScrollPhysics.shouldUpdate（@mustCallSuper），
+  // 但 OHOS fork(3.47) 没有该方法，不能调用 super.shouldUpdate(old) 或标 @override。
+  // 这里手动实现与基类等价的判断，保证两端都可编译且 3.50 参数变更能热更新。
+  // ignore: annotate_overrides, must_call_super
   bool shouldUpdate(covariant WebtoonDampedScrollPhysics old) {
-    return normalizedSpeedPercent != old.normalizedSpeedPercent ||
-        super.shouldUpdate(old);
+    if (identical(this, old)) return false;
+    if (normalizedSpeedPercent != old.normalizedSpeedPercent) return true;
+    if (old.runtimeType != runtimeType) return true;
+    if (parent?.runtimeType != old.parent?.runtimeType) return true;
+    return false;
   }
 
   @override
