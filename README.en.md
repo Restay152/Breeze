@@ -292,7 +292,9 @@ Read and understand this disclaimer before using the project. If you disagree wi
 
 - Developer: **[windy](https://github.com/deretame)**
 - Repository: **[Breeze](https://github.com/breeze-project-org/Breeze)**
-- Contact: **[Telegram](https://t.me/breeze_zh_cn)**
+- Contact:
+  - **[Telegram](https://t.me/breeze_zh_cn)**
+  - **[Matrix (@deretame:matrix.org)](https://matrix.to/#/@deretame:matrix.org)** — no phone number required to register; messages are bridged with the Telegram group, so you can reach out here if Telegram isn't convenient
 
 <p align="center">
   <picture>

@@ -1405,6 +1405,8 @@ class _Translations$about$en_US extends Translations$about$zh_CN {
 	@override String get projectLink => 'Go to GitHub repo (breeze-project-org/Breeze) ⭐';
 	@override String get contact => 'Contact';
 	@override String get contactDesc => 'Have ideas or questions? Feel free to reach out~';
+	@override String get telegramDesc => 'Telegram community group';
+	@override String get matrixDesc => 'No phone number required to register; messages are bridged with the Telegram group';
 	@override String get feedback => 'Feedback';
 	@override String get feedbackDesc => 'Found a bug or have a new idea?';
 	@override String get feedbackLink => 'Open a GitHub Issue';
@@ -3112,6 +3114,8 @@ extension on TranslationsEnUs {
 			'about.projectLink' => 'Go to GitHub repo (breeze-project-org/Breeze) ⭐',
 			'about.contact' => 'Contact',
 			'about.contactDesc' => 'Have ideas or questions? Feel free to reach out~',
+			'about.telegramDesc' => 'Telegram community group',
+			'about.matrixDesc' => 'No phone number required to register; messages are bridged with the Telegram group',
 			'about.feedback' => 'Feedback',
 			'about.feedbackDesc' => 'Found a bug or have a new idea?',
 			'about.feedbackLink' => 'Open a GitHub Issue',

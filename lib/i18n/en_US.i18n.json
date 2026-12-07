@@ -1201,6 +1201,8 @@
     "projectLink": "Go to GitHub repo (breeze-project-org/Breeze) ⭐",
     "contact": "Contact",
     "contactDesc": "Have ideas or questions? Feel free to reach out~",
+    "telegramDesc": "Telegram community group",
+    "matrixDesc": "No phone number required to register; messages are bridged with the Telegram group",
     "feedback": "Feedback",
     "feedbackDesc": "Found a bug or have a new idea?",
     "feedbackLink": "Open a GitHub Issue",

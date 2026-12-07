@@ -3744,6 +3744,12 @@ class Translations$about$zh_CN {
 	/// zh-CN: '有任何想法或问题，欢迎来找我聊聊~'
 	String get contactDesc => '有任何想法或问题，欢迎来找我聊聊~';
 
+	/// zh-CN: 'Telegram 交流群组'
+	String get telegramDesc => 'Telegram 交流群组';
+
+	/// zh-CN: '无需手机号即可注册，与电报群组消息互通'
+	String get matrixDesc => '无需手机号即可注册，与电报群组消息互通';
+
 	/// zh-CN: '反馈与建议'
 	String get feedback => '反馈与建议';
 
@@ -6145,6 +6151,8 @@ extension on Translations {
 			'about.projectLink' => '前往 GitHub 仓库 (breeze-project-org/Breeze) ⭐',
 			'about.contact' => '联系方式',
 			'about.contactDesc' => '有任何想法或问题，欢迎来找我聊聊~',
+			'about.telegramDesc' => 'Telegram 交流群组',
+			'about.matrixDesc' => '无需手机号即可注册，与电报群组消息互通',
 			'about.feedback' => '反馈与建议',
 			'about.feedbackDesc' => '发现BUG或者有新的点子？',
 			'about.feedbackLink' => '在 GitHub Issues 中提出',

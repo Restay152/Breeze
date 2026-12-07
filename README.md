@@ -359,7 +359,9 @@ AltStore 是目前最稳定且对新手友好的 iOS 侧载工具，支持通过
 
 - 开发者：**[windy](https://github.com/deretame)**
 - 项目仓库：**[Breeze](https://github.com/breeze-project-org/Breeze)**
-- 联系方式：**[telegram(电报)](https://t.me/breeze_zh_cn)**
+- 联系方式：
+  - **[Telegram（电报）](https://t.me/breeze_zh_cn)**
+  - **[Matrix（@deretame:matrix.org）](https://matrix.to/#/@deretame:matrix.org)**：无需手机号即可注册，与电报群组消息互通，不方便用 Telegram 时可以从这里联系
 
 <p align="center">
   <picture>

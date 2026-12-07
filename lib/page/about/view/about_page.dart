@@ -108,13 +108,7 @@ class _AboutPageState extends State<AboutPage> {
           const SizedBox(height: 12),
           _buildContributorsSection(),
           const SizedBox(height: 12),
-          _buildSection(
-            icon: Icons.chat_bubble_outline_rounded,
-            title: t.about.contact,
-            desc: t.about.contactDesc,
-            linkText: 'Telegram: @breeze_zh_cn',
-            url: 'https://t.me/breeze_zh_cn',
-          ),
+          _buildContactSection(),
           const SizedBox(height: 12),
           _buildSection(
             icon: Icons.build_outlined,
@@ -224,6 +218,92 @@ class _AboutPageState extends State<AboutPage> {
         desc: desc,
         linkText: linkText,
         onTap: () => _launchURL(url),
+      ),
+    );
+  }
+
+  Widget _buildContactSection() {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    return CalmCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: c.rowVPadding,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: m.isMobile ? 38 : 32,
+                  height: m.isMobile ? 38 : 32,
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(m.isMobile ? 12 : 10),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    size: m.isMobile ? 20 : 16,
+                    color: c.accent,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t.about.contact,
+                        style: TextStyle(
+                          fontSize: m.bodyLarge,
+                          fontWeight: FontWeight.w600,
+                          color: c.text,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        t.about.contactDesc,
+                        style: TextStyle(
+                          fontSize: m.label,
+                          color: c.text2,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: CalmDivider(),
+          ),
+          _ContactLinkRow(
+            icon: Icons.send_outlined,
+            linkText: 'Telegram: @breeze_zh_cn',
+            subtitle: t.about.telegramDesc,
+            onTap: () => _launchURL('https://t.me/breeze_zh_cn'),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: CalmDivider(),
+          ),
+          _ContactLinkRow(
+            icon: Icons.hub_outlined,
+            linkText: 'Matrix: @deretame:matrix.org',
+            subtitle: t.about.matrixDesc,
+            onTap: () => _launchURL('https://matrix.to/#/@deretame:matrix.org'),
+          ),
+        ],
       ),
     );
   }
@@ -389,6 +469,108 @@ class _AboutPageState extends State<AboutPage> {
     if (!await openExternalUrl(uri)) {
       logger.e('无法打开链接: $url');
     }
+  }
+}
+
+// 辅助组件：联系方式列表项（平台图标 + 链接标题 + 补充说明 + 外链箭头）
+class _ContactLinkRow extends StatefulWidget {
+  const _ContactLinkRow({
+    required this.icon,
+    required this.linkText,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String linkText;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  State<_ContactLinkRow> createState() => _ContactLinkRowState();
+}
+
+class _ContactLinkRowState extends State<_ContactLinkRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: c.rowVPadding,
+          ),
+          decoration: BoxDecoration(
+            color: _hovered
+                ? c.surface2.withValues(alpha: 0.7)
+                : c.surface2.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: m.isMobile ? 38 : 32,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    widget.icon,
+                    size: m.isMobile ? 18 : 15,
+                    color: c.accent,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.linkText,
+                      style: TextStyle(
+                        fontSize: m.label,
+                        fontWeight: FontWeight.w600,
+                        color: c.accent,
+                        height: 1.35,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      widget.subtitle,
+                      style: TextStyle(
+                        fontSize: m.caption,
+                        color: c.text2,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.open_in_new_rounded,
+                  size: m.isMobile ? 20 : 15,
+                  color: c.text3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
