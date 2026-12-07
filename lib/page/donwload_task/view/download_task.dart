@@ -532,7 +532,7 @@ class _TaskListState extends State<_TaskList>
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
-    );
+    ).withWindowsWheel();
   }
 
   List<Widget> _buildSection(
