@@ -1,0 +1,6 @@
+interface:
+  display_name: "Breeze 更新并审查合并"
+  short_description: "手动同步 Breeze 最新稳定版，审查并测试通过后直接合入个人分支"
+  default_prompt: "使用 $breeze-sync-review 同步 Breeze 上游最新稳定版，保留个人搜图功能，审查并通过 CI 后直接合入 personal/soutu，跟踪个人 APK 构建。"
+policy:
+  allow_implicit_invocation: false

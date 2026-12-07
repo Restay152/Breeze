@@ -24,6 +24,18 @@
 
 手动更新：
 
+在 Codex 中可选择「Breeze 更新并审查合并」技能，或发送：
+
+```text
+$breeze-sync-review
+```
+
+该手动入口默认同步上游最新稳定版：隔离合并与处理冲突 → 代码审查 → 验证当前候选提交的 CI → 直接合入 `personal/soutu` → 跟踪个人 ARM64 APK 构建。一次调用授权完成本轮合并，不再额外等待点击合并；发布 Release 单独触发。用户也可在同一条指令中指定目标版本或只审查。
+
+技能维护在 `.agents/skills/breeze-sync-review/`。从其他电脑克隆后，在 Codex 中打开 Breeze 仓库即可从项目技能发现它。现有每日检查、创建 PR 的计划继续保留。
+
+不通过 Codex 时，也可直接用 Git：
+
 ```powershell
 git switch personal/soutu
 git fetch upstream --tags
