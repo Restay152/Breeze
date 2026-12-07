@@ -444,6 +444,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       Theme.of(context).textTheme.bodyLarge!.copyWith(
         fontSize: context.calmMetrics.sectionTitle,
         height: 1.2,
+        letterSpacing: 0,
         leadingDistribution: TextLeadingDistribution.even,
       );
 
@@ -589,7 +590,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
                     decoration: InputDecoration.collapsed(
                       hintText: widget.hintText ?? t.search.searchHint,
                       hintStyle: _queryStyle(context).copyWith(color: c.text3),
-                    ),
+                    ).copyWith(visualDensity: VisualDensity.standard),
                   ),
                 ),
                 Visibility(
