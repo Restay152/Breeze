@@ -41,6 +41,7 @@ class ImageSearchCubit extends Cubit<ImageSearchState> {
     this.providerId = imageSearchPluginId,
     this.history,
     this.onHistoryError,
+    this.prepareImage = prepareSearchImage,
     this.pollInterval = const Duration(seconds: 2),
     this.timeout = const Duration(seconds: 120),
     DateTime Function()? now,
@@ -52,6 +53,7 @@ class ImageSearchCubit extends Cubit<ImageSearchState> {
   final String providerId;
   final ImageSearchHistoryStore? history;
   final void Function()? onHistoryError;
+  final Future<SearchImage> Function(String) prepareImage;
   final Duration pollInterval;
   final Duration timeout;
   final DateTime Function() _now;
@@ -94,7 +96,7 @@ class ImageSearchCubit extends Cubit<ImageSearchState> {
       ),
     );
     try {
-      final image = await prepareSearchImage(path);
+      final image = await prepareImage(path);
       if (!_active(generation)) return;
       await search(image);
     } catch (error) {

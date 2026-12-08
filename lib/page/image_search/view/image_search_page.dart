@@ -33,20 +33,20 @@ class ImageSearchPage extends StatelessWidget {
         history: ImageSearchHistoryStore.instance,
         onHistoryError: () => showErrorToast(t.imageSearch.historySaveFailed),
       ),
-      child: _ImageSearchView(providerId: source, sharedPath: sharedPath),
+      child: ImageSearchView(providerId: source, sharedPath: sharedPath),
     );
   }
 }
 
-class _ImageSearchView extends StatefulWidget {
-  const _ImageSearchView({required this.providerId, this.sharedPath});
+class ImageSearchView extends StatefulWidget {
+  const ImageSearchView({super.key, required this.providerId, this.sharedPath});
   final String providerId;
   final String? sharedPath;
   @override
-  State<_ImageSearchView> createState() => _ImageSearchViewState();
+  State<ImageSearchView> createState() => _ImageSearchViewState();
 }
 
-class _ImageSearchViewState extends State<_ImageSearchView> {
+class _ImageSearchViewState extends State<ImageSearchView> {
   final _scroll = ScrollController();
   ImageSearchHistoryEntry? _shownHistory;
 
@@ -58,7 +58,7 @@ class _ImageSearchViewState extends State<_ImageSearchView> {
   }
 
   @override
-  void didUpdateWidget(covariant _ImageSearchView oldWidget) {
+  void didUpdateWidget(covariant ImageSearchView oldWidget) {
     super.didUpdateWidget(oldWidget);
     // auto_route 可以复用同名页面，新的分享仍需提交给当前搜索任务。
     final path = widget.sharedPath;
