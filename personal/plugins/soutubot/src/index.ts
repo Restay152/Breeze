@@ -13,6 +13,15 @@ function safeUrl(value: unknown): string {
   catch { return ''; }
 }
 
+function resultLanguage(segment: Obj, metadata: Obj): string {
+  for (const value of [segment.language, obj(metadata.facts).language, metadata.language]) {
+    if (typeof value !== 'string') continue;
+    const language = value.trim().replace(/^language:/i, '');
+    if (language && !/^(unknown|und|none|null|n\/a)$/i.test(language)) return language;
+  }
+  return '';
+}
+
 function readingTarget(segment: Obj): Obj | null {
   const key = text(segment.source_key).toLowerCase();
   const id = text(segment.external_id);
@@ -51,6 +60,7 @@ export function normalizeResults(payload: unknown): Obj {
         id: identity,
         title: text(obj(metadata.title).primary || metadata.title || obj(segment.pixiv_metadata).title) || `${names[key] || key || '未知来源'} #${id}`,
         sourceName: names[key] || text(obj(metadata.source).name) || key || '未知来源',
+        language: resultLanguage(segment, metadata),
         score,
         thumbnailUrl: safeUrl(segment.thumbnail_url || obj(segment.links).thumbnail_url),
         sourceUrl,
@@ -58,7 +68,11 @@ export function normalizeResults(payload: unknown): Obj {
         readingTarget: target,
       };
       const existing = grouped.get(identity);
-      if (!existing || score > existing.score) grouped.set(identity, item);
+      if (!existing || score > existing.score) {
+        grouped.set(identity, {...item, language: item.language || existing?.language || ''});
+      } else if (!existing.language && item.language) {
+        existing.language = item.language;
+      }
     }
   }
   return {
@@ -147,7 +161,7 @@ export async function pollImageSearch(input: Obj = {}): Promise<Obj> {
 
 export function getInfo(): Obj {
   return {
-    uuid: PLUGIN_ID, name: '搜图 Bot', version: '0.1.0',
+    uuid: PLUGIN_ID, name: '搜图 Bot', version: '0.2.0',
     iconUrl: 'https://soutubot.moe/static/favicon.ico', home: BASE,
     describe: '个人版以图搜图，搜索 NHentai、禁漫、E-Hentai 等来源。',
     function: [{id:'image-search', title:'以图搜图', action:{type:'openImageSearch', payload:{source:PLUGIN_ID}}}],

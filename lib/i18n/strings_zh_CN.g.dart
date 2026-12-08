@@ -4939,6 +4939,33 @@ class Translations$imageSearch$zh_CN {
 
 	// Translations
 
+	/// zh-CN: '搜图历史'
+	String get history => '搜图历史';
+
+	/// zh-CN: '暂无搜图记录'
+	String get historyEmpty => '暂无搜图记录';
+
+	/// zh-CN: '未找到匹配图片'
+	String get historyNoMatches => '未找到匹配图片';
+
+	/// zh-CN: '$count 个结果'
+	String historyCount({required Object count}) => '${count} 个结果';
+
+	/// zh-CN: '清空历史'
+	String get historyClear => '清空历史';
+
+	/// zh-CN: '要删除此搜图插件的所有历史记录吗？'
+	String get historyClearConfirm => '要删除此搜图插件的所有历史记录吗？';
+
+	/// zh-CN: '无法读取搜图历史'
+	String get historyLoadFailed => '无法读取搜图历史';
+
+	/// zh-CN: '本次结果未能保存到搜图历史'
+	String get historySaveFailed => '本次结果未能保存到搜图历史';
+
+	/// zh-CN: '无法删除搜图历史'
+	String get historyDeleteFailed => '无法删除搜图历史';
+
 	/// zh-CN: '以图搜图'
 	String get title => '以图搜图';
 
@@ -6511,6 +6538,15 @@ extension on Translations {
 			'update.unknownArch' => '未知',
 			'dialog.hideOrClose' => '隐藏到托盘或关闭程序',
 			'dialog.rememberChoice' => '记住我的选择',
+			'imageSearch.history' => '搜图历史',
+			'imageSearch.historyEmpty' => '暂无搜图记录',
+			'imageSearch.historyNoMatches' => '未找到匹配图片',
+			'imageSearch.historyCount' => ({required Object count}) => '${count} 个结果',
+			'imageSearch.historyClear' => '清空历史',
+			'imageSearch.historyClearConfirm' => '要删除此搜图插件的所有历史记录吗？',
+			'imageSearch.historyLoadFailed' => '无法读取搜图历史',
+			'imageSearch.historySaveFailed' => '本次结果未能保存到搜图历史',
+			'imageSearch.historyDeleteFailed' => '无法删除搜图历史',
 			'imageSearch.title' => '以图搜图',
 			'imageSearch.hint' => '选择图片，或从 Telegram、相册分享一张图片到这里。图片将上传至 soutubot.moe。',
 			'imageSearch.select' => '选择图片',

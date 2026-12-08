@@ -8,12 +8,15 @@ import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/image_search/cubit/image_search_cubit.dart';
 import 'package:zephyr/page/image_search/models/image_search_result.dart';
+import 'package:zephyr/page/image_search/service/image_search_history.dart';
 import 'package:zephyr/page/image_search/service/image_search_service.dart';
 import 'package:zephyr/page/image_search/service/image_share_service.dart';
+import 'package:zephyr/page/image_search/view/image_search_history_sheet.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/cover.dart';
+import 'package:zephyr/widgets/toast.dart';
 
 @RoutePage()
 class ImageSearchPage extends StatelessWidget {
@@ -24,8 +27,12 @@ class ImageSearchPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final source = providerId ?? imageSearchPluginId;
     return BlocProvider(
-      create: (_) =>
-          ImageSearchCubit(api: PluginImageSearchApi(providerId: source)),
+      create: (_) => ImageSearchCubit(
+        api: PluginImageSearchApi(providerId: source),
+        providerId: source,
+        history: ImageSearchHistoryStore.instance,
+        onHistoryError: () => showErrorToast(t.imageSearch.historySaveFailed),
+      ),
       child: _ImageSearchView(providerId: source, sharedPath: sharedPath),
     );
   }
@@ -40,6 +47,9 @@ class _ImageSearchView extends StatefulWidget {
 }
 
 class _ImageSearchViewState extends State<_ImageSearchView> {
+  final _scroll = ScrollController();
+  ImageSearchHistoryEntry? _shownHistory;
+
   @override
   void initState() {
     super.initState();
@@ -47,8 +57,32 @@ class _ImageSearchViewState extends State<_ImageSearchView> {
     if (path != null) unawaited(_searchShared(path));
   }
 
+  @override
+  void didUpdateWidget(covariant _ImageSearchView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // auto_route 可以复用同名页面，新的分享仍需提交给当前搜索任务。
+    final path = widget.sharedPath;
+    if (path != null && path != oldWidget.sharedPath) {
+      unawaited(_searchShared(path));
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _showTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+    });
+  }
+
   Future<void> _searchShared(String path) async {
     try {
+      _shownHistory = null;
+      _showTop();
       await context.read<ImageSearchCubit>().selectPath(path);
     } finally {
       await ImageShareService.instance.release(path);
@@ -66,18 +100,43 @@ class _ImageSearchViewState extends State<_ImageSearchView> {
       ],
     );
     if (file != null && mounted) {
+      _shownHistory = null;
+      _showTop();
       await context.read<ImageSearchCubit>().selectPath(file.path);
     }
+  }
+
+  Future<void> _openHistory() async {
+    final sharedPath = widget.sharedPath;
+    final entry = await showModalBottomSheet<ImageSearchHistoryEntry>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => ImageSearchHistorySheet(providerId: widget.providerId),
+    );
+    if (entry == null || !mounted || widget.sharedPath != sharedPath) return;
+    setState(() => _shownHistory = entry);
+    context.read<ImageSearchCubit>().restoreHistory(entry);
+    _showTop();
   }
 
   @override
   Widget build(BuildContext context) => CalmPageScaffold(
     title: t.imageSearch.title,
     maxContentWidth: 880,
+    actions: [
+      CalmIconButton(
+        icon: Icons.history,
+        tooltip: t.imageSearch.history,
+        onPressed: _openHistory,
+      ),
+    ],
     body: BlocBuilder<ImageSearchCubit, ImageSearchState>(
       builder: (context, state) {
         final cubit = context.read<ImageSearchCubit>();
+        final preview = state.image?.bytes ?? _shownHistory?.thumbnail;
         return ListView(
+          controller: _scroll,
           padding: const EdgeInsets.all(16),
           children: [
             Text(t.imageSearch.hint),
@@ -87,14 +146,10 @@ class _ImageSearchViewState extends State<_ImageSearchView> {
               icon: const Icon(Icons.add_photo_alternate_outlined),
               label: Text(t.imageSearch.select),
             ),
-            if (state.image != null)
+            if (preview != null)
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Image.memory(
-                  state.image!.bytes,
-                  height: 150,
-                  fit: BoxFit.contain,
-                ),
+                child: Image.memory(preview, height: 150, fit: BoxFit.contain),
               ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -188,6 +243,11 @@ class _ImageSearchViewState extends State<_ImageSearchView> {
                 Text(
                   '${item.sourceName} · ${item.score.toStringAsFixed(1)}%${item.pageNo == null ? '' : ' · P${item.pageNo}'}',
                 ),
+                if (item.language.isNotEmpty)
+                  Chip(
+                    label: Text(_languageLabel(context, item.language)),
+                    visualDensity: VisualDensity.compact,
+                  ),
                 if (item.score < (strict ? 35 : 45))
                   Text(t.imageSearch.lowScore),
                 Wrap(
@@ -250,4 +310,21 @@ class _ImageSearchViewState extends State<_ImageSearchView> {
       await context.pushRoute(const PluginStoreRoute());
     }
   }
+}
+
+String _languageLabel(BuildContext context, String language) {
+  final code = language.toLowerCase().split(RegExp('[-_]')).first;
+  final labels = switch (code) {
+    'zh' || 'chi' || 'zho' || 'chinese' => ('中文', 'Chinese'),
+    'ja' || 'jpn' || 'japanese' => ('日语', 'Japanese'),
+    'en' || 'eng' || 'english' => ('英语', 'English'),
+    'ko' || 'kor' || 'korean' => ('韩语', 'Korean'),
+    'es' || 'spa' || 'spanish' => ('西班牙语', 'Spanish'),
+    'fr' || 'fra' || 'french' => ('法语', 'French'),
+    'ru' || 'rus' || 'russian' => ('俄语', 'Russian'),
+    _ => (language, language),
+  };
+  return Localizations.localeOf(context).languageCode == 'zh'
+      ? labels.$1
+      : labels.$2;
 }

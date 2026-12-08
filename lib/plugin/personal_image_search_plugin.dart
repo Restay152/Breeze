@@ -7,7 +7,7 @@ import 'package:zephyr/page/image_search/models/image_search_result.dart';
 
 /// 个人插件随应用打包，不从公共插件目录下载。
 Future<void> ensurePersonalImageSearchPluginInstalled() async {
-  const version = '0.1.0';
+  const version = '0.2.0';
   final existing = await database.plugins.getInfoByUuid(imageSearchPluginId);
   if (existing != null && (existing.version == version || existing.isDeleted)) {
     return;

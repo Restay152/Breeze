@@ -1578,6 +1578,15 @@
     "rememberChoice": "Remember my choice"
   },
   "imageSearch": {
+    "history": "Image search history",
+    "historyEmpty": "No image searches yet",
+    "historyNoMatches": "No matches",
+    "historyCount": "$count results",
+    "historyClear": "Clear history",
+    "historyClearConfirm": "Delete all search history for this plugin?",
+    "historyLoadFailed": "Could not load image search history",
+    "historySaveFailed": "Could not save this search to history",
+    "historyDeleteFailed": "Could not delete image search history",
     "title": "Image search",
     "hint": "Select an image, or share one from Telegram or your gallery. Images are uploaded to soutubot.moe.",
     "select": "Select image",

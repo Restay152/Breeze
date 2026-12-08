@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:uuid/uuid.dart';
 import 'package:zephyr/page/image_search/models/image_search_result.dart';
+import 'package:zephyr/page/image_search/service/image_search_history.dart';
 import 'package:zephyr/page/image_search/service/image_search_service.dart';
 import 'package:zephyr/util/json/json_value.dart';
 
@@ -37,6 +38,9 @@ abstract class ImageSearchState with _$ImageSearchState {
 class ImageSearchCubit extends Cubit<ImageSearchState> {
   ImageSearchCubit({
     required this.api,
+    this.providerId = imageSearchPluginId,
+    this.history,
+    this.onHistoryError,
     this.pollInterval = const Duration(seconds: 2),
     this.timeout = const Duration(seconds: 120),
     DateTime Function()? now,
@@ -45,6 +49,9 @@ class ImageSearchCubit extends Cubit<ImageSearchState> {
        _sleep = sleep ?? Future<void>.delayed,
        super(const ImageSearchState());
   final ImageSearchApi api;
+  final String providerId;
+  final ImageSearchHistoryStore? history;
+  final void Function()? onHistoryError;
   final Duration pollInterval;
   final Duration timeout;
   final DateTime Function() _now;
@@ -153,18 +160,34 @@ class ImageSearchCubit extends Cubit<ImageSearchState> {
       while (_active(generation)) {
         switch (status['state']) {
           case 'completed':
-            emit(
-              state.copyWith(
-                phase: ImageSearchPhase.completed,
-                items: asJsonListOfMaps(status['items'])
-                    .map(ImageSearchItem.fromMap)
-                    .toList(),
-                warnings: asJsonList(status['warnings'])
-                    .whereType<String>()
-                    .toList(),
-                partial: status['partial'] == true,
-              ),
+            final completed = state.copyWith(
+              phase: ImageSearchPhase.completed,
+              items: asJsonListOfMaps(status['items'])
+                  .map(ImageSearchItem.fromMap)
+                  .toList(),
+              warnings: asJsonList(status['warnings'])
+                  .whereType<String>()
+                  .toList(),
+              partial: status['partial'] == true,
             );
+            emit(completed);
+            try {
+              await history?.save(
+                ImageSearchHistoryEntry(
+                  jobId: jobId,
+                  providerId: providerId,
+                  completedAt: _now(),
+                  strict: strict,
+                  resize: resize,
+                  partial: completed.partial,
+                  items: completed.items,
+                  warnings: completed.warnings,
+                ),
+                image: image.bytes,
+              );
+            } catch (_) {
+              if (_active(generation)) onHistoryError?.call();
+            }
             return;
           case 'failed':
             throw StateError(status['message']?.toString() ?? '搜图失败。');
@@ -201,6 +224,21 @@ class ImageSearchCubit extends Cubit<ImageSearchState> {
   Future<void> retry() async {
     final image = state.image;
     if (image != null) await search(image, resume: true);
+  }
+
+  void restoreHistory(ImageSearchHistoryEntry entry) {
+    if (entry.providerId != providerId) return;
+    ++_generation;
+    emit(
+      ImageSearchState(
+        phase: ImageSearchPhase.completed,
+        strict: entry.strict,
+        resize: entry.resize,
+        partial: entry.partial,
+        items: entry.items,
+        warnings: entry.warnings,
+      ),
+    );
   }
 
   void cancel() {

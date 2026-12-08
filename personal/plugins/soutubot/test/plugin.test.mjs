@@ -7,6 +7,15 @@ await build({entryPoints:['src/index.ts'],format:'cjs',bundle:true,platform:'neu
 const {normalizeResults, startImageSearch, pollImageSearch, fetchImageBytes} = require('../dist/test.cjs');
 const id = '12345678-1234-4234-8234-123456789012';
 const segment = (source_key, external_id, extra={}) => ({source_key,external_id,metadata:{title:{primary:'示例作品'}},...extra});
+test('preserves result language from the segment or display metadata across deduplication', () => {
+  const {items} = normalizeResults({results: [
+    {score: 90, path_segments: [segment('nhentai', '1')]},
+    {score: 80, path_segments: [segment('nhentai', '1', {language: 'ja'})]},
+    {score: 70, path_segments: [segment('ehentai', '2', {metadata: {facts: {language: 'Chinese'}}})]},
+    {score: 60, path_segments: [segment('jmcomic', '3', {language: 'unknown'})]},
+  ]});
+  assert.deepEqual(items.map(item => [item.score, item.language]), [[90, 'ja'], [70, 'Chinese'], [60, '']]);
+});
 test('maps supported sources, deduplicates galleries, and sorts globally', () => {
   const result = normalizeResults({results:[
     {score:20,path_segments:[segment('nhentai','123')]},

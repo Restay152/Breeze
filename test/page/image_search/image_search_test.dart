@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:zephyr/page/image_search/cubit/image_search_cubit.dart';
 import 'package:zephyr/page/image_search/models/image_search_result.dart';
+import 'package:zephyr/page/image_search/service/image_search_history.dart';
 import 'package:zephyr/page/image_search/service/image_search_service.dart';
 
 class FakeApi implements ImageSearchApi {
@@ -74,6 +75,60 @@ void main() {
     expect(cubit.state.phase, ImageSearchPhase.completed);
     expect(api.starts, 1);
     expect(api.polled.single, api.submitted.single);
+  });
+
+  test('已完成任务去重保存，重启后恢复结果不会发起搜索', () async {
+    final dir = await Directory.systemTemp.createTemp('breeze-history-test-');
+    addTearDown(() => dir.delete(recursive: true));
+    final history = ImageSearchHistoryStore(directory: () async => dir);
+    final bytes = img.encodePng(img.Image(width: 240, height: 160));
+    final query = SearchImage(
+      bytes: bytes,
+      name: 'query.png',
+      mimeType: 'image/png',
+    );
+    Future<Map<String, dynamic>> completed() async => {
+      'state': 'completed',
+      'items': [
+        {
+          'id': '1',
+          'title': '作品',
+          'language': 'ja',
+          'score': 82,
+          'readingTarget': {
+            'pluginId': 'source',
+            'comicId': '1',
+            'extern': {'page': 2},
+          },
+        },
+      ],
+      'warnings': ['部分来源不可用'],
+      'partial': true,
+    };
+    final api = FakeApi()
+      ..onStart = completed
+      ..onPoll = completed;
+    final cubit = ImageSearchCubit(api: api, history: history);
+    addTearDown(cubit.close);
+    await cubit.search(query);
+    await cubit.retry();
+    final reopenedStore = ImageSearchHistoryStore(directory: () async => dir);
+    final saved = (await reopenedStore.load(imageSearchPluginId)).single;
+    expect(saved.items.single.language, 'ja');
+    expect(saved.items.single.extern['page'], 2);
+    expect(img.decodeJpg(saved.thumbnail!)!.width, lessThanOrEqualTo(192));
+    final reopenedApi = FakeApi();
+    final reopened = ImageSearchCubit(api: reopenedApi, history: reopenedStore);
+    addTearDown(reopened.close);
+    reopened.restoreHistory(saved);
+    await reopened.retry();
+    expect(reopened.state.phase, ImageSearchPhase.completed);
+    expect(reopened.state.partial, isTrue);
+    expect(reopened.state.warnings, saved.warnings);
+    expect(reopenedApi.starts, 0);
+    expect(reopenedApi.polled, isEmpty);
+    await reopenedStore.delete(imageSearchPluginId, jobId: saved.jobId);
+    expect(await history.load(imageSearchPluginId), isEmpty);
   });
 
   test('查询失败后重试保留任务编号', () async {

@@ -1579,6 +1579,15 @@
     "rememberChoice": "记住我的选择"
   },
   "imageSearch": {
+    "history": "搜图历史",
+    "historyEmpty": "暂无搜图记录",
+    "historyNoMatches": "未找到匹配图片",
+    "historyCount": "$count 个结果",
+    "historyClear": "清空历史",
+    "historyClearConfirm": "要删除此搜图插件的所有历史记录吗？",
+    "historyLoadFailed": "无法读取搜图历史",
+    "historySaveFailed": "本次结果未能保存到搜图历史",
+    "historyDeleteFailed": "无法删除搜图历史",
     "title": "以图搜图",
     "hint": "选择图片，或从 Telegram、相册分享一张图片到这里。图片将上传至 soutubot.moe。",
     "select": "选择图片",

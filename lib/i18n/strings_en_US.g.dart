@@ -1930,6 +1930,15 @@ class _Translations$imageSearch$en_US extends Translations$imageSearch$zh_CN {
 	final TranslationsEnUs _root; // ignore: unused_field
 
 	// Translations
+	@override String get history => 'Image search history';
+	@override String get historyEmpty => 'No image searches yet';
+	@override String get historyNoMatches => 'No matches';
+	@override String historyCount({required Object count}) => '${count} results';
+	@override String get historyClear => 'Clear history';
+	@override String get historyClearConfirm => 'Delete all search history for this plugin?';
+	@override String get historyLoadFailed => 'Could not load image search history';
+	@override String get historySaveFailed => 'Could not save this search to history';
+	@override String get historyDeleteFailed => 'Could not delete image search history';
 	@override String get title => 'Image search';
 	@override String get hint => 'Select an image, or share one from Telegram or your gallery. Images are uploaded to soutubot.moe.';
 	@override String get select => 'Select image';
@@ -3464,6 +3473,15 @@ extension on TranslationsEnUs {
 			'update.unknownArch' => 'Unknown',
 			'dialog.hideOrClose' => 'Hide to tray or close app',
 			'dialog.rememberChoice' => 'Remember my choice',
+			'imageSearch.history' => 'Image search history',
+			'imageSearch.historyEmpty' => 'No image searches yet',
+			'imageSearch.historyNoMatches' => 'No matches',
+			'imageSearch.historyCount' => ({required Object count}) => '${count} results',
+			'imageSearch.historyClear' => 'Clear history',
+			'imageSearch.historyClearConfirm' => 'Delete all search history for this plugin?',
+			'imageSearch.historyLoadFailed' => 'Could not load image search history',
+			'imageSearch.historySaveFailed' => 'Could not save this search to history',
+			'imageSearch.historyDeleteFailed' => 'Could not delete image search history',
 			'imageSearch.title' => 'Image search',
 			'imageSearch.hint' => 'Select an image, or share one from Telegram or your gallery. Images are uploaded to soutubot.moe.',
 			'imageSearch.select' => 'Select image',

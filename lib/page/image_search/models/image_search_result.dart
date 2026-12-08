@@ -24,6 +24,7 @@ class ImageSearchItem {
     required this.thumbnailUrl,
     required this.sourceUrl,
     this.pageNo,
+    this.language = '',
     this.pluginId,
     this.comicId,
     this.extern = const {},
@@ -35,25 +36,45 @@ class ImageSearchItem {
   final String thumbnailUrl;
   final String sourceUrl;
   final String? pageNo;
+  final String language;
   final String? pluginId;
   final String? comicId;
   final Map<String, dynamic> extern;
 
   factory ImageSearchItem.fromMap(Map<String, dynamic> value) {
     final target = asJsonMap(value['readingTarget']);
+    final score = value['score'];
     return ImageSearchItem(
       id: value['id']?.toString() ?? '',
       title: value['title']?.toString() ?? '',
       sourceName: value['sourceName']?.toString() ?? '',
-      score: (value['score'] as num?)?.toDouble() ?? 0,
+      score: score is num && score.isFinite ? score.toDouble() : 0,
       thumbnailUrl: safeImageSearchUrl(value['thumbnailUrl']),
       sourceUrl: safeImageSearchUrl(value['sourceUrl']),
       pageNo: value['pageNo']?.toString(),
+      language: value['language']?.toString().trim() ?? '',
       pluginId: target['pluginId']?.toString(),
       comicId: target['comicId']?.toString(),
       extern: asJsonMap(target['extern']),
     );
   }
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'title': title,
+    'sourceName': sourceName,
+    'score': score,
+    'thumbnailUrl': thumbnailUrl,
+    'sourceUrl': sourceUrl,
+    'pageNo': pageNo,
+    'language': language,
+    if (pluginId != null && comicId != null)
+      'readingTarget': {
+        'pluginId': pluginId,
+        'comicId': comicId,
+        'extern': extern,
+      },
+  };
 }
 
 String safeImageSearchUrl(dynamic value) {
