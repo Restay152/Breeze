@@ -1261,6 +1261,9 @@ class RemoteFollowRepository implements ComicFollowRepository {
   }
 
   @override
+  Future<List<ComicFollow>> listActiveInWorker() => listActive();
+
+  @override
   Future<int> count() async => (await getAll()).length;
 
   @override

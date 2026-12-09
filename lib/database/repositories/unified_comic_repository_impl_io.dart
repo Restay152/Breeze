@@ -181,6 +181,18 @@ class SqliteUnifiedComicHistoryRepository
     bool ascending = false,
     int? limit,
     int? offset,
+  }) => _readActive(db, ascending: ascending, limit: limit, offset: offset);
+
+  /// 追更页加载用：整表查询与 JSON 解码都在后台 isolate。
+  @override
+  Future<List<UnifiedComicHistory>> listActiveInWorker() =>
+      db.runInIsolateWithDb(_readActive);
+
+  static Future<List<UnifiedComicHistory>> _readActive(
+    BreezeDatabase db, {
+    bool ascending = false,
+    int? limit,
+    int? offset,
   }) async => decodeRecordsJson(
     await rust.dbHistoriesListActive(
       handle: db.activeHandle,
@@ -190,10 +202,6 @@ class SqliteUnifiedComicHistoryRepository
     ),
     UnifiedComicHistory.fromJson,
   );
-
-  /// 追更页加载用：排序列在 Rust 侧生成，查询与解码都不占调用方 isolate。
-  @override
-  Future<List<UnifiedComicHistory>> listActiveInWorker() => listActive();
 
   @override
   Future<int> count() => rust.dbHistoriesCount(handle: db.activeHandle);

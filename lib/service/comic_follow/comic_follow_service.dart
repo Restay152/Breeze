@@ -13,6 +13,12 @@ const _kComicUpdateChannelId = 'comic_update_channel';
 final _kComicUpdateChannelName = t.comicFollow.updateChannelName;
 final _kComicUpdateChannelDesc = t.comicFollow.updateChannelDesc;
 
+/// 追更页首屏读取结果。
+typedef ComicFollowLoadResult = ({
+  List<ComicFollow> follows,
+  Map<String, UnifiedComicHistory> histories,
+});
+
 class ComicFollowDetection {
   const ComicFollowDetection({
     required this.chapterCount,
@@ -45,9 +51,15 @@ class ComicFollowService {
     await database.follows.put(follow);
   }
 
-  /// 查询全部未删除的追更记录
-  Future<List<ComicFollow>> listActiveFollows() async =>
-      database.follows.listActive();
+  /// 追更页首屏：追更列表与阅读历史由各自仓库决定是否在后台 isolate 读取。
+  Future<ComicFollowLoadResult> loadActiveInWorker() async {
+    final follows = await database.follows.listActiveInWorker();
+    final histories = await database.histories.listActiveInWorker();
+    return (
+      follows: follows,
+      histories: {for (final history in histories) history.uniqueKey: history},
+    );
+  }
 
   /// 查询未删除的阅读历史，供追更页关联阅读进度和最后阅读时间。
   Future<Map<String, UnifiedComicHistory>> listActiveHistories() async {

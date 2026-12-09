@@ -302,15 +302,16 @@ class SqliteDatabase implements SqlDatabase {
 
   @override
   Future<R> runInIsolateWithDb<R>(FutureOr<R> Function(Database db) task) {
-    return runInIsolate(_runDbTask<R>, (handle: _db.handle, task: task));
+    return _db.runInIsolateWithDb(
+      (breezeDb) => task(SqliteDatabase._(breezeDb)),
+    );
   }
 
   @override
   Future<R> runInWorkerWithDb<R>(FutureOr<R> Function(Database db) task) {
-    // 句柄必须在调用方 isolate 取好：闭包只能捕获可跨 isolate 发送的值，
-    // 不能带上 `_db`（BreezeDatabase 不可发送）。
-    final message = (handle: _db.handle, task: task);
-    return runInWorker(() => _runDbTask<R>(message));
+    return _db.runInWorkerWithDb(
+      (breezeDb) => task(SqliteDatabase._(breezeDb)),
+    );
   }
 
   @override
@@ -350,18 +351,6 @@ List<Map<String, dynamic>> _encode(
 ) => <Map<String, dynamic>>[
   for (final dynamic value in values) value.toJson() as Map<String, dynamic>,
 ];
-
-/// 一次后台数据库任务：连接句柄由调用方 isolate 取好，任务在目标 isolate 执行。
-typedef _DbTaskMessage<R> = ({
-  int handle,
-  FutureOr<R> Function(Database db) task,
-});
-
-/// isolate 入口：`initRustLib()` + 重建门面后执行任务。
-Future<R> _runDbTask<R>(_DbTaskMessage<R> message) async {
-  await initRustLib();
-  return message.task(SqliteDatabase.fromHandle(message.handle));
-}
 
 /// 在 worker 池内读取全库 JSON 并落盘：全库序列化/编码不占 UI isolate。
 Future<void> _writeAllDataJsonFile(

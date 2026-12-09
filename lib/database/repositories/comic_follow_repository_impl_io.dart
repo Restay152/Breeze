@@ -37,10 +37,18 @@ class SqliteComicFollowRepository implements ComicFollowRepository {
   );
 
   @override
-  Future<List<ComicFollow>> listActive() async => decodeRecordsJson(
-    await rust.dbFollowsListActive(handle: db.activeHandle),
-    ComicFollow.fromJson,
-  );
+  Future<List<ComicFollow>> listActive() => _readActive(db);
+
+  /// 追更页加载用：整表查询与 JSON 解码都在后台 isolate。
+  @override
+  Future<List<ComicFollow>> listActiveInWorker() =>
+      db.runInIsolateWithDb(_readActive);
+
+  static Future<List<ComicFollow>> _readActive(BreezeDatabase db) async =>
+      decodeRecordsJson(
+        await rust.dbFollowsListActive(handle: db.activeHandle),
+        ComicFollow.fromJson,
+      );
 
   @override
   Future<int> count() => rust.dbFollowsCount(handle: db.activeHandle);
