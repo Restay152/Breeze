@@ -13,6 +13,7 @@ import 'package:zephyr/service/download/download_notification_reporter.dart';
 import 'package:zephyr/service/download/download_task_repository.dart';
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ios_background_keep_alive_service.dart';
 import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
 
 import 'package:zephyr/util/error/error_filter.dart';
@@ -232,6 +233,8 @@ class DownloadQueueManager {
         await ForegroundTaskService.instance.stop();
       } else if (BreezePlatform.isOhos) {
         await OhosBackgroundTaskService.instance.stop();
+      } else if (BreezePlatform.isIOS) {
+        await IosBackgroundKeepAliveService.instance.stop();
       }
       return;
     }
@@ -241,6 +244,8 @@ class DownloadQueueManager {
     }
     if (BreezePlatform.isOhos) {
       await OhosBackgroundTaskService.instance.start();
+    } else if (BreezePlatform.isIOS) {
+      await IosBackgroundKeepAliveService.instance.start();
     }
     _isProcessing = true;
 

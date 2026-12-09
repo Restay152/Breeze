@@ -56,6 +56,8 @@ _GlobalSettingState _$GlobalSettingStateFromJson(
   logAddress: json['logAddress'] as String? ?? '',
   forceEnableImpeller: json['forceEnableImpeller'] as bool? ?? false,
   androidKeepAliveEnabled: json['androidKeepAliveEnabled'] as bool? ?? false,
+  iosBackgroundKeepAliveEnabled:
+      json['iosBackgroundKeepAliveEnabled'] as bool? ?? false,
   backPressExitEnabled: json['backPressExitEnabled'] as bool? ?? false,
   updateAccelerate: json['updateAccelerate'] as bool? ?? true,
   retryDownloadUntilSuccess: json['retryDownloadUntilSuccess'] as bool? ?? true,
@@ -158,6 +160,7 @@ Map<String, dynamic> _$GlobalSettingStateToJson(
   'logAddress': instance.logAddress,
   'forceEnableImpeller': instance.forceEnableImpeller,
   'androidKeepAliveEnabled': instance.androidKeepAliveEnabled,
+  'iosBackgroundKeepAliveEnabled': instance.iosBackgroundKeepAliveEnabled,
   'backPressExitEnabled': instance.backPressExitEnabled,
   'updateAccelerate': instance.updateAccelerate,
   'retryDownloadUntilSuccess': instance.retryDownloadUntilSuccess,

@@ -6,6 +6,7 @@ import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/platform/desktop/window_logic.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ios_background_keep_alive_service.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/gesture_lock.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -80,6 +81,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
             _splashPage(state, cubit),
             if (isDesktop) _desktopCloseBehaviorTile(),
             if (BreezePlatform.isAndroid) _androidKeepAlive(state, cubit),
+            if (BreezePlatform.isIOS) _iosBackgroundKeepAlive(state, cubit),
             if (BreezePlatform.isAndroid) _backPressExit(state, cubit),
             _autoFollowOnCollect(state, cubit),
             _autoCloudCollectOnLocalFavorite(state, cubit),
@@ -225,6 +227,45 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
           );
           showErrorToast(e.toString());
         }
+      },
+    );
+  }
+
+  Widget _iosBackgroundKeepAlive(
+    GlobalSettingState state,
+    GlobalSettingCubit cubit,
+  ) {
+    return settingSwitchTile(
+      icon: Icons.music_note_outlined,
+      title: t.settings.iosBackgroundKeepAlive,
+      subtitle: t.settings.iosBackgroundKeepAliveSubtitle,
+      value: state.iosBackgroundKeepAliveEnabled,
+      onChanged: (bool value) async {
+        if (value) {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text(t.settings.iosBackgroundKeepAliveWarningTitle),
+              content: Text(t.settings.iosBackgroundKeepAliveWarningBody),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: Text(t.common.cancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: Text(t.settings.iosBackgroundKeepAliveWarningConfirm),
+                ),
+              ],
+            ),
+          );
+          if (confirmed != true || !mounted) return;
+        }
+        cubit.updateState(
+          (current) => current.copyWith(iosBackgroundKeepAliveEnabled: value),
+        );
+        await IosBackgroundKeepAliveService.instance.applySetting();
+        if (mounted) showSuccessToast(t.common.settingSaved);
       },
     );
   }

@@ -34,6 +34,7 @@ import 'package:zephyr/service/download/download_delete_service.dart'
     show DeleteDownloadedChapterResult;
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ios_background_keep_alive_service.dart';
 import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
@@ -547,8 +548,16 @@ Future<void> startDownloadTasks(List<DownloadTaskJson> tasks) async {
 
 Future<void> _ensureForegroundService(List<DownloadTaskJson> tasks) async {
   if (tasks.isEmpty) return;
-  if (!BreezePlatform.isAndroid && !BreezePlatform.isOhos) return;
+  if (!BreezePlatform.isAndroid &&
+      !BreezePlatform.isOhos &&
+      !BreezePlatform.isIOS) {
+    return;
+  }
   if (DownloadServiceManager.instance.mode != DownloadTargetMode.local) return;
+  if (BreezePlatform.isIOS) {
+    await IosBackgroundKeepAliveService.instance.start();
+    return;
+  }
   if (BreezePlatform.isOhos) {
     await OhosBackgroundTaskService.instance.start();
     return;

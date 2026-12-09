@@ -237,6 +237,8 @@ abstract class GlobalSettingState with _$GlobalSettingState {
     @Default('') String logAddress,
     @Default(false) bool forceEnableImpeller,
     @Default(false) bool androidKeepAliveEnabled,
+    // iOS 实验性后台保活：循环播放无声音频，使插件驱动的下载在后台继续。
+    @Default(false) bool iosBackgroundKeepAliveEnabled,
     @Default(false) bool backPressExitEnabled,
     @Default(true) bool updateAccelerate,
     @Default(true) bool retryDownloadUntilSuccess,

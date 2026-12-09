@@ -385,6 +385,11 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get clickCoverToStartReadingSubtitle => 'Tap the cover on the comic info page to start reading directly';
 	@override String get androidKeepAlive => 'Keep alive';
 	@override String get androidKeepAliveSubtitle => 'Use a foreground service to keep the app running in the background; shows a persistent notification';
+	@override String get iosBackgroundKeepAlive => 'iOS background keep-alive (experimental)';
+	@override String get iosBackgroundKeepAliveSubtitle => 'Loops silent audio to keep downloads running; uses more battery and may be interrupted by calls or the system';
+	@override String get iosBackgroundKeepAliveWarningTitle => 'Enable experimental background keep-alive?';
+	@override String get iosBackgroundKeepAliveWarningBody => 'The app will loop silent audio in the background to keep plugin downloads alive. This increases battery usage, and calls, Siri, or system interruptions may stop it.';
+	@override String get iosBackgroundKeepAliveWarningConfirm => 'Enable anyway';
 	@override String get backPressExit => 'Exit on back';
 	@override String get backPressExitSubtitle => 'When enabled, pressing back on the home page exits the app; when disabled, it only returns to the home page';
 	@override String get bookshelf => 'Bookshelf';
@@ -2275,6 +2280,11 @@ extension on TranslationsEnUs {
 			'settings.clickCoverToStartReadingSubtitle' => 'Tap the cover on the comic info page to start reading directly',
 			'settings.androidKeepAlive' => 'Keep alive',
 			'settings.androidKeepAliveSubtitle' => 'Use a foreground service to keep the app running in the background; shows a persistent notification',
+			'settings.iosBackgroundKeepAlive' => 'iOS background keep-alive (experimental)',
+			'settings.iosBackgroundKeepAliveSubtitle' => 'Loops silent audio to keep downloads running; uses more battery and may be interrupted by calls or the system',
+			'settings.iosBackgroundKeepAliveWarningTitle' => 'Enable experimental background keep-alive?',
+			'settings.iosBackgroundKeepAliveWarningBody' => 'The app will loop silent audio in the background to keep plugin downloads alive. This increases battery usage, and calls, Siri, or system interruptions may stop it.',
+			'settings.iosBackgroundKeepAliveWarningConfirm' => 'Enable anyway',
 			'settings.backPressExit' => 'Exit on back',
 			'settings.backPressExitSubtitle' => 'When enabled, pressing back on the home page exits the app; when disabled, it only returns to the home page',
 			'settings.bookshelf' => 'Bookshelf',
@@ -2520,13 +2530,13 @@ extension on TranslationsEnUs {
 			'bookshelf.deletedRecords' => ({required Object count}) => 'Deleted ${count} records',
 			'bookshelf.noFilterSource' => 'No filterable plugin sources',
 			'bookshelf.sort' => 'Sort',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.sortDesc' => 'Time (newest first)',
 			'bookshelf.sortAsc' => 'Time (oldest first)',
 			'bookshelf.viewSortDesc' => 'View time (newest first)',
 			'bookshelf.viewSortAsc' => 'View time (oldest first)',
 			'bookshelf.source' => 'Comic source',
-			_ => null,
-		} ?? switch (path) {
 			'bookshelf.deselectAll' => 'Deselect all',
 			'bookshelf.renameFolder' => 'Rename folder',
 			'bookshelf.createFolder' => 'Create folder',
@@ -3034,13 +3044,13 @@ extension on TranslationsEnUs {
 			'cache.manualClearSubtitle' => 'Delete all cache files immediately',
 			'cache.clear' => 'Clear',
 			'cache.cacheLimit' => 'Cache limit',
+			_ => null,
+		} ?? switch (path) {
 			'cache.sizeLimit' => 'Cache size limit',
 			'cache.sizeLimitSubtitle' => 'Old cache will be automatically cleared when the limit is reached',
 			'cache.autoClean' => 'Auto clean cache',
 			'cache.autoCleanSubtitle' => 'Automatically clean old cache when exceeding limit',
 			'cache.calculating' => 'Calculating...',
-			_ => null,
-		} ?? switch (path) {
 			'cache.calculateFailed' => 'Calculate failed',
 			'dataBackup.serverExportHint' => 'In full C/S mode the backup is exported by the server (JSON)',
 			'dataBackup.serverImportHint' => 'Pick a .json backup exported by the server',
@@ -3548,13 +3558,13 @@ extension on TranslationsEnUs {
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} task already exists',
 			'download.downloadChapters' => 'Download chapters',
 			'download.downloadedProgress' => ({required Object done, required Object total}) => 'Downloaded ${done} / ${total}',
+			_ => null,
+		} ?? switch (path) {
 			'download.allDownloaded' => 'All chapters downloaded',
 			'download.noDownloadableChapters' => 'No downloadable chapters',
 			'download.downloadNotAllowed' => 'This comic does not support downloading',
 			'download.orderAscending' => 'Ascending',
 			'download.orderDescending' => 'Descending',
-			_ => null,
-		} ?? switch (path) {
 			'download.chapterDownloading' => 'Downloading',
 			'download.chapterQueued' => 'Queued',
 			'download.chapterFailed' => 'Failed',

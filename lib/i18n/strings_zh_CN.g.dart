@@ -913,6 +913,21 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '开启后通过前台服务尽量保持应用在后台运行，会显示常驻通知'
 	String get androidKeepAliveSubtitle => '开启后通过前台服务尽量保持应用在后台运行，会显示常驻通知';
 
+	/// zh-CN: 'iOS 后台保活（实验性）'
+	String get iosBackgroundKeepAlive => 'iOS 后台保活（实验性）';
+
+	/// zh-CN: '循环播放无声音频以保持下载继续；耗电增加，来电或系统中断可能使其失效'
+	String get iosBackgroundKeepAliveSubtitle => '循环播放无声音频以保持下载继续；耗电增加，来电或系统中断可能使其失效';
+
+	/// zh-CN: '开启实验性后台保活？'
+	String get iosBackgroundKeepAliveWarningTitle => '开启实验性后台保活？';
+
+	/// zh-CN: '应用会在后台循环播放无声音频来维持插件下载。这会增加耗电，来电、Siri 或系统中断可能让保活失效。'
+	String get iosBackgroundKeepAliveWarningBody => '应用会在后台循环播放无声音频来维持插件下载。这会增加耗电，来电、Siri 或系统中断可能让保活失效。';
+
+	/// zh-CN: '仍然开启'
+	String get iosBackgroundKeepAliveWarningConfirm => '仍然开启';
+
 	/// zh-CN: '返回键退出'
 	String get backPressExit => '返回键退出';
 
@@ -5429,6 +5444,11 @@ extension on Translations {
 			'settings.clickCoverToStartReadingSubtitle' => '在漫画详情页点击封面直接开始阅读',
 			'settings.androidKeepAlive' => '后台保活',
 			'settings.androidKeepAliveSubtitle' => '开启后通过前台服务尽量保持应用在后台运行，会显示常驻通知',
+			'settings.iosBackgroundKeepAlive' => 'iOS 后台保活（实验性）',
+			'settings.iosBackgroundKeepAliveSubtitle' => '循环播放无声音频以保持下载继续；耗电增加，来电或系统中断可能使其失效',
+			'settings.iosBackgroundKeepAliveWarningTitle' => '开启实验性后台保活？',
+			'settings.iosBackgroundKeepAliveWarningBody' => '应用会在后台循环播放无声音频来维持插件下载。这会增加耗电，来电、Siri 或系统中断可能让保活失效。',
+			'settings.iosBackgroundKeepAliveWarningConfirm' => '仍然开启',
 			'settings.backPressExit' => '返回键退出',
 			'settings.backPressExitSubtitle' => '开启后在首页按返回键将退出应用，关闭则仅返回首页',
 			'settings.bookshelf' => '书架设置',
@@ -5674,13 +5694,13 @@ extension on Translations {
 			'bookshelf.noFilterSource' => '暂无可筛选的插件来源',
 			'bookshelf.sort' => '排序',
 			'bookshelf.sortDesc' => '时间(晚→早)',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.sortAsc' => '时间(早→晚)',
 			'bookshelf.viewSortDesc' => '观看时间(晚→早)',
 			'bookshelf.viewSortAsc' => '观看时间(早→晚)',
 			'bookshelf.source' => '漫画源',
 			'bookshelf.deselectAll' => '取消全选',
-			_ => null,
-		} ?? switch (path) {
 			'bookshelf.renameFolder' => '重命名收藏夹',
 			'bookshelf.createFolder' => '新建收藏夹',
 			'bookshelf.multiSelect' => '多选',
@@ -6188,13 +6208,13 @@ extension on Translations {
 			'cache.manualClear' => '手动清理缓存',
 			'cache.manualClearSubtitle' => '立即删除所有缓存文件',
 			'cache.clear' => '清理',
+			_ => null,
+		} ?? switch (path) {
 			'cache.cacheLimit' => '缓存限制',
 			'cache.sizeLimit' => '缓存上限',
 			'cache.sizeLimitSubtitle' => '达到上限后将自动清理旧缓存',
 			'cache.autoClean' => '自动清理缓存',
 			'cache.autoCleanSubtitle' => '关闭后将不再自动清理任何缓存',
-			_ => null,
-		} ?? switch (path) {
 			'cache.calculating' => '计算中...',
 			'cache.calculateFailed' => '计算失败',
 			'dataBackup.serverExportHint' => '完整 C/S 模式下备份由服务端导出（JSON）',
@@ -6702,13 +6722,13 @@ extension on Translations {
 			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} 下载失败 ${error}',
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} 任务已存在',
 			'download.downloadChapters' => '下载章节',
+			_ => null,
+		} ?? switch (path) {
 			'download.downloadedProgress' => ({required Object done, required Object total}) => '已下载 ${done} / ${total}',
 			'download.allDownloaded' => '全部章节已下载',
 			'download.noDownloadableChapters' => '没有可下载的章节',
 			'download.downloadNotAllowed' => '该漫画不支持下载',
 			'download.orderAscending' => '正序',
-			_ => null,
-		} ?? switch (path) {
 			'download.orderDescending' => '倒序',
 			'download.chapterDownloading' => '下载中',
 			'download.chapterQueued' => '排队中',
