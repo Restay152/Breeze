@@ -137,6 +137,8 @@
     "showPluginCloudFavoriteSubtitle": "关闭后隐藏底部导航的云收藏页签",
     "showSearchBookmark": "显示搜索书签",
     "showSearchBookmarkSubtitle": "关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮",
+    "showSearchSubscription": "显示搜索订阅",
+    "showSearchSubscriptionSubtitle": "关闭后隐藏追更页搜索订阅页签与搜索结果页订阅入口，并停止更新检测",
     "showScrollbar": "显示滚动条",
     "showScrollbarSubtitle": "桌面端默认开启，移动端默认关闭",
     "alwaysShowScrollbar": "滚动条常驻",

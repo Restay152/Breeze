@@ -53,6 +53,7 @@ class AppearanceSettingPage extends StatelessWidget {
             _showPluginHome(state, cubit),
             _showPluginCloudFavorite(state, cubit),
             _showSearchBookmark(state, cubit),
+            _showSearchSubscription(state, cubit),
             // 滚动条两项不再单独分组：分组标题与条目标题同名会让同一屏
             // 连出现两次「显示滚动条」，并入同一张卡片更紧凑也不再重名。
             _showScrollbar(state, cubit),
@@ -263,6 +264,23 @@ class AppearanceSettingPage extends StatelessWidget {
       onChanged: (bool value) {
         cubit.updateState(
           (current) => current.copyWith(showSearchBookmark: value),
+        );
+      },
+    );
+  }
+
+  Widget _showSearchSubscription(
+    GlobalSettingState state,
+    GlobalSettingCubit cubit,
+  ) {
+    return settingSwitchTile(
+      icon: Icons.manage_search_rounded,
+      title: t.settings.showSearchSubscription,
+      subtitle: t.settings.showSearchSubscriptionSubtitle,
+      value: state.showSearchSubscription,
+      onChanged: (bool value) {
+        cubit.updateState(
+          (current) => current.copyWith(showSearchSubscription: value),
         );
       },
     );

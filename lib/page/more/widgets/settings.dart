@@ -37,25 +37,35 @@ class SettingsWidget extends StatelessWidget {
             onTap: () => context.pushRoute(SyncSettingRoute()),
           ),
           // 追更与搜索订阅的红点合并计数：追更页里两者同屏，入口只挂一个徽标。
-          BlocSelector<ComicFollowCubit, ComicFollowState, int>(
-            selector: (state) => state.updateCount,
-            builder: (context, followUpdateCount) {
-              return BlocSelector<
-                SearchSubscriptionCubit,
-                SearchSubscriptionState,
-                int
-              >(
+          // 搜索订阅关闭后只统计追更，避免停检后仍挂着旧红点。
+          BlocSelector<GlobalSettingCubit, GlobalSettingState, bool>(
+            selector: (state) => state.showSearchSubscription,
+            builder: (context, showSearchSubscription) {
+              return BlocSelector<ComicFollowCubit, ComicFollowState, int>(
                 selector: (state) => state.updateCount,
-                builder: (context, subscriptionUpdateCount) {
-                  final updateCount =
-                      followUpdateCount + subscriptionUpdateCount;
-                  return _ChevronTile(
-                    icon: Icons.notifications_active_outlined,
-                    title: t.more.comicFollow,
-                    badge: updateCount > 0
-                        ? _NewBadge(count: updateCount)
-                        : null,
-                    onTap: () => context.pushRoute(ComicFollowRoute()),
+                builder: (context, followUpdateCount) {
+                  Widget buildTile(int updateCount) {
+                    return _ChevronTile(
+                      icon: Icons.notifications_active_outlined,
+                      title: t.more.comicFollow,
+                      badge: updateCount > 0
+                          ? _NewBadge(count: updateCount)
+                          : null,
+                      onTap: () => context.pushRoute(ComicFollowRoute()),
+                    );
+                  }
+
+                  if (!showSearchSubscription) {
+                    return buildTile(followUpdateCount);
+                  }
+                  return BlocSelector<
+                    SearchSubscriptionCubit,
+                    SearchSubscriptionState,
+                    int
+                  >(
+                    selector: (state) => state.updateCount,
+                    builder: (context, subscriptionUpdateCount) =>
+                        buildTile(followUpdateCount + subscriptionUpdateCount),
                   );
                 },
               );

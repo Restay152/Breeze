@@ -647,6 +647,9 @@ class _NavigationBarState extends State<NavigationBar> {
         if (!context.mounted) {
           return;
         }
+        if (!context.read<GlobalSettingCubit>().state.showSearchSubscription) {
+          return;
+        }
         await context.read<SearchSubscriptionCubit>().checkUpdates();
       } catch (e, stackTrace) {
         logger.e('启动后搜索订阅检测失败', error: e, stackTrace: stackTrace);

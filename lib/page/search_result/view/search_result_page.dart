@@ -282,12 +282,13 @@ class _SearchResultPageState extends State<_SearchResultPage>
                             },
                           ),
                           // 搜索订阅：单个图源的结果页才有意义（聚合页没有唯一 source）。
-                          _buildSubscriptionSpeedDialChild(
-                            context,
-                            subscriptionState,
-                            c,
-                            m,
-                          ),
+                          if (settingState.showSearchSubscription)
+                            _buildSubscriptionSpeedDialChild(
+                              context,
+                              subscriptionState,
+                              c,
+                              m,
+                            ),
                           // 无需插件声明，全插件可用。
                           if (showSearchBookmark)
                             SpeedDialChild(

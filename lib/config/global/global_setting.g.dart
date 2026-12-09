@@ -26,6 +26,7 @@ _GlobalSettingState _$GlobalSettingStateFromJson(
   showPluginHome: json['showPluginHome'] as bool? ?? true,
   showPluginCloudFavorite: json['showPluginCloudFavorite'] as bool? ?? true,
   showSearchBookmark: json['showSearchBookmark'] as bool? ?? true,
+  showSearchSubscription: json['showSearchSubscription'] as bool? ?? true,
   showScrollbar: json['showScrollbar'] as bool?,
   alwaysShowScrollbar: json['alwaysShowScrollbar'] as bool? ?? false,
   settingUpdatedAt:
@@ -144,6 +145,7 @@ Map<String, dynamic> _$GlobalSettingStateToJson(
   'showPluginHome': instance.showPluginHome,
   'showPluginCloudFavorite': instance.showPluginCloudFavorite,
   'showSearchBookmark': instance.showSearchBookmark,
+  'showSearchSubscription': instance.showSearchSubscription,
   'showScrollbar': instance.showScrollbar,
   'alwaysShowScrollbar': instance.alwaysShowScrollbar,
   'settingUpdatedAt': instance.settingUpdatedAt,

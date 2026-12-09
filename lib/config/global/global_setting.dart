@@ -216,6 +216,8 @@ abstract class GlobalSettingState with _$GlobalSettingState {
     @Default(true) bool showPluginHome,
     @Default(true) bool showPluginCloudFavorite,
     @Default(true) bool showSearchBookmark,
+    // 搜索订阅：关闭后隐藏追更页页签与结果页订阅入口，并停止启动检测。
+    @Default(true) bool showSearchSubscription,
     // null = 跟随平台默认值（桌面端显示、移动端隐藏），用户切换后写入显式值。
     bool? showScrollbar,
     @Default(false) bool alwaysShowScrollbar,

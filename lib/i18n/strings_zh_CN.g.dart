@@ -511,6 +511,12 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮'
 	String get showSearchBookmarkSubtitle => '关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮';
 
+	/// zh-CN: '显示搜索订阅'
+	String get showSearchSubscription => '显示搜索订阅';
+
+	/// zh-CN: '关闭后隐藏追更页搜索订阅页签与搜索结果页订阅入口，并停止更新检测'
+	String get showSearchSubscriptionSubtitle => '关闭后隐藏追更页搜索订阅页签与搜索结果页订阅入口，并停止更新检测';
+
 	/// zh-CN: '显示滚动条'
 	String get showScrollbar => '显示滚动条';
 
@@ -5316,6 +5322,8 @@ extension on Translations {
 			'settings.showPluginCloudFavoriteSubtitle' => '关闭后隐藏底部导航的云收藏页签',
 			'settings.showSearchBookmark' => '显示搜索书签',
 			'settings.showSearchBookmarkSubtitle' => '关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮',
+			'settings.showSearchSubscription' => '显示搜索订阅',
+			'settings.showSearchSubscriptionSubtitle' => '关闭后隐藏追更页搜索订阅页签与搜索结果页订阅入口，并停止更新检测',
 			'settings.showScrollbar' => '显示滚动条',
 			'settings.showScrollbarSubtitle' => '桌面端默认开启，移动端默认关闭',
 			'settings.alwaysShowScrollbar' => '滚动条常驻',
@@ -5698,10 +5706,10 @@ extension on Translations {
 			'bookshelf.confirmDeleteSelected' => ({required Object count}) => '确定要删除选中的 ${count} 条记录吗？',
 			'bookshelf.deletedRecords' => ({required Object count}) => '已删除 ${count} 条记录',
 			'bookshelf.noFilterSource' => '暂无可筛选的插件来源',
-			'bookshelf.sort' => '排序',
-			'bookshelf.sortDesc' => '时间(晚→早)',
 			_ => null,
 		} ?? switch (path) {
+			'bookshelf.sort' => '排序',
+			'bookshelf.sortDesc' => '时间(晚→早)',
 			'bookshelf.sortAsc' => '时间(早→晚)',
 			'bookshelf.viewSortDesc' => '观看时间(晚→早)',
 			'bookshelf.viewSortAsc' => '观看时间(早→晚)',
@@ -6212,10 +6220,10 @@ extension on Translations {
 			'cache.cacheSize' => '缓存大小',
 			'cache.recalculate' => '重新计算',
 			'cache.manualClear' => '手动清理缓存',
-			'cache.manualClearSubtitle' => '立即删除所有缓存文件',
-			'cache.clear' => '清理',
 			_ => null,
 		} ?? switch (path) {
+			'cache.manualClearSubtitle' => '立即删除所有缓存文件',
+			'cache.clear' => '清理',
 			'cache.cacheLimit' => '缓存限制',
 			'cache.sizeLimit' => '缓存上限',
 			'cache.sizeLimitSubtitle' => '达到上限后将自动清理旧缓存',
@@ -6726,10 +6734,10 @@ extension on Translations {
 			'download.statusCancelling' => '取消中...',
 			'download.toastDownloadComplete' => ({required Object comicName}) => '${comicName} 下载完成',
 			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} 下载失败 ${error}',
-			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} 任务已存在',
-			'download.downloadChapters' => '下载章节',
 			_ => null,
 		} ?? switch (path) {
+			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} 任务已存在',
+			'download.downloadChapters' => '下载章节',
 			'download.batteryOptimizationHintTitle' => '确保后台下载正常',
 			'download.batteryOptimizationHintBody' => '部分安卓系统会在锁屏或切到后台后限制联网，导致下载暂停。\n\n为了确保后台下载正常，建议在系统设置中关闭本应用的电池优化（或设为“无限制/不受限制”），并允许自启动和后台运行。不同品牌入口不同，可在设置中搜索“电池优化”“自启动”或“后台运行”；找不到时也可以搜索对应品牌的操作步骤或询问 AI。',
 			'download.downloadedProgress' => ({required Object done, required Object total}) => '已下载 ${done} / ${total}',

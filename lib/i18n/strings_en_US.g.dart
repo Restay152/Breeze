@@ -251,6 +251,8 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get showPluginCloudFavoriteSubtitle => 'Hide the cloud favorites tab in the bottom navigation when off';
 	@override String get showSearchBookmark => 'Show search bookmarks';
 	@override String get showSearchBookmarkSubtitle => 'Hide the search bookmarks entry in More and the add button in search results when off';
+	@override String get showSearchSubscription => 'Show search subscriptions';
+	@override String get showSearchSubscriptionSubtitle => 'Hide the search subscription tab in Follow and the subscribe action in search results, and stop update checks when off';
 	@override String get showScrollbar => 'Show scrollbars';
 	@override String get showScrollbarSubtitle => 'On by default on desktop, off by default on mobile';
 	@override String get alwaysShowScrollbar => 'Always show scrollbars';
@@ -2148,6 +2150,8 @@ extension on TranslationsEnUs {
 			'settings.showPluginCloudFavoriteSubtitle' => 'Hide the cloud favorites tab in the bottom navigation when off',
 			'settings.showSearchBookmark' => 'Show search bookmarks',
 			'settings.showSearchBookmarkSubtitle' => 'Hide the search bookmarks entry in More and the add button in search results when off',
+			'settings.showSearchSubscription' => 'Show search subscriptions',
+			'settings.showSearchSubscriptionSubtitle' => 'Hide the search subscription tab in Follow and the subscribe action in search results, and stop update checks when off',
 			'settings.showScrollbar' => 'Show scrollbars',
 			'settings.showScrollbarSubtitle' => 'On by default on desktop, off by default on mobile',
 			'settings.alwaysShowScrollbar' => 'Always show scrollbars',
@@ -2530,10 +2534,10 @@ extension on TranslationsEnUs {
 			'bookshelf.deleteDownload' => 'Delete download record',
 			'bookshelf.confirmDeleteSelected' => ({required Object count}) => 'Are you sure you want to delete the selected ${count} records?',
 			'bookshelf.deletedRecords' => ({required Object count}) => 'Deleted ${count} records',
-			'bookshelf.noFilterSource' => 'No filterable plugin sources',
-			'bookshelf.sort' => 'Sort',
 			_ => null,
 		} ?? switch (path) {
+			'bookshelf.noFilterSource' => 'No filterable plugin sources',
+			'bookshelf.sort' => 'Sort',
 			'bookshelf.sortDesc' => 'Time (newest first)',
 			'bookshelf.sortAsc' => 'Time (oldest first)',
 			'bookshelf.viewSortDesc' => 'View time (newest first)',
@@ -3044,10 +3048,10 @@ extension on TranslationsEnUs {
 			'cache.recalculate' => 'Recalculate',
 			'cache.manualClear' => 'Manual clear cache',
 			'cache.manualClearSubtitle' => 'Delete all cache files immediately',
-			'cache.clear' => 'Clear',
-			'cache.cacheLimit' => 'Cache limit',
 			_ => null,
 		} ?? switch (path) {
+			'cache.clear' => 'Clear',
+			'cache.cacheLimit' => 'Cache limit',
 			'cache.sizeLimit' => 'Cache size limit',
 			'cache.sizeLimitSubtitle' => 'Old cache will be automatically cleared when the limit is reached',
 			'cache.autoClean' => 'Auto clean cache',
@@ -3558,10 +3562,10 @@ extension on TranslationsEnUs {
 			'download.toastDownloadComplete' => ({required Object comicName}) => '${comicName} download complete',
 			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} download failed ${error}',
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} task already exists',
-			'download.downloadChapters' => 'Download chapters',
-			'download.batteryOptimizationHintTitle' => 'Keep background downloads running',
 			_ => null,
 		} ?? switch (path) {
+			'download.downloadChapters' => 'Download chapters',
+			'download.batteryOptimizationHintTitle' => 'Keep background downloads running',
 			'download.batteryOptimizationHintBody' => 'Some Android systems restrict network access when the screen is locked or the app is in the background, which can pause downloads.\n\nFor reliable background downloads, turn off battery optimization for this app (or set it to “Unrestricted”), and allow autostart and background activity. Menu names vary by brand; search Settings for “battery optimization”, “autostart”, or “background activity”, or look up the steps for your brand.',
 			'download.downloadedProgress' => ({required Object done, required Object total}) => 'Downloaded ${done} / ${total}',
 			'download.allDownloaded' => 'All chapters downloaded',

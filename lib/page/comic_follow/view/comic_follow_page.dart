@@ -1,6 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -45,11 +46,26 @@ class _ComicFollowPageState extends State<ComicFollowPage> {
 
   @override
   Widget build(BuildContext context) {
-    return _ComicFollowPageContent(
-      tab: _tab,
-      onTabChanged: (tab) {
-        if (tab == _tab) return;
-        setState(() => _tab = tab);
+    return BlocConsumer<GlobalSettingCubit, GlobalSettingState>(
+      listenWhen: (previous, current) =>
+          previous.showSearchSubscription != current.showSearchSubscription,
+      listener: (context, state) {
+        // 开关在别处被关闭时立即退回漫画追更，避免页面停留在已隐藏的页签。
+        if (!state.showSearchSubscription &&
+            _tab == _FollowTopTab.searchSubscription) {
+          setState(() => _tab = _FollowTopTab.comicFollow);
+        }
+      },
+      builder: (context, state) {
+        final showSubscription = state.showSearchSubscription;
+        return _ComicFollowPageContent(
+          tab: showSubscription ? _tab : _FollowTopTab.comicFollow,
+          showSubscriptionTab: showSubscription,
+          onTabChanged: (tab) {
+            if (tab == _tab) return;
+            setState(() => _tab = tab);
+          },
+        );
       },
     );
   }
@@ -60,10 +76,12 @@ class _ComicFollowPageState extends State<ComicFollowPage> {
 class _ComicFollowPageContent extends StatelessWidget {
   const _ComicFollowPageContent({
     required this.tab,
+    required this.showSubscriptionTab,
     required this.onTabChanged,
   });
 
   final _FollowTopTab tab;
+  final bool showSubscriptionTab;
   final ValueChanged<_FollowTopTab> onTabChanged;
 
   @override
@@ -72,41 +90,46 @@ class _ComicFollowPageContent extends StatelessWidget {
     return SearchableListScaffold(
       title: isSubscription ? t.searchSubscription.title : t.comicFollow.title,
       maxContentWidth: 768,
-      builder: (context, query) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: DefaultTabController(
-                length: _FollowTopTab.values.length,
-                initialIndex: tab.index,
-                child: CalmSegmentedTabBar<_FollowTopTab>(
-                  options: [
-                    (
-                      value: _FollowTopTab.comicFollow,
-                      label: t.searchSubscription.comicFollowTab,
-                      icon: Icons.notifications_active_outlined,
-                    ),
-                    (
-                      value: _FollowTopTab.searchSubscription,
-                      label: t.searchSubscription.title,
-                      icon: Icons.manage_search_rounded,
-                    ),
-                  ],
-                  onChanged: onTabChanged,
+      builder: (context, query) {
+        if (!showSubscriptionTab) {
+          return _ComicFollowTabBody(query: query);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: DefaultTabController(
+                  length: _FollowTopTab.values.length,
+                  initialIndex: tab.index,
+                  child: CalmSegmentedTabBar<_FollowTopTab>(
+                    options: [
+                      (
+                        value: _FollowTopTab.comicFollow,
+                        label: t.searchSubscription.comicFollowTab,
+                        icon: Icons.notifications_active_outlined,
+                      ),
+                      (
+                        value: _FollowTopTab.searchSubscription,
+                        label: t.searchSubscription.title,
+                        icon: Icons.manage_search_rounded,
+                      ),
+                    ],
+                    onChanged: onTabChanged,
+                  ),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: isSubscription
-                ? SearchSubscriptionView(query: query)
-                : _ComicFollowTabBody(query: query),
-          ),
-        ],
-      ),
+            Expanded(
+              child: isSubscription
+                  ? SearchSubscriptionView(query: query)
+                  : _ComicFollowTabBody(query: query),
+            ),
+          ],
+        );
+      },
     );
   }
 }

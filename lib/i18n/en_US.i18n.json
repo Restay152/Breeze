@@ -137,6 +137,8 @@
     "showPluginCloudFavoriteSubtitle": "Hide the cloud favorites tab in the bottom navigation when off",
     "showSearchBookmark": "Show search bookmarks",
     "showSearchBookmarkSubtitle": "Hide the search bookmarks entry in More and the add button in search results when off",
+    "showSearchSubscription": "Show search subscriptions",
+    "showSearchSubscriptionSubtitle": "Hide the search subscription tab in Follow and the subscribe action in search results, and stop update checks when off",
     "showScrollbar": "Show scrollbars",
     "showScrollbarSubtitle": "On by default on desktop, off by default on mobile",
     "alwaysShowScrollbar": "Always show scrollbars",
