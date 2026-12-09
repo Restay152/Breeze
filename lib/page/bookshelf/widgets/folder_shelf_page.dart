@@ -28,6 +28,7 @@ import 'package:zephyr/page/bookshelf/widgets/bookshelf_empty_view.dart';
 import 'package:zephyr/page/bookshelf/widgets/bookshelf_grid_shimmer.dart';
 import 'package:zephyr/page/bookshelf/widgets/bookshelf_loading_view.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_shelf_item.dart';
+import 'package:zephyr/page/mobile_nav_metrics.dart';
 import 'package:zephyr/page/comic_info/cubit/episode_download_status_cubit.dart';
 import 'package:zephyr/page/comic_info/method/get_plugin_detail.dart';
 import 'package:zephyr/page/comic_info/widgets/chapter_download_picker.dart';
@@ -545,7 +546,7 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
         .leftHandModeEnabled;
     return [
       Positioned(
-        bottom: 16,
+        bottom: 16 + MobileNavScope.maybeInsetOf(context),
         left: leftHandMode ? 16 : null,
         right: leftHandMode ? null : 16,
         child: IgnorePointer(
@@ -807,11 +808,12 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
             String folderPathOf(ComicFolder f) => state.currentPath.isEmpty
                 ? '/${f.name}'
                 : '${state.currentPath}/${f.name}';
+            final navInset = MobileNavScope.maybeInsetOf(context);
             final listPadding = EdgeInsets.fromLTRB(
               10,
               state.selectionMode ? 10 : (state.isRoot ? 10 : 64),
               10,
-              88,
+              navInset > 0 ? navInset + 88 : 88,
             );
             Widget shelfItemBuilder(BuildContext context, int index) {
               if (index < filteredFolders.length) {

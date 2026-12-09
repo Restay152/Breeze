@@ -135,6 +135,8 @@
     "showPluginHomeSubtitle": "关闭后隐藏底部导航的首页页签",
     "showPluginCloudFavorite": "显示云收藏",
     "showPluginCloudFavoriteSubtitle": "关闭后隐藏底部导航的云收藏页签",
+    "useLegacyNavigationBar": "使用旧版底部导航栏",
+    "useLegacyNavigationBarSubtitle": "开启后恢复原有的贴底导航栏样式",
     "showSearchBookmark": "显示搜索书签",
     "showSearchBookmarkSubtitle": "关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮",
     "showSearchSubscription": "显示搜索订阅",

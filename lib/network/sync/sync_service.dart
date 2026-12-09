@@ -848,6 +848,7 @@ Map<String, Map<String, dynamic>> _extractSyncableSettingsBlocks(
       'locale': json['locale'],
       'showPluginHome': json['showPluginHome'],
       'showPluginCloudFavorite': json['showPluginCloudFavorite'],
+      'useLegacyNavigationBar': json['useLegacyNavigationBar'],
       'welcomePageNum': json['welcomePageNum'],
     },
     _libraryBlockName: <String, dynamic>{

@@ -249,6 +249,8 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get showPluginHomeSubtitle => 'Hide the home tab in the bottom navigation when off';
 	@override String get showPluginCloudFavorite => 'Show cloud favorites';
 	@override String get showPluginCloudFavoriteSubtitle => 'Hide the cloud favorites tab in the bottom navigation when off';
+	@override String get useLegacyNavigationBar => 'Use legacy bottom navigation bar';
+	@override String get useLegacyNavigationBarSubtitle => 'Restore the previous docked bottom navigation bar style when enabled';
 	@override String get showSearchBookmark => 'Show search bookmarks';
 	@override String get showSearchBookmarkSubtitle => 'Hide the search bookmarks entry in More and the add button in search results when off';
 	@override String get showSearchSubscription => 'Show search subscriptions';
@@ -2148,6 +2150,8 @@ extension on TranslationsEnUs {
 			'settings.showPluginHomeSubtitle' => 'Hide the home tab in the bottom navigation when off',
 			'settings.showPluginCloudFavorite' => 'Show cloud favorites',
 			'settings.showPluginCloudFavoriteSubtitle' => 'Hide the cloud favorites tab in the bottom navigation when off',
+			'settings.useLegacyNavigationBar' => 'Use legacy bottom navigation bar',
+			'settings.useLegacyNavigationBarSubtitle' => 'Restore the previous docked bottom navigation bar style when enabled',
 			'settings.showSearchBookmark' => 'Show search bookmarks',
 			'settings.showSearchBookmarkSubtitle' => 'Hide the search bookmarks entry in More and the add button in search results when off',
 			'settings.showSearchSubscription' => 'Show search subscriptions',
@@ -2532,10 +2536,10 @@ extension on TranslationsEnUs {
 			'bookshelf.deleteFavorite' => 'Remove favorite',
 			'bookshelf.deleteHistory' => 'Delete history',
 			'bookshelf.deleteDownload' => 'Delete download record',
-			'bookshelf.confirmDeleteSelected' => ({required Object count}) => 'Are you sure you want to delete the selected ${count} records?',
-			'bookshelf.deletedRecords' => ({required Object count}) => 'Deleted ${count} records',
 			_ => null,
 		} ?? switch (path) {
+			'bookshelf.confirmDeleteSelected' => ({required Object count}) => 'Are you sure you want to delete the selected ${count} records?',
+			'bookshelf.deletedRecords' => ({required Object count}) => 'Deleted ${count} records',
 			'bookshelf.noFilterSource' => 'No filterable plugin sources',
 			'bookshelf.sort' => 'Sort',
 			'bookshelf.sortDesc' => 'Time (newest first)',
@@ -3046,10 +3050,10 @@ extension on TranslationsEnUs {
 			'cache.clearFailed' => 'Clear failed',
 			'cache.cacheSize' => 'Cache size',
 			'cache.recalculate' => 'Recalculate',
-			'cache.manualClear' => 'Manual clear cache',
-			'cache.manualClearSubtitle' => 'Delete all cache files immediately',
 			_ => null,
 		} ?? switch (path) {
+			'cache.manualClear' => 'Manual clear cache',
+			'cache.manualClearSubtitle' => 'Delete all cache files immediately',
 			'cache.clear' => 'Clear',
 			'cache.cacheLimit' => 'Cache limit',
 			'cache.sizeLimit' => 'Cache size limit',
@@ -3560,10 +3564,10 @@ extension on TranslationsEnUs {
 			'download.statusWaiting' => 'Waiting',
 			'download.statusCancelling' => 'Cancelling...',
 			'download.toastDownloadComplete' => ({required Object comicName}) => '${comicName} download complete',
-			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} download failed ${error}',
-			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} task already exists',
 			_ => null,
 		} ?? switch (path) {
+			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} download failed ${error}',
+			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} task already exists',
 			'download.downloadChapters' => 'Download chapters',
 			'download.batteryOptimizationHintTitle' => 'Keep background downloads running',
 			'download.batteryOptimizationHintBody' => 'Some Android systems restrict network access when the screen is locked or the app is in the background, which can pause downloads.\n\nFor reliable background downloads, turn off battery optimization for this app (or set it to “Unrestricted”), and allow autostart and background activity. Menu names vary by brand; search Settings for “battery optimization”, “autostart”, or “background activity”, or look up the steps for your brand.',

@@ -194,6 +194,7 @@ class _NavigationBarState extends State<NavigationBar> {
                 _selectedBaseIndex = visibleBaseIndexes[index];
               }),
               exitOnBack: backPressExitEnabled,
+              useLegacyNavBar: globalSettingState.useLegacyNavigationBar,
             );
           }
         },

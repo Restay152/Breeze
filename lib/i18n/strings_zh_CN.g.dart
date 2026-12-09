@@ -505,6 +505,12 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '关闭后隐藏底部导航的云收藏页签'
 	String get showPluginCloudFavoriteSubtitle => '关闭后隐藏底部导航的云收藏页签';
 
+	/// zh-CN: '使用旧版底部导航栏'
+	String get useLegacyNavigationBar => '使用旧版底部导航栏';
+
+	/// zh-CN: '开启后恢复原有的贴底导航栏样式'
+	String get useLegacyNavigationBarSubtitle => '开启后恢复原有的贴底导航栏样式';
+
 	/// zh-CN: '显示搜索书签'
 	String get showSearchBookmark => '显示搜索书签';
 
@@ -5320,6 +5326,8 @@ extension on Translations {
 			'settings.showPluginHomeSubtitle' => '关闭后隐藏底部导航的首页页签',
 			'settings.showPluginCloudFavorite' => '显示云收藏',
 			'settings.showPluginCloudFavoriteSubtitle' => '关闭后隐藏底部导航的云收藏页签',
+			'settings.useLegacyNavigationBar' => '使用旧版底部导航栏',
+			'settings.useLegacyNavigationBarSubtitle' => '开启后恢复原有的贴底导航栏样式',
 			'settings.showSearchBookmark' => '显示搜索书签',
 			'settings.showSearchBookmarkSubtitle' => '关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮',
 			'settings.showSearchSubscription' => '显示搜索订阅',
@@ -5704,10 +5712,10 @@ extension on Translations {
 			'bookshelf.deleteHistory' => '删除历史记录',
 			'bookshelf.deleteDownload' => '删除下载记录',
 			'bookshelf.confirmDeleteSelected' => ({required Object count}) => '确定要删除选中的 ${count} 条记录吗？',
-			'bookshelf.deletedRecords' => ({required Object count}) => '已删除 ${count} 条记录',
-			'bookshelf.noFilterSource' => '暂无可筛选的插件来源',
 			_ => null,
 		} ?? switch (path) {
+			'bookshelf.deletedRecords' => ({required Object count}) => '已删除 ${count} 条记录',
+			'bookshelf.noFilterSource' => '暂无可筛选的插件来源',
 			'bookshelf.sort' => '排序',
 			'bookshelf.sortDesc' => '时间(晚→早)',
 			'bookshelf.sortAsc' => '时间(早→晚)',
@@ -6218,10 +6226,10 @@ extension on Translations {
 			'cache.cleared' => '缓存已清理',
 			'cache.clearFailed' => '清理失败',
 			'cache.cacheSize' => '缓存大小',
-			'cache.recalculate' => '重新计算',
-			'cache.manualClear' => '手动清理缓存',
 			_ => null,
 		} ?? switch (path) {
+			'cache.recalculate' => '重新计算',
+			'cache.manualClear' => '手动清理缓存',
 			'cache.manualClearSubtitle' => '立即删除所有缓存文件',
 			'cache.clear' => '清理',
 			'cache.cacheLimit' => '缓存限制',
@@ -6732,10 +6740,10 @@ extension on Translations {
 			'download.statusStartDownload' => '开始下载...',
 			'download.statusWaiting' => '等待中',
 			'download.statusCancelling' => '取消中...',
-			'download.toastDownloadComplete' => ({required Object comicName}) => '${comicName} 下载完成',
-			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} 下载失败 ${error}',
 			_ => null,
 		} ?? switch (path) {
+			'download.toastDownloadComplete' => ({required Object comicName}) => '${comicName} 下载完成',
+			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} 下载失败 ${error}',
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} 任务已存在',
 			'download.downloadChapters' => '下载章节',
 			'download.batteryOptimizationHintTitle' => '确保后台下载正常',

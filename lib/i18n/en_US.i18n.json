@@ -135,6 +135,8 @@
     "showPluginHomeSubtitle": "Hide the home tab in the bottom navigation when off",
     "showPluginCloudFavorite": "Show cloud favorites",
     "showPluginCloudFavoriteSubtitle": "Hide the cloud favorites tab in the bottom navigation when off",
+    "useLegacyNavigationBar": "Use legacy bottom navigation bar",
+    "useLegacyNavigationBarSubtitle": "Restore the previous docked bottom navigation bar style when enabled",
     "showSearchBookmark": "Show search bookmarks",
     "showSearchBookmarkSubtitle": "Hide the search bookmarks entry in More and the add button in search results when off",
     "showSearchSubscription": "Show search subscriptions",

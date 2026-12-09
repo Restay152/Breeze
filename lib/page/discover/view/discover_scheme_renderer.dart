@@ -35,6 +35,7 @@ class DiscoverSchemeRenderer {
     required VoidCallback onRetryLoadMore,
     bool shrinkWrap = false,
     ScrollPhysics? physics,
+    double bottomPadding = 0,
   }) {
     final body = asJsonMap(scheme['body']);
     final content = _buildNode(
@@ -74,6 +75,9 @@ class DiscoverSchemeRenderer {
       child: ListView(
         physics: physics ?? const AlwaysScrollableScrollPhysics(),
         shrinkWrap: shrinkWrap,
+        padding: bottomPadding > 0
+            ? EdgeInsets.only(bottom: bottomPadding)
+            : null,
         children: children,
       ).withWindowsWheel(),
     );

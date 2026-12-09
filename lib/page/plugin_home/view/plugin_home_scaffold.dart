@@ -10,6 +10,7 @@ import 'package:zephyr/page/comic_list/cubit/comic_list_cubit.dart';
 import 'package:zephyr/page/discover/service/discover_router.dart';
 import 'package:zephyr/page/plugin_home/cubit/plugin_home_cubit.dart';
 import 'package:zephyr/page/plugin_home/plugin_home_bundle.dart';
+import 'package:zephyr/page/mobile_nav_metrics.dart';
 import 'package:zephyr/page/plugin_home/view/plugin_home_tab_body.dart';
 import 'package:zephyr/page/plugin_home/view/plugin_selector_dialog.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
@@ -264,7 +265,8 @@ class _PluginHomeScaffoldState extends State<PluginHomeScaffold>
                             if (useFloatingSwitcher &&
                                 state.candidates.isNotEmpty)
                               Positioned(
-                                bottom: 16,
+                                bottom:
+                                    16 + MobileNavScope.maybeInsetOf(context),
                                 left: leftHandMode ? 16 : null,
                                 right: leftHandMode ? null : 16,
                                 child: IgnorePointer(

@@ -215,6 +215,7 @@ abstract class GlobalSettingState with _$GlobalSettingState {
     @Default(0) int welcomePageNum,
     @Default(true) bool showPluginHome,
     @Default(true) bool showPluginCloudFavorite,
+    @Default(false) bool useLegacyNavigationBar,
     @Default(true) bool showSearchBookmark,
     // 搜索订阅：关闭后隐藏追更页页签与结果页订阅入口，并停止启动检测。
     @Default(true) bool showSearchSubscription,

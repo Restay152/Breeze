@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/page/mobile_nav_metrics.dart';
 import 'package:zephyr/page/more/more.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 
@@ -17,7 +18,12 @@ class MorePage extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 768),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                20,
+                16,
+                24 + MobileNavScope.maybeInsetOf(context),
+              ),
               children: [
                 _buildHeader(context),
                 const SizedBox(height: 6),

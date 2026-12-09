@@ -9,6 +9,7 @@ import 'package:zephyr/page/comic_list/scene_filter/plugin_list_filter_schema.da
 import 'package:zephyr/page/comic_list/view/plugin_paged_comic_list_view.dart';
 import 'package:zephyr/page/discover/service/discover_router.dart';
 import 'package:zephyr/page/discover/view/discover_scheme_renderer.dart';
+import 'package:zephyr/page/mobile_nav_metrics.dart';
 import 'package:zephyr/page/plugin_home/plugin_home_bundle.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/error_view.dart';
@@ -122,6 +123,7 @@ class _PluginHomeSceneBody extends StatelessWidget {
       coreBuilder: (page) => {...listCore, 'page': page},
       externBuilder: (_) => listExtern,
       suppressNeedLoginEvent: true,
+      bottomPadding: MobileNavScope.maybeInsetOf(context),
       detailed: context
           .watch<GlobalSettingCubit>()
           .state
@@ -145,6 +147,7 @@ class _PluginHomePageBody extends StatelessWidget {
       from: pluginId,
       scheme: tab.pageScheme,
       data: tab.pageData,
+      bottomPadding: MobileNavScope.maybeInsetOf(context),
       onReachBottom: () async {},
       onAction: (action, [coverContext]) => DiscoverRouter.route(
         context,

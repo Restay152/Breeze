@@ -30,6 +30,7 @@ class PluginComicGridSliver extends StatelessWidget {
     this.collectionTargetId,
     this.collectionTargetName,
     this.detailed = false,
+    this.bottomPadding = 0,
   });
 
   final List<ComicSimplifyEntryInfo> entries;
@@ -59,6 +60,7 @@ class PluginComicGridSliver extends StatelessWidget {
   final String? collectionTargetId;
   final String? collectionTargetName;
   final bool detailed;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +119,8 @@ class PluginComicGridSliver extends StatelessWidget {
               ),
             ),
           ),
+        if (bottomPadding > 0)
+          SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
       ],
     );
     return controller == null ? view.withWindowsWheel() : view;

@@ -9,7 +9,9 @@ import 'package:zephyr/i18n/system_locale_service.dart';
 import 'package:zephyr/page/font_setting/view/font_setting_page.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/setting/global/widgets.dart';
+import 'package:zephyr/util/device/responsive.dart';
 import 'package:zephyr/util/ohos/platform.dart';
+import 'package:zephyr/util/platform/platform_compat.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
 
@@ -52,6 +54,8 @@ class AppearanceSettingPage extends StatelessWidget {
             _comicDetail(context),
             _showPluginHome(state, cubit),
             _showPluginCloudFavorite(state, cubit),
+            if (!BreezePlatform.isDesktop && !isTablet(context))
+              _useLegacyNavigationBar(state, cubit),
             _showSearchBookmark(state, cubit),
             _showSearchSubscription(state, cubit),
             // 滚动条两项不再单独分组：分组标题与条目标题同名会让同一屏
@@ -247,6 +251,23 @@ class AppearanceSettingPage extends StatelessWidget {
       onChanged: (bool value) {
         cubit.updateState(
           (current) => current.copyWith(showPluginCloudFavorite: value),
+        );
+      },
+    );
+  }
+
+  Widget _useLegacyNavigationBar(
+    GlobalSettingState state,
+    GlobalSettingCubit cubit,
+  ) {
+    return settingSwitchTile(
+      icon: Icons.dock_outlined,
+      title: t.settings.useLegacyNavigationBar,
+      subtitle: t.settings.useLegacyNavigationBarSubtitle,
+      value: state.useLegacyNavigationBar,
+      onChanged: (bool value) {
+        cubit.updateState(
+          (current) => current.copyWith(useLegacyNavigationBar: value),
         );
       },
     );

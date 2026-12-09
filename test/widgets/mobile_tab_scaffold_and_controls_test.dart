@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
+import 'package:zephyr/page/mobile_nav_metrics.dart';
 import 'package:zephyr/page/mobile_tab_scaffold.dart';
 import 'package:zephyr/page/search/widget/searchable_list_scaffold.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -76,7 +77,7 @@ void main() {
     addTearDown(() => eInkInstantRoutes = prevEInk);
   });
 
-  testWidgets('MobileTabScaffold 跨页切换不挂载中间 tab', (tester) async {
+  testWidgets('MobileTabScaffold 跨页切换保留页面动画且不挂载中间 tab', (tester) async {
     eInkInstantRoutes = false;
     final mounted = <String>[];
 
@@ -89,11 +90,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(mounted, ['home']);
 
-    // 从首页(0)直接切到更多(3)，不应触发云收藏(1)与书架(2)的挂载。
+    final homeRestX = tester.getCenter(find.text('page:home')).dx;
+
+    // 从首页(0)直接切到更多(3)，应有平滑过渡动画，且不应触发云收藏(1)与书架(2)的挂载。
     await tester.tap(find.text('更多'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+
+    expect(tester.getCenter(find.text('page:home')).dx, lessThan(homeRestX));
+    expect(tester.getCenter(find.text('page:more')).dx, greaterThan(homeRestX));
+
     await tester.pumpAndSettle();
 
-    expect(find.text('page:more'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('page:more')).dx,
+      closeTo(homeRestX, 0.01),
+    );
     expect(mounted, ['home', 'more']);
   });
 
@@ -200,4 +212,192 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('打开'), findsOneWidget);
   });
+
+  testWidgets('MobileTabScaffold 椭圆指示器随 Tab 数量自适应并滑动对齐', (tester) async {
+    eInkInstantRoutes = false;
+
+    Widget buildWithCount(int count) {
+      return MaterialApp(
+        theme: _theme(),
+        home: StatefulBuilder(
+          builder: (context, setState) {
+            return _DynamicCountHost(count: count);
+          },
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildWithCount(3));
+    await tester.pumpAndSettle();
+
+    var box = tester.widget<FractionallySizedBox>(
+      find.byType(FractionallySizedBox),
+    );
+    expect(box.widthFactor, closeTo(1 / 3, 1e-6));
+    final pillWidth3 = tester.getSize(find.byType(BackdropFilter)).width;
+
+    var align = tester.widget<AnimatedAlign>(find.byType(AnimatedAlign));
+    expect(align.alignment, const AlignmentDirectional(-1.0, 0));
+
+    await tester.tap(find.text('Tab 1'));
+    await tester.pumpAndSettle();
+    align = tester.widget<AnimatedAlign>(find.byType(AnimatedAlign));
+    expect(align.alignment, const AlignmentDirectional(0.0, 0));
+
+    await tester.pumpWidget(buildWithCount(5));
+    await tester.pumpAndSettle();
+
+    box = tester.widget<FractionallySizedBox>(
+      find.byType(FractionallySizedBox),
+    );
+    expect(box.widthFactor, closeTo(1 / 5, 1e-6));
+    final pillWidth5 = tester.getSize(find.byType(BackdropFilter)).width;
+    expect(pillWidth3, lessThan(pillWidth5));
+
+    await tester.tap(find.text('Tab 4'));
+    await tester.pumpAndSettle();
+    align = tester.widget<AnimatedAlign>(find.byType(AnimatedAlign));
+    expect(align.alignment, const AlignmentDirectional(1.0, 0));
+
+    final selectedRect = tester.getRect(find.text('Tab 4'));
+    final unselectedRect = tester.getRect(find.text('Tab 0'));
+    expect(selectedRect.top, closeTo(unselectedRect.top, 0.01));
+    expect(selectedRect.bottom, closeTo(unselectedRect.bottom, 0.01));
+  });
+
+  testWidgets('MobileTabScaffold 底栏上方渐隐遮罩不拦截页面点击', (tester) async {
+    eInkInstantRoutes = false;
+    var tapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: _theme(),
+        home: MobileTabScaffold(
+          index: 0,
+          exitOnBack: false,
+          onChanged: (_) {},
+          items: const [
+            CalmNavItem(label: '书架', icon: Icons.menu_book_outlined),
+            CalmNavItem(label: '发现', icon: Icons.explore_outlined),
+            CalmNavItem(label: '更多', icon: Icons.apps_outlined),
+          ],
+          pages: [
+            Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  // 落在底栏上方渐隐遮罩延伸区（胶囊正上方）的位置
+                  padding: const EdgeInsets.only(bottom: 72),
+                  child: GestureDetector(
+                    key: const ValueKey('scrim-pass-through-target'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => tapped = true,
+                    child: const SizedBox(width: 120, height: 16),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox.shrink(),
+            const SizedBox.shrink(),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('scrim-pass-through-target')));
+    await tester.pump();
+    expect(tapped, isTrue);
+  });
+
+  testWidgets('MobileTabScaffold 开启旧版导航栏时回退为贴底原版并保留页面动画', (tester) async {
+    eInkInstantRoutes = false;
+    var selected = 0;
+    double? observedInset;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: _theme(),
+        home: StatefulBuilder(
+          builder: (context, setState) => MobileTabScaffold(
+            index: selected,
+            exitOnBack: false,
+            useLegacyNavBar: true,
+            onChanged: (next) => setState(() => selected = next),
+            items: const [
+              CalmNavItem(label: '书架', icon: Icons.menu_book_outlined),
+              CalmNavItem(label: '发现', icon: Icons.explore_outlined),
+              CalmNavItem(label: '更多', icon: Icons.apps_outlined),
+            ],
+            pages: [
+              Builder(
+                builder: (context) {
+                  observedInset = MobileNavScope.maybeInsetOf(context);
+                  return const Center(child: Text('page:shelf'));
+                },
+              ),
+              const Center(child: Text('page:discover')),
+              const Center(child: Text('page:more')),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold.extendBody, isFalse);
+    expect(observedInset, 0);
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(BottomNavigationBar), findsOneWidget);
+
+    final shelfRestX = tester.getCenter(find.text('page:shelf')).dx;
+    await tester.tap(find.text('更多'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+
+    expect(tester.getCenter(find.text('page:shelf')).dx, lessThan(shelfRestX));
+    expect(
+      tester.getCenter(find.text('page:more')).dx,
+      greaterThan(shelfRestX),
+    );
+
+    await tester.pumpAndSettle();
+    expect(selected, 2);
+    expect(
+      tester.getCenter(find.text('page:more')).dx,
+      closeTo(shelfRestX, 0.01),
+    );
+  });
+}
+
+class _DynamicCountHost extends StatefulWidget {
+  const _DynamicCountHost({required this.count});
+
+  final int count;
+
+  @override
+  State<_DynamicCountHost> createState() => _DynamicCountHostState();
+}
+
+class _DynamicCountHostState extends State<_DynamicCountHost> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final safeIndex = _index.clamp(0, widget.count - 1);
+    return MobileTabScaffold(
+      key: ValueKey(widget.count),
+      index: safeIndex,
+      exitOnBack: false,
+      onChanged: (next) => setState(() => _index = next),
+      items: [
+        for (var i = 0; i < widget.count; i++)
+          CalmNavItem(label: 'Tab $i', icon: Icons.circle_outlined),
+      ],
+      pages: [
+        for (var i = 0; i < widget.count; i++) Center(child: Text('Page $i')),
+      ],
+    );
+  }
 }
