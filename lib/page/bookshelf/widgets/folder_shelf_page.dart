@@ -33,6 +33,7 @@ import 'package:zephyr/page/comic_info/method/get_plugin_detail.dart';
 import 'package:zephyr/page/comic_info/widgets/chapter_download_picker.dart';
 import 'package:zephyr/page/download/adapters/download_chapter_adapter.dart';
 import 'package:zephyr/page/download/models/download_chapter.dart';
+import 'package:zephyr/service/download/download_battery_hint.dart';
 import 'package:zephyr/service/download/download_service_manager.dart';
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/type/enum.dart';
@@ -1337,6 +1338,9 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
       await _downloadComicChapters(context, infos.first);
       return;
     }
+
+    await maybeShowDownloadBatteryHint(context);
+    if (!context.mounted) return;
 
     List<String> targetFolderPaths = const <String>[];
     if (DownloadServiceManager.instance.mode == DownloadTargetMode.local) {

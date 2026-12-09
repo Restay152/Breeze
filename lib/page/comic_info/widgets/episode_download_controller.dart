@@ -9,6 +9,7 @@ import 'package:zephyr/page/comic_info/cubit/episode_selection_cubit.dart';
 import 'package:zephyr/page/comic_info/widgets/chapter_download_picker.dart';
 import 'package:zephyr/page/download/adapters/download_chapter_adapter.dart';
 import 'package:zephyr/page/download/models/download_chapter.dart';
+import 'package:zephyr/service/download/download_battery_hint.dart';
 import 'package:zephyr/service/download/download_delete_service.dart'
     show DeleteDownloadedChapterResult;
 import 'package:zephyr/service/download/download_service_manager.dart';
@@ -257,6 +258,8 @@ class EpisodeDownloadController {
         status != ChapterDownloadStatus.failed) {
       return;
     }
+    await maybeShowDownloadBatteryHint(context);
+    if (!context.mounted) return;
     try {
       await startDownloadTask(_buildTask(chapter));
       if (context.mounted) showInfoToast(t.download.taskStarted);
@@ -280,6 +283,8 @@ class EpisodeDownloadController {
       showInfoToast(t.download.selectChaptersPrompt);
       return;
     }
+    await maybeShowDownloadBatteryHint(context);
+    if (!context.mounted) return;
     var folderPaths = targetFolderPaths;
     if (folderPaths == null) {
       final target = await showDownloadTargetFolderPicker(
