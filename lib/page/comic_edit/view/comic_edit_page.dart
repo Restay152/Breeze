@@ -48,28 +48,8 @@ class ComicEditPage extends StatelessWidget {
   }
 }
 
-class _ComicEditView extends StatefulWidget {
+class _ComicEditView extends StatelessWidget {
   const _ComicEditView();
-
-  @override
-  State<_ComicEditView> createState() => _ComicEditViewState();
-}
-
-class _ComicEditViewState extends State<_ComicEditView> {
-  final TextEditingController _titleController = TextEditingController();
-
-  @override
-  void dispose() {
-    _titleController.dispose();
-    super.dispose();
-  }
-
-  /// 文档里的标题变化或重新加载完成时同步输入框。
-  void _syncTitle(String title) {
-    if (_titleController.text != title) {
-      _titleController.text = title;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,53 +57,25 @@ class _ComicEditViewState extends State<_ComicEditView> {
       listenWhen: (previous, next) =>
           next.error.isNotEmpty && previous.error != next.error,
       listener: (context, state) => showErrorToast(state.error),
-      child: BlocListener<ComicEditCubit, ComicEditState>(
-        listenWhen: (previous, next) =>
-            previous.title != next.title ||
-            (previous.loading && !next.loading && next.document != null),
-        listener: (context, state) => _syncTitle(state.title),
-        child: BlocBuilder<ComicEditCubit, ComicEditState>(
-          builder: (context, state) {
-            final cubit = context.read<ComicEditCubit>();
-            final canEdit = !state.busy && !state.loading && !state.locked;
-            return CalmPageScaffold(
-              title: t.comicEdit.title,
-              maxContentWidth: null,
-              actions: [
-                CalmIconButton(
-                  icon: Icons.refresh_rounded,
-                  tooltip: t.common.reload,
-                  onPressed: state.busy || state.loading ? null : cubit.load,
-                ),
-                if (state.document != null && !state.locked)
-                  ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: _titleController,
-                    builder: (context, value, _) {
-                      final trimmed = value.text.trim();
-                      final canSaveTitle =
-                          canEdit &&
-                          trimmed.isNotEmpty &&
-                          trimmed != state.title;
-                      return CalmButton(
-                        label: t.comicEdit.saveTitle,
-                        icon: Icons.check_rounded,
-                        variant: CalmButtonVariant.primary,
-                        size: CalmButtonSize.sm,
-                        loading: state.busy,
-                        onPressed: canSaveTitle
-                            ? () => cubit.saveTitle(value.text)
-                            : null,
-                      );
-                    },
-                  ),
-              ],
-              body: AbsorbPointer(
-                absorbing: state.busy || state.loading,
-                child: _buildBody(state),
+      child: BlocBuilder<ComicEditCubit, ComicEditState>(
+        builder: (context, state) {
+          final cubit = context.read<ComicEditCubit>();
+          return CalmPageScaffold(
+            title: t.comicEdit.title,
+            maxContentWidth: null,
+            actions: [
+              CalmIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: t.common.reload,
+                onPressed: state.busy || state.loading ? null : cubit.load,
               ),
-            );
-          },
-        ),
+            ],
+            body: AbsorbPointer(
+              absorbing: state.busy || state.loading,
+              child: _buildBody(state),
+            ),
+          );
+        },
       ),
     );
   }
@@ -158,14 +110,8 @@ class _ComicEditViewState extends State<_ComicEditView> {
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= _kWideBreakpoint;
               final layout = wide
-                  ? _WideEditLayout(
-                      state: state,
-                      titleController: _titleController,
-                    )
-                  : _CompactEditLayout(
-                      state: state,
-                      titleController: _titleController,
-                    );
+                  ? _WideEditLayout(state: state)
+                  : _CompactEditLayout(state: state);
               return Align(
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
@@ -211,13 +157,9 @@ class _LockedView extends StatelessWidget {
 
 /// 窄屏：胶囊分段切换「基本信息 / 章节 / 图片」。
 class _CompactEditLayout extends StatelessWidget {
-  const _CompactEditLayout({
-    required this.state,
-    required this.titleController,
-  });
+  const _CompactEditLayout({required this.state});
 
   final ComicEditState state;
-  final TextEditingController titleController;
 
   @override
   Widget build(BuildContext context) {
@@ -260,7 +202,7 @@ class _CompactEditLayout extends StatelessWidget {
                 // 图片网格的横向拖动由排序手柄独占。
                 physics: const NeverScrollableScrollPhysics(),
                 children: [
-                  _BasicInfoTab(state: state, titleController: titleController),
+                  _BasicInfoTab(state: state),
                   _ChaptersSection(
                     state: state,
                     onOpenImages: () =>
@@ -298,10 +240,9 @@ class _CompactEditLayout extends StatelessWidget {
 
 /// 宽屏：左侧章节栏 + 右侧封面/信息与图片宫格分栏。
 class _WideEditLayout extends StatelessWidget {
-  const _WideEditLayout({required this.state, required this.titleController});
+  const _WideEditLayout({required this.state});
 
   final ComicEditState state;
-  final TextEditingController titleController;
 
   @override
   Widget build(BuildContext context) {
@@ -318,10 +259,7 @@ class _WideEditLayout extends StatelessWidget {
                 constraints: const BoxConstraints(maxHeight: 300),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                  child: _BasicInfoSection(
-                    state: state,
-                    titleController: titleController,
-                  ),
+                  child: _BasicInfoSection(state: state),
                 ).withWindowsWheel(),
               ),
               const CalmDivider(),
@@ -337,33 +275,32 @@ class _WideEditLayout extends StatelessWidget {
 }
 
 class _BasicInfoTab extends StatelessWidget {
-  const _BasicInfoTab({required this.state, required this.titleController});
+  const _BasicInfoTab({required this.state});
 
   final ComicEditState state;
-  final TextEditingController titleController;
 
   @override
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        _BasicInfoSection(state: state, titleController: titleController),
-      ],
+      children: [_BasicInfoSection(state: state)],
     ).withWindowsWheel();
   }
 }
 
-/// 封面预览 + 标题输入 + 更换封面动作（桌面与手机共用一套）。
+/// 封面预览 + 标题展示/弹窗修改 + 更换封面动作（桌面与手机共用一套）。
 class _BasicInfoSection extends StatelessWidget {
-  const _BasicInfoSection({required this.state, required this.titleController});
+  const _BasicInfoSection({required this.state});
 
   final ComicEditState state;
-  final TextEditingController titleController;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
     final cubit = context.read<ComicEditCubit>();
     final coverPath = state.cover['path']?.toString().trim() ?? '';
+    final title = state.title.trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -387,11 +324,31 @@ class _BasicInfoSection extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CalmTextArea(
-                      controller: titleController,
-                      hintText: t.comicEdit.titleHint,
-                      minLines: 1,
-                      maxLines: 6,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title.isEmpty ? t.comicEdit.titleHint : title,
+                            style: TextStyle(
+                              fontSize: m.bodyLarge,
+                              fontWeight: FontWeight.w600,
+                              height: 1.5,
+                              color: title.isEmpty ? c.text3 : c.text,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        CalmButton(
+                          label: t.common.edit,
+                          icon: Icons.edit_outlined,
+                          variant: CalmButtonVariant.secondary,
+                          size: CalmButtonSize.sm,
+                          onPressed: state.busy
+                              ? null
+                              : () => _editTitle(context, cubit, title),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     Wrap(
@@ -1981,6 +1938,51 @@ Future<void> _addChapter(
   if (!cubit.isClosed && cubit.state.error.isEmpty) {
     onAdded?.call();
   }
+}
+
+Future<void> _editTitle(
+  BuildContext context,
+  ComicEditCubit cubit,
+  String title,
+) async {
+  final value = await _showTitleDialog(context, initial: title);
+  if (value == null || cubit.isClosed) return;
+  await cubit.saveTitle(value);
+}
+
+Future<String?> _showTitleDialog(
+  BuildContext context, {
+  required String initial,
+}) async {
+  final controller = TextEditingController(text: initial);
+  var value = initial;
+  final result = await showCalmDialog<String>(
+    context,
+    title: t.comicEdit.comicTitle,
+    icon: Icons.edit_outlined,
+    maxWidth: 440,
+    bodyBuilder: (ctx) => CalmTextArea(
+      controller: controller,
+      hintText: t.comicEdit.titleHint,
+      minLines: 1,
+      maxLines: 6,
+      onChanged: (next) => value = next,
+    ),
+    actionsBuilder: (ctx) => [
+      CalmButton(
+        label: t.common.cancel,
+        variant: CalmButtonVariant.ghost,
+        onPressed: () => Navigator.of(ctx).pop(),
+      ),
+      CalmButton(
+        label: t.common.ok,
+        variant: CalmButtonVariant.primary,
+        onPressed: () => Navigator.of(ctx).pop(value),
+      ),
+    ],
+  );
+  controller.dispose();
+  return result;
 }
 
 Future<String?> _showNameDialog(

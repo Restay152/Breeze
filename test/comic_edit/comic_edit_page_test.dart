@@ -150,22 +150,12 @@ void main() {
     await settleImages(tester);
 
     expect(find.text('编辑漫画'), findsOneWidget);
-    expect(find.text('保存标题'), findsOneWidget);
+    expect(find.text('保存标题'), findsNothing);
     expect(find.text('基本信息'), findsOneWidget);
     expect(find.text('章节'), findsOneWidget);
     expect(find.text('图片'), findsOneWidget);
     expect(find.text('Original'), findsOneWidget);
-    // 标题必须是多行文本域：长漫画标题要换行完整展示，不能单行截断。
-    expect(find.byType(CalmTextArea), findsOneWidget);
-    final titleField = tester.widget<TextField>(
-      find.descendant(
-        of: find.byType(CalmTextArea),
-        matching: find.byType(TextField),
-      ),
-    );
-    expect(titleField.minLines, 1);
-    expect(titleField.maxLines, 6);
-    expect(titleField.keyboardType, TextInputType.multiline);
+    expect(find.widgetWithText(CalmButton, '编辑'), findsOneWidget);
 
     await tester.tap(find.text('章节'));
     await tester.pumpAndSettle();
@@ -181,6 +171,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('已选 1 张'), findsOneWidget);
     expect(find.byIcon(Icons.drive_file_move_outline), findsOneWidget);
+  });
+
+  testWidgets('标题通过弹窗修改并即时保存', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ComicEditPage(from: 'test', comicId: 'c1'),
+      ),
+    );
+    await settleImages(tester);
+
+    await tester.tap(find.widgetWithText(CalmButton, '编辑'));
+    await tester.pumpAndSettle();
+
+    // 标题较长时要在弹窗内换行编辑，仍保持多行文本域。
+    final titleField = find.descendant(
+      of: find.byType(CalmTextArea),
+      matching: find.byType(TextField),
+    );
+    expect(find.byType(CalmTextArea), findsOneWidget);
+    final field = tester.widget<TextField>(titleField);
+    expect(field.minLines, 1);
+    expect(field.maxLines, 6);
+    expect(field.controller?.text, 'Original');
+
+    await tester.enterText(titleField, '新的漫画标题');
+    await tester.tap(find.widgetWithText(CalmButton, '确定'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(CalmTextArea), findsNothing);
+    await settleImages(tester);
+
+    expect(find.text('新的漫画标题'), findsOneWidget);
+    expect(find.text('Original'), findsNothing);
+
+    final record = (await tester.runAsync(() => database.downloads.getAll()))!
+        .single;
+    expect(record.title, '新的漫画标题');
+    expect(record.titleOverride, '新的漫画标题');
   });
 
   testWidgets('删除章节即时生效并弹出确认对话框', (tester) async {
