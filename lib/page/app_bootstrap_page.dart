@@ -13,6 +13,7 @@ import 'package:zephyr/plugin/local_comic_plugin.dart';
 import 'package:zephyr/plugin/plugin_cloud_update_service.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/gesture_lock.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -74,6 +75,7 @@ class _AppBootstrapViewState extends State<AppBootstrapView> {
     registerDartTools();
 
     ForegroundTaskService.instance.listenEvents();
+    OhosBackgroundTaskService.instance.listenEvents();
 
     if (mounted) await ensureCompatibleMigration(context);
 

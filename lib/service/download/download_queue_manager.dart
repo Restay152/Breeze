@@ -13,6 +13,7 @@ import 'package:zephyr/service/download/download_notification_reporter.dart';
 import 'package:zephyr/service/download/download_task_repository.dart';
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
 
 import 'package:zephyr/util/error/error_filter.dart';
 import 'package:zephyr/util/system/macos_activity.dart';
@@ -29,11 +30,15 @@ class DownloadProgress {
   final bool isCompleted;
   final bool isFailed;
 
+  /// 当前章节下载百分比（0-100），阶段切换等未知场景为 null。
+  final int? percent;
+
   DownloadProgress({
     required this.comicName,
     required this.message,
     this.isCompleted = false,
     this.isFailed = false,
+    this.percent,
   });
 }
 
@@ -225,6 +230,8 @@ class DownloadQueueManager {
       _isProcessing = false;
       if (BreezePlatform.isAndroid) {
         await ForegroundTaskService.instance.stop();
+      } else if (BreezePlatform.isOhos) {
+        await OhosBackgroundTaskService.instance.stop();
       }
       return;
     }
@@ -232,12 +239,19 @@ class DownloadQueueManager {
     if (BreezePlatform.isMacOS) {
       MacOSActivity.start();
     }
+    if (BreezePlatform.isOhos) {
+      await OhosBackgroundTaskService.instance.start();
+    }
     _isProcessing = true;
 
     final reporter = DownloadNotificationReporter();
-    reporter.setOnUpdate((comicName, message) {
+    reporter.setOnUpdate((comicName, message, percent) {
       _progressController.add(
-        DownloadProgress(comicName: comicName, message: message),
+        DownloadProgress(
+          comicName: comicName,
+          message: message,
+          percent: percent,
+        ),
       );
     });
     final dbTask = pendingTasks.first;
@@ -295,6 +309,7 @@ class DownloadQueueManager {
           comicName: displayName,
           message: t.download.notificationCompleteTitle,
           isCompleted: true,
+          percent: 100,
         ),
       );
 

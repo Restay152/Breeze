@@ -144,13 +144,13 @@ Future<DownloadImageJobsResult> downloadImageJobs({
   )?
   onProgress,
 }) async {
-  void updateProgress(String message) {
-    reporter.updateMessage(message);
+  void updateProgress(String message, {int? percent}) {
+    reporter.updateMessage(message, percent: percent);
   }
 
   if (jobs.isEmpty) {
     if (onProgress == null) {
-      updateProgress(t.download.statusDownloadProgressComplete);
+      updateProgress(t.download.statusDownloadProgressComplete, percent: 100);
     }
     return const DownloadImageJobsResult(
       completed: 0,
@@ -230,6 +230,7 @@ Future<DownloadImageJobsResult> downloadImageJobs({
           lastReportedPercent = currentPercent;
           updateProgress(
             t.download.statusDownloadProgress(percent: currentPercent),
+            percent: currentPercent,
           );
         }
         await ensureTaskRunning();

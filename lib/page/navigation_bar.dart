@@ -14,6 +14,7 @@ import 'package:zephyr/service/download/download_queue_manager.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
 import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
 import 'package:zephyr/service/lifecycle/notification_service.dart';
 import 'package:zephyr/service/update/check_update.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -84,6 +85,8 @@ class _NavigationBarState extends State<NavigationBar> {
       );
       if (BreezePlatform.isAndroid) {
         await ForegroundTaskService.instance.syncOnAppStart();
+      } else if (BreezePlatform.isOhos) {
+        await OhosBackgroundTaskService.instance.syncOnAppStart();
       }
     });
     final globalSetting = context.read<GlobalSettingCubit>().state;

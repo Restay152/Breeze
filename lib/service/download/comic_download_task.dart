@@ -326,7 +326,10 @@ Future<void> unifiedDownloadTask(
         totalImages: jobs.length,
       ),
     );
-    reporter.updateMessage(t.download.statusDownloadProgress(percent: 0));
+    reporter.updateMessage(
+      t.download.statusDownloadProgress(percent: 0),
+      percent: 0,
+    );
 
     var lastPersistedImages = 0;
     var lastPersistedAt = DateTime.now();
@@ -362,7 +365,7 @@ Future<void> unifiedDownloadTask(
                 );
                 // 进度只走内存 + 通知流，不写库（1s Timer 负责同步 status）。
                 // 之前这里每张图写库，主线程约 13ms，是卡顿主因。
-                reporter.updateMessage(message);
+                reporter.updateMessage(message, percent: currentPercent);
               }
 
               final now = DateTime.now();
@@ -403,7 +406,10 @@ Future<void> unifiedDownloadTask(
       targetFolderPaths: task.targetFolderPaths,
     );
 
-    reporter.updateMessage(t.download.statusDownloadProgressComplete);
+    reporter.updateMessage(
+      t.download.statusDownloadProgressComplete,
+      percent: 100,
+    );
     final keepDownloadHistory =
         (await database.userSettings.get())
             ?.globalSetting
