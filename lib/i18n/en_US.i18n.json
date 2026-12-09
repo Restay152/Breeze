@@ -1602,6 +1602,8 @@
     "toastDownloadFailed": "$comicName download failed $error",
     "toastTaskAlreadyExists": "$comicName task already exists",
     "downloadChapters": "Download chapters",
+    "batteryOptimizationHintTitle": "Keep background downloads running",
+    "batteryOptimizationHintBody": "Some Android systems restrict network access when the screen is locked or the app is in the background, which can pause downloads.\n\nFor reliable background downloads, turn off battery optimization for this app (or set it to “Unrestricted”), and allow autostart and background activity. Menu names vary by brand; search Settings for “battery optimization”, “autostart”, or “background activity”, or look up the steps for your brand.",
     "downloadedProgress": "Downloaded $done / $total",
     "allDownloaded": "All chapters downloaded",
     "noDownloadableChapters": "No downloadable chapters",

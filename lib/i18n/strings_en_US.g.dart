@@ -1919,6 +1919,8 @@ class _Translations$download$en_US extends Translations$download$zh_CN {
 	@override String toastDownloadFailed({required Object comicName, required Object error}) => '${comicName} download failed ${error}';
 	@override String toastTaskAlreadyExists({required Object comicName}) => '${comicName} task already exists';
 	@override String get downloadChapters => 'Download chapters';
+	@override String get batteryOptimizationHintTitle => 'Keep background downloads running';
+	@override String get batteryOptimizationHintBody => 'Some Android systems restrict network access when the screen is locked or the app is in the background, which can pause downloads.\n\nFor reliable background downloads, turn off battery optimization for this app (or set it to “Unrestricted”), and allow autostart and background activity. Menu names vary by brand; search Settings for “battery optimization”, “autostart”, or “background activity”, or look up the steps for your brand.';
 	@override String downloadedProgress({required Object done, required Object total}) => 'Downloaded ${done} / ${total}';
 	@override String get allDownloaded => 'All chapters downloaded';
 	@override String get noDownloadableChapters => 'No downloadable chapters';
@@ -3557,9 +3559,11 @@ extension on TranslationsEnUs {
 			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} download failed ${error}',
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} task already exists',
 			'download.downloadChapters' => 'Download chapters',
-			'download.downloadedProgress' => ({required Object done, required Object total}) => 'Downloaded ${done} / ${total}',
+			'download.batteryOptimizationHintTitle' => 'Keep background downloads running',
 			_ => null,
 		} ?? switch (path) {
+			'download.batteryOptimizationHintBody' => 'Some Android systems restrict network access when the screen is locked or the app is in the background, which can pause downloads.\n\nFor reliable background downloads, turn off battery optimization for this app (or set it to “Unrestricted”), and allow autostart and background activity. Menu names vary by brand; search Settings for “battery optimization”, “autostart”, or “background activity”, or look up the steps for your brand.',
+			'download.downloadedProgress' => ({required Object done, required Object total}) => 'Downloaded ${done} / ${total}',
 			'download.allDownloaded' => 'All chapters downloaded',
 			'download.noDownloadableChapters' => 'No downloadable chapters',
 			'download.downloadNotAllowed' => 'This comic does not support downloading',

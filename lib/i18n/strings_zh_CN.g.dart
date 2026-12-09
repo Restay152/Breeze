@@ -4996,6 +4996,12 @@ class Translations$download$zh_CN {
 	/// zh-CN: '下载章节'
 	String get downloadChapters => '下载章节';
 
+	/// zh-CN: '确保后台下载正常'
+	String get batteryOptimizationHintTitle => '确保后台下载正常';
+
+	/// zh-CN: '部分安卓系统会在锁屏或切到后台后限制联网，导致下载暂停。 为了确保后台下载正常，建议在系统设置中关闭本应用的电池优化（或设为“无限制/不受限制”），并允许自启动和后台运行。不同品牌入口不同，可在设置中搜索“电池优化”“自启动”或“后台运行”；找不到时也可以搜索对应品牌的操作步骤或询问 AI。'
+	String get batteryOptimizationHintBody => '部分安卓系统会在锁屏或切到后台后限制联网，导致下载暂停。\n\n为了确保后台下载正常，建议在系统设置中关闭本应用的电池优化（或设为“无限制/不受限制”），并允许自启动和后台运行。不同品牌入口不同，可在设置中搜索“电池优化”“自启动”或“后台运行”；找不到时也可以搜索对应品牌的操作步骤或询问 AI。';
+
 	/// zh-CN: '已下载 $done / $total'
 	String downloadedProgress({required Object done, required Object total}) => '已下载 ${done} / ${total}';
 
@@ -6724,6 +6730,8 @@ extension on Translations {
 			'download.downloadChapters' => '下载章节',
 			_ => null,
 		} ?? switch (path) {
+			'download.batteryOptimizationHintTitle' => '确保后台下载正常',
+			'download.batteryOptimizationHintBody' => '部分安卓系统会在锁屏或切到后台后限制联网，导致下载暂停。\n\n为了确保后台下载正常，建议在系统设置中关闭本应用的电池优化（或设为“无限制/不受限制”），并允许自启动和后台运行。不同品牌入口不同，可在设置中搜索“电池优化”“自启动”或“后台运行”；找不到时也可以搜索对应品牌的操作步骤或询问 AI。',
 			'download.downloadedProgress' => ({required Object done, required Object total}) => '已下载 ${done} / ${total}',
 			'download.allDownloaded' => '全部章节已下载',
 			'download.noDownloadableChapters' => '没有可下载的章节',

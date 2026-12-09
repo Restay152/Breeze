@@ -1603,6 +1603,8 @@
     "toastDownloadFailed": "$comicName 下载失败 $error",
     "toastTaskAlreadyExists": "$comicName 任务已存在",
     "downloadChapters": "下载章节",
+    "batteryOptimizationHintTitle": "确保后台下载正常",
+    "batteryOptimizationHintBody": "部分安卓系统会在锁屏或切到后台后限制联网，导致下载暂停。\n\n为了确保后台下载正常，建议在系统设置中关闭本应用的电池优化（或设为“无限制/不受限制”），并允许自启动和后台运行。不同品牌入口不同，可在设置中搜索“电池优化”“自启动”或“后台运行”；找不到时也可以搜索对应品牌的操作步骤或询问 AI。",
     "downloadedProgress": "已下载 $done / $total",
     "allDownloaded": "全部章节已下载",
     "noDownloadableChapters": "没有可下载的章节",
