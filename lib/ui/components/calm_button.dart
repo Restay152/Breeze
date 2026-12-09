@@ -79,7 +79,9 @@ class _CalmPressFeedbackState extends State<CalmPressFeedback>
         });
       },
       child: ScaleTransition(
-        scale: _easedPress.drive(Tween<double>(begin: 1, end: widget.pressedScale)),
+        scale: _easedPress.drive(
+          Tween<double>(begin: 1, end: widget.pressedScale),
+        ),
         child: widget.child,
       ),
     );
@@ -202,10 +204,16 @@ class _CalmButtonState extends State<CalmButton> {
       ),
     };
 
-    final foreground = progress == null ? fg : Color.lerp(c.text2, fg, progress)!;
+    final foreground = progress == null
+        ? fg
+        : Color.lerp(c.text2, fg, progress)!;
     final background = progress == null
         ? bg
-        : Color.lerp(Color.alphaBlend(c.text.withValues(alpha: .12), c.surface), bg, progress)!;
+        : Color.lerp(
+            Color.alphaBlend(c.text.withValues(alpha: .12), c.surface),
+            bg,
+            progress,
+          )!;
     Widget spinner() => SizedBox.square(
       dimension: iconSize,
       child: CircularProgressIndicator(strokeWidth: 1.8, color: foreground),
@@ -220,7 +228,9 @@ class _CalmButtonState extends State<CalmButton> {
         opacity: enabled || progress != null ? 1.0 : 0.42,
         duration: const Duration(milliseconds: 140),
         child: AnimatedContainer(
-          duration: progress == null ? const Duration(milliseconds: 140) : Duration.zero,
+          duration: progress == null
+              ? const Duration(milliseconds: 140)
+              : Duration.zero,
           constraints: BoxConstraints(minHeight: height),
           padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 4),
           decoration: BoxDecoration(
@@ -239,7 +249,8 @@ class _CalmButtonState extends State<CalmButton> {
                 Stack(
                   alignment: Alignment.center,
                   children: [
-                    if (progress < 1) Opacity(opacity: 1 - progress, child: spinner()),
+                    if (progress < 1)
+                      Opacity(opacity: 1 - progress, child: spinner()),
                     if (progress > 0) Opacity(opacity: progress, child: icon),
                   ],
                 ),

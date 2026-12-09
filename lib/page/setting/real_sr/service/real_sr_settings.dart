@@ -78,8 +78,7 @@ class RealSrSettings {
   /// iOS / macOS 使用的 CoreML 模型族，默认 waifu2x（速度优先）。
   static Future<CoreMLModelFamily> loadCoreMLFamily() async {
     final id = (await _state()).realSr.coreMlFamilyId;
-    return CoreMLModelConfig.familyById(id) ??
-        CoreMLModelConfig.defaultFamily;
+    return CoreMLModelConfig.familyById(id) ?? CoreMLModelConfig.defaultFamily;
   }
 
   static Future<void> saveCoreMLFamily(CoreMLModelFamily value) =>

@@ -12,7 +12,10 @@ void main() {
   });
 
   Future<int?> snoozeUntil() async =>
-      (await LocalPreferenceCubit.ensureLoaded()).state.update.snoozeUntilMsOrNull;
+      (await LocalPreferenceCubit.ensureLoaded())
+          .state
+          .update
+          .snoozeUntilMsOrNull;
 
   test('默认不在静默期', () async {
     expect(await isUpdateReminderSnoozed(), isFalse);

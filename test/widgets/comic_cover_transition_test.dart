@@ -28,10 +28,8 @@ Widget _app({required Widget home, List<NavigatorObserver>? observers}) {
 
 Widget _action(String label, void Function(BuildContext context) onPressed) {
   return Builder(
-    builder: (context) => TextButton(
-      onPressed: () => onPressed(context),
-      child: Text(label),
-    ),
+    builder: (context) =>
+        TextButton(onPressed: () => onPressed(context), child: Text(label)),
   );
 }
 
@@ -96,8 +94,10 @@ class _ListPage extends StatelessWidget {
                       Navigator.of(cardContext).push<void>(
                         MaterialPageRoute(
                           settings: const RouteSettings(name: 'ComicInfoRoute'),
-                          builder: (_) =>
-                              _DetailPage(flight: flight, actions: detailActions),
+                          builder: (_) => _DetailPage(
+                            flight: flight,
+                            actions: detailActions,
+                          ),
                         ),
                       );
                     },
@@ -482,8 +482,9 @@ void main() {
                       detailActions: [
                         _action(
                           'remove_source',
-                          (context) => Navigator.of(context)
-                              .removeRoute(holder.value!.sourceRoute!),
+                          (context) =>
+                              Navigator.of(context)
+                                  .removeRoute(holder.value!.sourceRoute!),
                         ),
                       ],
                     ),

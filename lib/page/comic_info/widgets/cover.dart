@@ -90,10 +90,7 @@ class _CoverState extends State<Cover> {
             switch (state.status) {
               case PictureLoadStatus.initial:
                 if (widget.preview case final preview?) {
-                  return ClipRRect(
-                    borderRadius: radius,
-                    child: preview,
-                  );
+                  return ClipRRect(borderRadius: radius, child: preview);
                 }
                 return staticPlaceholder
                     ? Container(
@@ -130,12 +127,15 @@ class _CoverState extends State<Cover> {
                         state.imagePath,
                         frameBuilder: widget.preview == null
                             ? null
-                            : (_, child, frame, synchronous) => DetailCoverReveal(
-                                preview: widget.preview!,
-                                ready: synchronous || frame != null,
-                                animate: !staticPlaceholder && !eInkInstantRoutes,
-                                child: child,
-                              ),
+                            : (_, child, frame, synchronous) =>
+                                  DetailCoverReveal(
+                                    preview: widget.preview!,
+                                    ready: synchronous || frame != null,
+                                    animate:
+                                        !staticPlaceholder &&
+                                        !eInkInstantRoutes,
+                                    child: child,
+                                  ),
                         errorBuilder: widget.preview == null
                             ? null
                             : (_, _, _) => widget.preview!,
@@ -225,8 +225,7 @@ class DetailCoverReveal extends StatelessWidget {
       builder: (context, image) {
         // 反向退场时保持详情图，别在页面滑走的过程中退回模糊缩略图。
         final settled =
-            entrance.isCompleted ||
-            entrance.status == AnimationStatus.reverse;
+            entrance.isCompleted || entrance.status == AnimationStatus.reverse;
         // Navigator 离屏测量时会临时将路由动画设为完成。
         final reveal = ready && route?.offstage != true && settled;
         return TweenAnimationBuilder<double>(

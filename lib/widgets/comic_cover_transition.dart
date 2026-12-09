@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show HitTestResult;
-import 'package:flutter/rendering.dart' show PipelineOwner, RenderAbstractViewport, RenderProxyBox;
+import 'package:flutter/rendering.dart'
+    show PipelineOwner, RenderAbstractViewport, RenderProxyBox;
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -10,15 +11,23 @@ typedef ComicCoverObstacleBounds = ({RRect start, RRect? Function() current});
 
 /// 标记浮在卡片列表上方的按钮。只在点开卡片时查询一次可见控件。
 class ComicCoverObstacle extends SingleChildRenderObjectWidget {
-  const ComicCoverObstacle({super.key, required super.child, this.radius = 999});
+  const ComicCoverObstacle({
+    super.key,
+    required super.child,
+    this.radius = 999,
+  });
 
   final double radius;
 
   @override
-  RenderProxyBox createRenderObject(BuildContext context) => RenderComicCoverObstacle(radius);
+  RenderProxyBox createRenderObject(BuildContext context) =>
+      RenderComicCoverObstacle(radius);
 
   @override
-  void updateRenderObject(BuildContext context, covariant RenderComicCoverObstacle renderObject) {
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderComicCoverObstacle renderObject,
+  ) {
     renderObject.radius = radius;
   }
 
@@ -29,10 +38,17 @@ class ComicCoverObstacle extends SingleChildRenderObjectWidget {
       final bounds = box.globalBounds;
       if (bounds == null) continue;
       final hit = HitTestResult();
-      WidgetsBinding.instance.hitTestInView(hit, bounds.outerRect.center, view.viewId);
+      WidgetsBinding.instance.hitTestInView(
+        hit,
+        bounds.outerRect.center,
+        view.viewId,
+      );
       if (hit.path.any((entry) => identical(entry.target, box))) {
         final reference = WeakReference(box);
-        result.add((start: bounds, current: () => reference.target?.globalBounds));
+        result.add((
+          start: bounds,
+          current: () => reference.target?.globalBounds,
+        ));
       }
     }
     return result;
@@ -46,10 +62,16 @@ class RenderComicCoverObstacle extends RenderProxyBox {
 
   RRect? get globalBounds {
     if (!attached || !hasSize || size.isEmpty) return null;
-    final rect = MatrixUtils.transformRect(getTransformTo(null), Offset.zero & size);
+    final rect = MatrixUtils.transformRect(
+      getTransformTo(null),
+      Offset.zero & size,
+    );
     if (!rect.isFinite || rect.isEmpty) return null;
     final scaledRadius = radius * rect.shortestSide / size.shortestSide;
-    return RRect.fromRectAndRadius(rect, Radius.circular(scaledRadius)).scaleRadii();
+    return RRect.fromRectAndRadius(
+      rect,
+      Radius.circular(scaledRadius),
+    ).scaleRadii();
   }
 
   @override
@@ -318,7 +340,8 @@ class ComicCoverFlightObserver extends NavigatorObserver {
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     if (oldRoute == null) return;
     for (final MapEntry(key: detail, value: flight) in _snapshot) {
-      if (identical(oldRoute, detail) || identical(oldRoute, flight.sourceRoute)) {
+      if (identical(oldRoute, detail) ||
+          identical(oldRoute, flight.sourceRoute)) {
         flight.invalidateReturn();
       }
     }
@@ -375,7 +398,11 @@ class ComicCoverPreview extends StatelessWidget {
 
 /// 仅在详情路由自身进出时绘制封面，阅读器等后续页面仍走平台转场。
 class ComicCoverTransition extends StatefulWidget {
-  const ComicCoverTransition({super.key, required this.flight, required this.child});
+  const ComicCoverTransition({
+    super.key,
+    required this.flight,
+    required this.child,
+  });
 
   final ComicCoverFlight? flight;
   final Widget child;
@@ -391,8 +418,11 @@ class _ComicCoverTransitionState extends State<ComicCoverTransition> {
   Widget build(BuildContext context) {
     final flight = widget.flight;
     final route = ModalRoute.of(context);
-    if (flight == null || !flight.canFly || route is! PageRoute ||
-        eInkInstantRoutes || MediaQuery.disableAnimationsOf(context)) {
+    if (flight == null ||
+        !flight.canFly ||
+        route is! PageRoute ||
+        eInkInstantRoutes ||
+        MediaQuery.disableAnimationsOf(context)) {
       return widget.child;
     }
     final animation = route.animation!;
@@ -432,7 +462,11 @@ class _ComicCoverTransitionState extends State<ComicCoverTransition> {
               if (returning && target == null) return const SizedBox.shrink();
               final sourceViewport = flight.sourceViewport?.shift(-origin);
               final end = target ?? start;
-              final first = _edgeContact(start, end, sourceViewport ?? viewport);
+              final first = _edgeContact(
+                start,
+                end,
+                sourceViewport ?? viewport,
+              );
               final last = _edgeContact(end, start, viewport);
               final progress = flight._movement!.value;
               final rect = Rect.lerp(first, last, progress)!;
@@ -443,7 +477,8 @@ class _ComicCoverTransitionState extends State<ComicCoverTransition> {
               final holes = [
                 for (final obstacle in flight.sourceObstacles)
                   if (obstacle.current() case final bounds?)
-                    if ((returning ? bounds : obstacle.start).outerRect.overlaps(source) &&
+                    if ((returning ? bounds : obstacle.start).outerRect
+                            .overlaps(source) &&
                         bounds.outerRect.shift(-origin).overlaps(rect))
                       bounds.shift(-origin),
               ];
@@ -508,6 +543,7 @@ Rect _edgeContact(Rect from, Rect to, Rect view) {
   void enter(double distance, double travel) {
     if (distance > 0 && travel > 0) t = math.max(t, distance / travel);
   }
+
   enter(view.left - from.right, to.right - from.right);
   enter(from.left - view.right, from.left - to.left);
   enter(view.top - from.bottom, to.bottom - from.bottom);
@@ -526,9 +562,7 @@ class _FlightClip extends CustomClipper<Rect> {
       start.left < view.left && card.left < view.left
           ? view.left
           : overlay.left,
-      start.top < view.top && card.top < view.top
-          ? view.top
-          : overlay.top,
+      start.top < view.top && card.top < view.top ? view.top : overlay.top,
       start.right > view.right && card.right > view.right
           ? view.right
           : overlay.right,
@@ -554,7 +588,11 @@ class _ObstacleClip extends CustomClipper<Path> {
   Path getClip(Size size) {
     var path = Path()..addRect(Offset.zero & size);
     for (final hole in holes) {
-      path = Path.combine(PathOperation.difference, path, Path()..addRRect(hole));
+      path = Path.combine(
+        PathOperation.difference,
+        path,
+        Path()..addRRect(hole),
+      );
     }
     return path;
   }

@@ -162,10 +162,7 @@ class ComicFixedSizeHorizontalList extends StatelessWidget {
     if (pluginId.isEmpty) return;
     context.pushRoute(
       ComicInfoRoute(
-        coverFlight: CoverWidget.flightFrom(
-          context,
-          title: info.title,
-        ),
+        coverFlight: CoverWidget.flightFrom(context, title: info.title),
         comicId: info.id,
         type: ComicEntryType.normal,
         from: pluginId,
@@ -349,10 +346,7 @@ class ComicSimplifyEntry extends StatelessWidget {
     if (pluginId.isEmpty) return;
     context.pushRoute(
       ComicInfoRoute(
-        coverFlight: CoverWidget.flightFrom(
-          context,
-          title: info.title,
-        ),
+        coverFlight: CoverWidget.flightFrom(context, title: info.title),
         comicId: info.id,
         type: type,
         from: pluginId,

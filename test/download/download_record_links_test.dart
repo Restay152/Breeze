@@ -15,7 +15,10 @@ void main() {
   setUp(TestDatabaseHelper.setUpTestDatabase);
   tearDown(TestDatabaseHelper.tearDownTestDatabase);
 
-  Future<String?> createDownloadFolder(String name, {String parent = ''}) async {
+  Future<String?> createDownloadFolder(
+    String name, {
+    String parent = '',
+  }) async {
     final folder = await ComicFolderService.createFolder(
       parent,
       name,
@@ -83,10 +86,7 @@ void main() {
     final links = await activeLinks('test:1');
     expect(links.length, 1);
     expect(links.single.folderSyncId, folderSyncId);
-    expect(
-      links.single.uniqueKey,
-      'test:1|$folderSyncId|download',
-    );
+    expect(links.single.uniqueKey, 'test:1|$folderSyncId|download');
   });
 
   test('根目录（null syncId）与子文件夹可同时存在', () async {
@@ -99,7 +99,10 @@ void main() {
 
     final links = await activeLinks('test:1');
     expect(links.length, 2);
-    expect(links.map((link) => link.folderSyncId ?? ''), containsAll(['', folderSyncId!]));
+    expect(
+      links.map((link) => link.folderSyncId ?? ''),
+      containsAll(['', folderSyncId!]),
+    );
   });
 
   test('墓碑链接会被复活而不是新建', () async {

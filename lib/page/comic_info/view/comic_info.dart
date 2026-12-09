@@ -128,8 +128,9 @@ class _ComicInfoState extends State<_ComicInfo>
     duration: const Duration(milliseconds: 120),
     value: 1,
   );
-  late final Animation<double> _contentOpacity =
-      _reveal.drive(CurveTween(curve: Curves.easeOut));
+  late final Animation<double> _contentOpacity = _reveal.drive(
+    CurveTween(curve: Curves.easeOut),
+  );
   bool get _instant =>
       eInkInstantRoutes || MediaQuery.disableAnimationsOf(context);
   bool _isReversed = false;
@@ -330,7 +331,8 @@ class _ComicInfoState extends State<_ComicInfo>
             (bloc) => bloc.state.status,
           );
 
-          if (status == GetComicInfoStatus.failure || _dlController.selectionMode) {
+          if (status == GetComicInfoStatus.failure ||
+              _dlController.selectionMode) {
             return const SizedBox.shrink();
           }
           final isWideDesktop = _isWideDesktop(
@@ -481,7 +483,12 @@ class _ComicInfoState extends State<_ComicInfo>
     final staticLoading = context.select<GlobalSettingCubit, bool>(
       (cubit) => cubit.state.eInkSetting.shouldRemoveLoadingSpinner,
     );
-    final actions = context.watch<GlobalSettingCubit>().state.comicDetailSetting.hasVisibleActions
+    final actions =
+        context
+            .watch<GlobalSettingCubit>()
+            .state
+            .comicDetailSetting
+            .hasVisibleActions
         ? ComicOperationWidget.pending(from: widget.from, inline: wide)
         : null;
     final details = CalmCard(
@@ -521,7 +528,10 @@ class _ComicInfoState extends State<_ComicInfo>
                       desktopDetails: wide ? details : null,
                       desktopPrimaryAction: wide
                           ? _ReadActionButton(
-                              hasHistory: context.watch<StringSelectCubit>().state.isNotEmpty,
+                              hasHistory: context
+                                  .watch<StringSelectCubit>()
+                                  .state
+                                  .isNotEmpty,
                               expand: true,
                             )
                           : null,
@@ -713,7 +723,8 @@ class _ComicInfoState extends State<_ComicInfo>
                           desktopLeftExtra: isWideDesktop && creatorCard != null
                               ? reveal(creatorCard)
                               : null,
-                          desktopInlineActions: isWideDesktop && operationBar != null
+                          desktopInlineActions:
+                              isWideDesktop && operationBar != null
                               ? reveal(operationBar)
                               : null,
                           desktopDetails: isWideDesktop && detailsCard != null
@@ -751,7 +762,8 @@ class _ComicInfoState extends State<_ComicInfo>
                           countText: _chapterCountLabel(displayEps),
                           reversed: _isReversed,
                           onToggleOrder: _toggleOrder,
-                          onDownloadChapters: _type != ComicEntryType.download &&
+                          onDownloadChapters:
+                              _type != ComicEntryType.download &&
                                   normalComicAllInfo.allowDownload &&
                                   displayEps.isNotEmpty
                               ? () => _openChapterDownloadPicker(displayEps)
@@ -769,7 +781,8 @@ class _ComicInfoState extends State<_ComicInfo>
                   showDownloadUi: showDownloadUi,
                   allInfo: comicInfoDyn,
                   epsLength: normalComicAllInfo.eps.length,
-                  downloadDisabledReason: normalComicAllInfo.allowDownloadReason,
+                  downloadDisabledReason:
+                      normalComicAllInfo.allowDownloadReason,
                   readChapterIds: readChapterIds,
                 ),
                 if (recommendItems.isNotEmpty)
@@ -781,7 +794,9 @@ class _ComicInfoState extends State<_ComicInfo>
                           _buildDivider(),
                           Padding(
                             padding: const EdgeInsets.only(top: 10, bottom: 10),
-                            child: CalmSectionHeader(title: t.comicInfo.related),
+                            child: CalmSectionHeader(
+                              title: t.comicInfo.related,
+                            ),
                           ),
                           RecommendWidget(comicList: recommendItems),
                         ],
@@ -792,7 +807,10 @@ class _ComicInfoState extends State<_ComicInfo>
                   _constrainedSliver(const ComicPreviewSliver()),
                 ],
               ].map(
-                (sliver) => SliverFadeTransition(opacity: _contentOpacity, sliver: sliver),
+                (sliver) => SliverFadeTransition(
+                  opacity: _contentOpacity,
+                  sliver: sliver,
+                ),
               ),
               const SliverPadding(
                 padding: EdgeInsets.only(bottom: 180),
@@ -1951,7 +1969,9 @@ class _ReadActionButton extends StatelessWidget {
         loading: loading,
         loadingTransition: loading
             ? kAlwaysDismissedAnimation
-            : staticLoading ? kAlwaysCompleteAnimation : activation,
+            : staticLoading
+            ? kAlwaysCompleteAnimation
+            : activation,
         onPressed: onPressed,
       ),
     );

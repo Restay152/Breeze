@@ -95,7 +95,10 @@ void main() {
     // 内容超宽时右侧应有渐隐提示（ShaderMask）。
     expect(find.byType(ShaderMask), findsOneWidget);
 
-    await tester.drag(find.byType(SingleChildScrollView), const Offset(-160, 0));
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(-160, 0),
+    );
     await tester.pumpAndSettle();
 
     // 动作区滚动了……
