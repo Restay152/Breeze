@@ -1,5 +1,8 @@
 /// breeze-server 地址解析。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 这里只做纯字符串 / `Uri` 处理，不依赖 `dart:io`，因此 Web Build
 ///（Phase 4 的 WASM 客户端）可以直接复用同一个服务端客户端。
 library;

@@ -1,5 +1,8 @@
 /// Web：打开远端数据层（连 `breeze-server`）。
 ///
+/// 注：因精力问题，Web 瘦客户端与服务端（`breeze-server`）C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 本地路径参数在 Web 上没有意义，这里只按「已保存的服务器地址 → 同源地址」
 /// 的顺序确定 `serverUrl`，探活成功后返回 [RemoteDatabase]。
 library;

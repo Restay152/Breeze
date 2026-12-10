@@ -162,6 +162,7 @@ class _GlobalSettingPageState extends State<GlobalSettingPage> {
               onTap: () => _openSubPage(const StorageSettingRoute()),
             ),
           ]),
+          // 因精力问题，Web / 服务端 C/S 模式目前暂停推进，非开发模式下隐藏此入口。
           if (widget.showServerEntriesOverride ??
               shouldExposeClientServerEntry(
                 isDebug: kDebugMode,

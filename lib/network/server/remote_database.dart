@@ -1,5 +1,8 @@
 /// C/S 模式的 [Database] 实现：数据活在 `breeze-server` 上。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// Web 瘦客户端恒用它；原生切到 `AppClientMode.server` 后也用它。
 ///
 /// 设计要点：

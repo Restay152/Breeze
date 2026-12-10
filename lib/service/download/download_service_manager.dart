@@ -12,6 +12,9 @@
 /// 完整 C/S 模式（Web，或原生切到 [AppClientMode.server]）下没有第二选择：
 /// [mode] 恒为 [DownloadTargetMode.server]，地址取设备本地的运行模式配置，
 /// 与设置里那份「下载目标」不冲突（UI 会同步隐藏该选项）。
+///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 远端下载相关分支暂作保留。
 library;
 
 import 'dart:async';

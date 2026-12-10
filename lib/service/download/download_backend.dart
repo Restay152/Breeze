@@ -180,6 +180,9 @@ class LocalDownloadBackend implements DownloadBackend {
 
 /// 远端下载后端：把任务交给 `breeze-server`，从服务端下载库读取。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 关键设计：
 /// - 服务端对同一本漫画只保一个任务（`taskKey = source:comicId`），
 ///   且**已在队列 / 运行中时直接返回既有任务、不会追加章节**。所以这里在

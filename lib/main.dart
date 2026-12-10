@@ -430,6 +430,9 @@ Future<void> _runNativeClient(List<String> args) async {
 
 /// 解析原生启动模式，并在完整 C/S 模式下先确认服务端可用。
 ///
+/// 注：因精力问题，Web 瘦客户端与服务端（`breeze-server`）C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 返回 false 表示已经展示了 [ServerSetupApp]（地址无效或服务端离线），
 /// 调用方应直接结束本次启动；页内既可以改地址重连，也可以切回纯本地模式。
 Future<bool> _prepareNativeClientMode(List<String> args) async {
@@ -479,6 +482,9 @@ Future<bool> _prepareNativeClientMode(List<String> args) async {
 }
 
 /// Web 瘦客户端启动入口。
+///
+/// 注：因精力问题，Web 瘦客户端与服务端（`breeze-server`）C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
 ///
 /// 浏览器里 `initRustLib()` 是空实现（`rust_loader_web.dart`），这里调用只是
 /// 让启动顺序与原生保持一致；真正的初始化只有 SharedPreferences 与语言，

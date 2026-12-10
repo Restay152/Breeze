@@ -1,5 +1,8 @@
 /// [RemoteDatabase] 的领域仓库实现：把仓库接口翻译成 `breeze-server` 的 HTTP 调用。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 约定：
 /// - 模型的 `toJson()` 就是数据库列形状（`versionVectorJson` / `overridesJson` /
 ///   `externJson` 等都在 `lib/object_box/model.dart` 里用 `@JsonKey(name:)` 对齐），

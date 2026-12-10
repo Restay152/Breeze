@@ -1,5 +1,8 @@
 /// `breeze-server` 的插件相关 DTO 与用户数据集合名。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 单独成文件是为了让 `breeze_server_client.dart` 只保留请求管线，
 /// 纯数据类在 Web（`dart2wasm`）与原生平台都能直接复用。
 library;

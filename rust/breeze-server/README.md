@@ -1,5 +1,10 @@
 # breeze-server
 
+> [!NOTE]
+> **开发状态：暂停推进**
+>
+> 因精力问题，后端服务（`breeze-server`）、Web 瘦客户端及完整 C/S 模式目前暂停推进，暂不继续开发新特性或跟进维护；现有代码与测试保留在仓库中供参考。
+
 Breeze 的**单用户、无鉴权**后端服务：复用 `../breeze-core`（同一套 SQLite 存储层与
 QuickJS 插件运行时），把插件调用、图片下载、下载库与用户数据以 HTTP + WebSocket 暴露给
 C/S 原生客户端和 Web 瘦客户端。

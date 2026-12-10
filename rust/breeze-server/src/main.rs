@@ -1,4 +1,6 @@
 //! `breeze-server` 二进制入口。
+//!
+//! 注：因精力问题，服务端与 Web / C/S 模式目前暂停推进，现有代码暂作保留。
 
 use anyhow::Result;
 use breeze_server::config::{Config, ParsedArgs, USAGE};
