@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:zephyr/util/ohos/platform.dart';
@@ -21,7 +22,8 @@ import 'package:zephyr/page/bookshelf/method/local_comic_picker.dart';
 import 'package:zephyr/page/bookshelf/models/models.dart';
 import 'package:zephyr/page/bookshelf/service/comic_folder_service.dart';
 import 'package:zephyr/page/bookshelf/service/comic_link_service.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_cover_picker.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_target_picker.dart';
 import 'package:zephyr/page/bookshelf/widgets/bookshelf_empty_view.dart';
@@ -49,7 +51,7 @@ import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_info.da
 import 'package:zephyr/widgets/toast.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
-class FolderShelfPage extends StatelessWidget {
+class FolderShelfPage extends ConsumerWidget {
   const FolderShelfPage({
     super.key,
     required this.mode,
@@ -62,13 +64,15 @@ class FolderShelfPage extends StatelessWidget {
   final bool isActive;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final search = context.select<BookshelfSearchCubit, SearchStatusState>(
       (cubit) => cubit.state.stateOf(mode),
     );
     // 只订阅本 tab 的「隐藏文件夹」：其它设置变化不应重建整个书架页。
-    final hideFolders = context.select<GlobalSettingCubit, bool>(
-      (cubit) => _hideFoldersOf(mode, cubit.state.bookshelfSetting),
+    final hideFolders = ref.watch(
+      globalSettingNotifierProvider.select(
+        (state) => _hideFoldersOf(mode, state.bookshelfSetting),
+      ),
     );
     return BlocProvider(
       create: (_) => FolderShelfBloc(mode: mode)
@@ -94,7 +98,7 @@ bool _hideFoldersOf(ShelfPageMode mode, BookshelfSettingState setting) {
   };
 }
 
-class _FolderShelfPageContent extends StatefulWidget {
+class _FolderShelfPageContent extends ConsumerStatefulWidget {
   const _FolderShelfPageContent({
     required this.refreshSignal,
     required this.search,
@@ -108,11 +112,12 @@ class _FolderShelfPageContent extends StatefulWidget {
   final bool isActive;
 
   @override
-  State<_FolderShelfPageContent> createState() =>
+  ConsumerState<_FolderShelfPageContent> createState() =>
       _FolderShelfPageContentState();
 }
 
-class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
+class _FolderShelfPageContentState
+    extends ConsumerState<_FolderShelfPageContent>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
@@ -308,15 +313,19 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
           child: Stack(
             children: [
               Positioned.fill(
-                child:
-                    BlocSelector<
-                      LocalPreferenceCubit,
-                      LocalPreferenceState,
-                      int
-                    >(
-                      selector: (state) => state.bookshelf.gridColumns,
-                      builder: (context, columns) => _buildBody(context),
-                    ),
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final customGridColumns = ref.watch(
+                      localPreferenceProvider.select(
+                        (state) => state.bookshelf.customGridColumns,
+                      ),
+                    );
+                    return _buildBody(
+                      context,
+                      customGridColumns: customGridColumns,
+                    );
+                  },
+                ),
               ),
               _buildSelectionBar(context, state),
               // 顶部悬浮导航：选择模式下隐藏，由底部悬浮操作条接管。
@@ -540,10 +549,11 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
   List<Widget> _buildFloatingNav(BuildContext context, FolderShelfState state) {
     // 面包屑：子文件夹 + 未上滑隐藏时才出现；右下角菜单：只跟随滚动显隐。
     final pillHidden = state.isRoot || !_navVisible;
-    final leftHandMode = context
-        .watch<GlobalSettingCubit>()
-        .state
-        .leftHandModeEnabled;
+    final leftHandMode = ref.watch(
+      globalSettingNotifierProvider.select(
+        (state) => state.leftHandModeEnabled,
+      ),
+    );
     return [
       Positioned(
         bottom: 16 + MobileNavScope.maybeInsetOf(context),
@@ -668,10 +678,11 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
         ),
       );
     }
-    final leftHandMode = context
-        .watch<GlobalSettingCubit>()
-        .state
-        .leftHandModeEnabled;
+    final leftHandMode = ref.watch(
+      globalSettingNotifierProvider.select(
+        (state) => state.leftHandModeEnabled,
+      ),
+    );
     return CalmSpeedDial(
       label: t.common.more,
       alignLeft: leftHandMode,
@@ -734,7 +745,7 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, {required int? customGridColumns}) {
     return BlocBuilder<BookshelfSearchCubit, BookshelfSearchState>(
       builder: (context, searchState) {
         return BlocBuilder<FolderShelfBloc, FolderShelfState>(
@@ -756,15 +767,16 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
               prev.hideFolders != curr.hideFolders ||
               prev.currentPath != curr.currentPath,
           builder: (context, state) {
-            final bookshelfSetting = context
-                .watch<GlobalSettingCubit>()
-                .state
-                .bookshelfSetting;
+            final bookshelfSetting = ref.watch(
+              globalSettingNotifierProvider.select(
+                (state) => state.bookshelfSetting,
+              ),
+            );
             final detailed = bookshelfSetting.detailLayout;
             // 自定义列数只对手机生效；平板与桌面保持自适应，鸿蒙同样由
             // CalmMetrics 按目标平台与显示器短边判定。
             final phoneColumns = context.calmMetrics.isPhone
-                ? context.watchLocalPreference().bookshelf.customGridColumns
+                ? customGridColumns
                 : null;
             final hideFolders = state.hideFolders;
             final keyword = _normalizeSearchText(
@@ -1346,7 +1358,7 @@ class _FolderShelfPageContentState extends State<_FolderShelfPageContent>
 
     List<String> targetFolderPaths = const <String>[];
     if (DownloadServiceManager.instance.mode == DownloadTargetMode.local) {
-      final setting = context.read<GlobalSettingCubit>().state.bookshelfSetting;
+      final setting = ref.read(globalSettingNotifierProvider).bookshelfSetting;
       final sort = setting.rememberDownloadSort ? setting.downloadSort : 'dd';
       final picked = await showFolderTargetPicker(
         context,

@@ -3,15 +3,16 @@ import 'dart:math' as math;
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:material_ui/material_ui.dart' hide Thumb;
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/cubit/string_select.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/model/comic_info_meta.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/page/comic_follow/cubit/search_subscription_detection.dart';
 import 'package:zephyr/page/comic_list/view/plugin_comic_grid_sliver.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
@@ -73,16 +74,16 @@ class SearchResultPage extends StatelessWidget implements AutoRouteWrapper {
   }
 }
 
-class _SearchResultPage extends StatefulWidget {
+class _SearchResultPage extends ConsumerStatefulWidget {
   final SearchEvent searchEvent;
 
   const _SearchResultPage({required this.searchEvent});
 
   @override
-  State<_SearchResultPage> createState() => _SearchResultPageState();
+  ConsumerState<_SearchResultPage> createState() => _SearchResultPageState();
 }
 
-class _SearchResultPageState extends State<_SearchResultPage>
+class _SearchResultPageState extends ConsumerState<_SearchResultPage>
     with SingleTickerProviderStateMixin, AutoRouteAwareStateMixin {
   late SearchEvent searchEvent;
   final _scrollController = CalmScrollController();
@@ -137,13 +138,13 @@ class _SearchResultPageState extends State<_SearchResultPage>
       final keyword = widget.searchEvent.searchStates.searchKeyword.trim();
       if (keyword.isEmpty) return;
       final historyItem = _buildHistoryItem(widget.searchEvent);
-      final settingCubit = context.read<GlobalSettingCubit>();
-      final history = settingCubit.state.searchHistory.toList();
+      final settingNotifier = ref.read(globalSettingNotifierProvider.notifier);
+      final history = settingNotifier.currentState.searchHistory.toList();
       history
         ..remove(historyItem)
         ..insert(0, historyItem);
       await Future.delayed(const Duration(milliseconds: 200));
-      settingCubit.updateState(
+      settingNotifier.updateState(
         (current) =>
             current.copyWith(searchHistory: history.take(300).toList()),
       );
@@ -172,7 +173,7 @@ class _SearchResultPageState extends State<_SearchResultPage>
   Widget build(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
-    final settingState = context.watch<GlobalSettingCubit>().state;
+    final settingState = ref.watch(globalSettingNotifierProvider);
     final showSearchBookmark = settingState.showSearchBookmark;
     // 开关可能在书签选点期间经设置同步关闭：立即退出选点态。
     if (!showSearchBookmark && _bookmarkPickMode) {
@@ -207,108 +208,97 @@ class _SearchResultPageState extends State<_SearchResultPage>
                 radius: 18,
                 // 订阅入口要跟着 SearchSubscriptionCubit 热切换（订阅 / 取消订阅、
                 // 拉详情时的加载态），所以整颗 SpeedDial 一起重建。
-                child:
-                    BlocBuilder<
-                      SearchSubscriptionCubit,
-                      SearchSubscriptionState
-                    >(
-                      builder: (context, subscriptionState) => SpeedDial(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
-                          side: BorderSide(color: c.borderStrong),
-                        ),
-                        buttonSize: const Size(56, 56),
-                        childrenButtonSize: const Size(56, 56),
-                        elevation: 3,
-                        backgroundColor: c.surface,
-                        foregroundColor: c.accent,
-                        icon: Icons.menu_rounded,
-                        activeIcon: Icons.close_rounded,
-                        useRotationAnimation: true,
-                        animationDuration: const Duration(milliseconds: 300),
-                        spacing: 12,
-                        spaceBetweenChildren: 8,
-                        children: [
-                          SpeedDialChild(
-                            child: const Icon(Icons.vertical_align_top_rounded),
-                            label: t.searchResult.returnToTop,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            backgroundColor: c.surface,
-                            foregroundColor: c.text,
-                            labelBackgroundColor: c.surface,
-                            labelStyle: TextStyle(
-                              fontSize: m.label,
-                              color: c.text,
-                            ),
-                            onTap: () {
-                              _scrollController.animateTo(
-                                0,
-                                duration: const Duration(milliseconds: 500),
-                                curve: Curves.easeInOut,
-                              );
-                            },
-                          ),
-                          SpeedDialChild(
-                            child: const Icon(Icons.shortcut_rounded),
-                            label: t.searchResult.jumpToPage,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            backgroundColor: c.surface,
-                            foregroundColor: c.text,
-                            labelBackgroundColor: c.surface,
-                            labelStyle: TextStyle(
-                              fontSize: m.label,
-                              color: c.text,
-                            ),
-                            onTap: () async {
-                              final int? targetPage =
-                                  await showNumberInputDialog(
-                                    context: context,
-                                    title: t.searchResult.jump,
-                                    initialValue: searchEvent.page,
-                                  );
-
-                              if (targetPage != null && context.mounted) {
-                                context.read<SearchBloc>().add(
-                                  searchEvent.copyWith(
-                                    page: targetPage,
-                                    status: SearchStatus.initial,
-                                  ),
-                                );
-                              }
-                            },
-                          ),
-                          // 搜索订阅：单个图源的结果页才有意义（聚合页没有唯一 source）。
-                          if (settingState.showSearchSubscription)
-                            _buildSubscriptionSpeedDialChild(
-                              context,
-                              subscriptionState,
-                              c,
-                              m,
-                            ),
-                          // 无需插件声明，全插件可用。
-                          if (showSearchBookmark)
-                            SpeedDialChild(
-                              child: const Icon(Icons.bookmark_add_outlined),
-                              label: t.searchResult.bookmarkAdd,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              backgroundColor: c.surface,
-                              foregroundColor: c.accent,
-                              labelBackgroundColor: c.surface,
-                              labelStyle: TextStyle(
-                                fontSize: m.label,
-                                color: c.text,
-                              ),
-                              onTap: _startBookmarkPick,
-                            ),
-                        ],
-                      ),
+                child: Consumer(
+                  builder: (context, ref, _) => SpeedDial(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(color: c.borderStrong),
                     ),
+                    buttonSize: const Size(56, 56),
+                    childrenButtonSize: const Size(56, 56),
+                    elevation: 3,
+                    backgroundColor: c.surface,
+                    foregroundColor: c.accent,
+                    icon: Icons.menu_rounded,
+                    activeIcon: Icons.close_rounded,
+                    useRotationAnimation: true,
+                    animationDuration: const Duration(milliseconds: 300),
+                    spacing: 12,
+                    spaceBetweenChildren: 8,
+                    children: [
+                      SpeedDialChild(
+                        child: const Icon(Icons.vertical_align_top_rounded),
+                        label: t.searchResult.returnToTop,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        backgroundColor: c.surface,
+                        foregroundColor: c.text,
+                        labelBackgroundColor: c.surface,
+                        labelStyle: TextStyle(fontSize: m.label, color: c.text),
+                        onTap: () {
+                          _scrollController.animateTo(
+                            0,
+                            duration: const Duration(milliseconds: 500),
+                            curve: Curves.easeInOut,
+                          );
+                        },
+                      ),
+                      SpeedDialChild(
+                        child: const Icon(Icons.shortcut_rounded),
+                        label: t.searchResult.jumpToPage,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        backgroundColor: c.surface,
+                        foregroundColor: c.text,
+                        labelBackgroundColor: c.surface,
+                        labelStyle: TextStyle(fontSize: m.label, color: c.text),
+                        onTap: () async {
+                          final int? targetPage = await showNumberInputDialog(
+                            context: context,
+                            title: t.searchResult.jump,
+                            initialValue: searchEvent.page,
+                          );
+
+                          if (targetPage != null && context.mounted) {
+                            context.read<SearchBloc>().add(
+                              searchEvent.copyWith(
+                                page: targetPage,
+                                status: SearchStatus.initial,
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                      // 搜索订阅：单个图源的结果页才有意义（聚合页没有唯一 source）。
+                      if (settingState.showSearchSubscription)
+                        _buildSubscriptionSpeedDialChild(
+                          context,
+                          ref.watch(searchSubscriptionNotifierProvider),
+                          c,
+                          m,
+                        ),
+                      // 无需插件声明，全插件可用。
+                      if (showSearchBookmark)
+                        SpeedDialChild(
+                          child: const Icon(Icons.bookmark_add_outlined),
+                          label: t.searchResult.bookmarkAdd,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          backgroundColor: c.surface,
+                          foregroundColor: c.accent,
+                          labelBackgroundColor: c.surface,
+                          labelStyle: TextStyle(
+                            fontSize: m.label,
+                            color: c.text,
+                          ),
+                          onTap: _startBookmarkPick,
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
     );
@@ -410,11 +400,11 @@ class _SearchResultPageState extends State<_SearchResultPage>
               setState(() => _pickedComicId = entry.id);
             }
           : null,
-      detailed: context
-          .watch<GlobalSettingCubit>()
-          .state
-          .bookshelfSetting
-          .detailLayout,
+      detailed: ref.watch(
+        globalSettingNotifierProvider.select(
+          (state) => state.bookshelfSetting.detailLayout,
+        ),
+      ),
     );
   }
 
@@ -447,7 +437,7 @@ class _SearchResultPageState extends State<_SearchResultPage>
   }
 
   void _startBookmarkPick() {
-    if (!context.read<GlobalSettingCubit>().state.showSearchBookmark) {
+    if (!ref.read(globalSettingNotifierProvider).showSearchBookmark) {
       return;
     }
     setState(() {
@@ -508,9 +498,8 @@ class _SearchResultPageState extends State<_SearchResultPage>
   }
 
   void _revealAt(int localIndex, int pageItemCount, String anchorId) {
-    final detailed = context
-        .read<GlobalSettingCubit>()
-        .state
+    final detailed = ref
+        .read(globalSettingNotifierProvider)
         .bookshelfSetting
         .detailLayout;
     if (detailed) {
@@ -526,9 +515,8 @@ class _SearchResultPageState extends State<_SearchResultPage>
     if (!mounted) return;
     final bookmark = _probeBookmark;
     if (bookmark == null) return;
-    final maxForward = context
-        .read<GlobalSettingCubit>()
-        .state
+    final maxForward = ref
+        .read(globalSettingNotifierProvider)
         .searchBookmarkProbePages
         .clamp(0, 10);
     final extern = Map<String, dynamic>.from(
@@ -814,10 +802,12 @@ class _SearchResultPageState extends State<_SearchResultPage>
       showWarningToast(t.searchSubscription.subscribeNoSource);
       return;
     }
-    final subscriptionCubit = context.read<SearchSubscriptionCubit>();
-    final existing = subscriptionCubit.subscriptionFor(current.uniqueKey);
+    final subscriptionNotifier = ref.read(
+      searchSubscriptionNotifierProvider.notifier,
+    );
+    final existing = subscriptionNotifier.subscriptionFor(current.uniqueKey);
     if (existing != null) {
-      await subscriptionCubit.removeSubscription(existing);
+      await subscriptionNotifier.removeSubscription(existing);
       if (mounted) showSuccessToast(t.searchSubscription.deleted);
       return;
     }
@@ -836,7 +826,7 @@ class _SearchResultPageState extends State<_SearchResultPage>
       return;
     }
 
-    final confirmed = await confirmSearchSubscriptionReminder(context);
+    final confirmed = await confirmSearchSubscriptionReminder(context, ref);
     if (!confirmed || !mounted) return;
 
     setState(() => _subscribingToSearch = true);
@@ -854,7 +844,7 @@ class _SearchResultPageState extends State<_SearchResultPage>
     if (!mounted) return;
 
     try {
-      await subscriptionCubit.addOrUpdate(
+      await subscriptionNotifier.addOrUpdate(
         source: current.source,
         keyword: current.keyword,
         extern: current.extern,
@@ -940,8 +930,10 @@ class _SearchResultPageState extends State<_SearchResultPage>
     final current = _subscriptionContext();
     if (current == null) return;
     if (_syncedSubscriptionKey == current.uniqueKey) return;
-    final subscriptionCubit = context.read<SearchSubscriptionCubit>();
-    if (subscriptionCubit.subscriptionFor(current.uniqueKey) == null) return;
+    final subscriptionNotifier = ref.read(
+      searchSubscriptionNotifierProvider.notifier,
+    );
+    if (subscriptionNotifier.subscriptionFor(current.uniqueKey) == null) return;
 
     UnifiedComicListItem? first;
     for (final item in state.comics) {
@@ -956,7 +948,7 @@ class _SearchResultPageState extends State<_SearchResultPage>
     final firstComic = first;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       try {
-        await subscriptionCubit.syncSubscriptionFromSearchPage(
+        await subscriptionNotifier.syncSubscriptionFromSearchPage(
           source: current.source,
           keyword: current.keyword,
           inputExtern: current.extern,

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
@@ -31,7 +31,7 @@ class FontProfileController extends ChangeNotifier {
 
   Future<void> init() async {
     final storedPaths =
-        (await LocalPreferenceCubit.ensureLoaded()).state.font.profilePaths;
+        (await LocalPreferenceStore.ensureLoaded()).state.font.profilePaths;
     final nextPaths = <int, String>{};
     final nextFamilies = <int, String>{};
     for (final entry in storedPaths.entries) {
@@ -64,7 +64,7 @@ class FontProfileController extends ChangeNotifier {
     if (normalizedPath.isEmpty) {
       nextPaths.remove(weight);
       nextFamilies.remove(weight);
-      await LocalPreferenceCubit.instance.setFontProfilePath(weight, null);
+      await LocalPreferenceStore.instance.setFontProfilePath(weight, null);
       await _deleteIfManaged(previousPath);
       _paths = nextPaths;
       _families = nextFamilies;
@@ -81,7 +81,7 @@ class FontProfileController extends ChangeNotifier {
 
     nextPaths[weight] = storedPath;
     nextFamilies[weight] = family;
-    await LocalPreferenceCubit.instance.setFontProfilePath(weight, storedPath);
+    await LocalPreferenceStore.instance.setFontProfilePath(weight, storedPath);
     if (previousPath != null && previousPath != storedPath) {
       await _deleteIfManaged(previousPath);
     }
@@ -93,7 +93,7 @@ class FontProfileController extends ChangeNotifier {
 
   Future<void> clearAll() async {
     final managedPaths = _paths.values.toList(growable: false);
-    await LocalPreferenceCubit.instance.clearFontProfiles();
+    await LocalPreferenceStore.instance.clearFontProfiles();
     _paths = {};
     _families = {};
     for (final path in managedPaths) {

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
-part of 'local_preference_cubit.dart';
+part of 'local_preference_provider.dart';
 
 // **************************************************************************
 // JsonSerializableGenerator
@@ -253,3 +253,67 @@ Map<String, dynamic> _$LocalPreferenceStateToJson(
   'sync': instance.sync.toJson(),
   'searchSubscription': instance.searchSubscription.toJson(),
 };
+
+// **************************************************************************
+// RiverpodGenerator
+// **************************************************************************
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint, type=warning
+/// 本机偏好的 Riverpod Notifier，同步镜像 [LocalPreferenceStore] 状态。
+
+@ProviderFor(LocalPreference)
+final localPreferenceProvider = LocalPreferenceProvider._();
+
+/// 本机偏好的 Riverpod Notifier，同步镜像 [LocalPreferenceStore] 状态。
+final class LocalPreferenceProvider
+    extends $NotifierProvider<LocalPreference, LocalPreferenceState> {
+  /// 本机偏好的 Riverpod Notifier，同步镜像 [LocalPreferenceStore] 状态。
+  LocalPreferenceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'localPreferenceProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$localPreferenceHash();
+
+  @$internal
+  @override
+  LocalPreference create() => LocalPreference();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LocalPreferenceState value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LocalPreferenceState>(value),
+    );
+  }
+}
+
+String _$localPreferenceHash() => r'47d0038ff7022c6e8c60c7cb4c4dadf09590e730';
+
+/// 本机偏好的 Riverpod Notifier，同步镜像 [LocalPreferenceStore] 状态。
+
+abstract class _$LocalPreference extends $Notifier<LocalPreferenceState> {
+  LocalPreferenceState build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<LocalPreferenceState, LocalPreferenceState>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<LocalPreferenceState, LocalPreferenceState>,
+              LocalPreferenceState,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

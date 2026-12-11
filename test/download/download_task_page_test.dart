@@ -1,14 +1,15 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/donwload_task/view/download_task.dart';
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/ui/ui.dart';
 
+import '../support/global_setting_test_helper.dart';
 import '../test_helper.dart';
 
 DownloadTask _task({
@@ -93,12 +94,14 @@ void main() {
     });
 
     await tester.pumpWidget(
-      MaterialApp(
-        theme: CalmTheme.build(
-          brightness: Brightness.light,
-          layoutMode: CalmLayoutMode.phone,
+      ProviderScope(
+        child: MaterialApp(
+          theme: CalmTheme.build(
+            brightness: Brightness.light,
+            layoutMode: CalmLayoutMode.phone,
+          ),
+          home: const DownloadTaskPage(),
         ),
-        home: const DownloadTaskPage(),
       ),
     );
     await tester.pump();
@@ -135,10 +138,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    late GlobalSettingCubit settingCubit;
+    late GlobalSettingStore settings;
     await tester.runAsync(() async {
       await TestDatabaseHelper.setUpTestDatabase();
-      settingCubit = GlobalSettingCubit();
+      settings = resetGlobalSettingForTest();
       await database.downloadTasks.putMany([
         _task(
           id: 1,
@@ -153,11 +156,8 @@ void main() {
         ),
       ]);
     });
-    addTearDown(() => settingCubit.close());
-
     await tester.pumpWidget(
-      BlocProvider<GlobalSettingCubit>.value(
-        value: settingCubit,
+      ProviderScope(
         child: MaterialApp(
           theme: CalmTheme.build(
             brightness: Brightness.light,
@@ -174,13 +174,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('已完成漫画'), findsOneWidget);
     expect(find.text(t.settings.keepDownloadHistory), findsOneWidget);
-    expect(settingCubit.state.keepDownloadHistory, isTrue);
+    expect(settings.state.keepDownloadHistory, isTrue);
 
     // 关闭「保留下载历史」开关后，设置变为 false 且自动清空已完成记录。
     await tester.tap(find.byType(CalmSwitch));
     await _flushDbAndUi(tester);
 
-    expect(settingCubit.state.keepDownloadHistory, isFalse);
+    expect(settings.state.keepDownloadHistory, isFalse);
     expect(
       await tester.runAsync(() => database.downloadTasks.listCompleted()),
       isEmpty,

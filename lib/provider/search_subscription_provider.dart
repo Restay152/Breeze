@@ -1,5 +1,6 @@
-import 'package:bloc/bloc.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/model/comic_info_meta.dart';
 import 'package:zephyr/object_box/model.dart';
@@ -10,59 +11,83 @@ import 'package:zephyr/widgets/comic_entry/models/models.dart';
 
 export 'package:zephyr/page/comic_follow/cubit/search_subscription_state.dart';
 
+part 'search_subscription_provider.g.dart';
+
+/// 巡检发现更新后的通知入口。生产是本地通知 + 应用内提示，单测换成记录器。
+typedef SearchSubscriptionUpdateCallback = Future<void> Function(
+  int updateCount,
+);
+
+/// 搜索订阅巡检用的网关注入点（列表页 / 章节数 / 插件可用性）。
+@Riverpod(keepAlive: true)
+SearchSubscriptionGateway searchSubscriptionGateway(Ref ref) =>
+    SearchSubscriptionService.gateway;
+
+/// 巡检更新通知的注入点。
+@Riverpod(keepAlive: true)
+SearchSubscriptionUpdateCallback searchSubscriptionUpdateCallback(Ref ref) =>
+    SearchSubscriptionService.instance.notifyUpdate;
+
+/// 构造期是否自动从数据库加载。单测里关掉，避免与用例里显式的
+/// `loadFromDatabase()` 竞争。
+@Riverpod(keepAlive: true)
+bool searchSubscriptionLoadOnCreate(Ref ref) => true;
+
 /// 搜索订阅：把一次搜索存成可重复巡检的条目。
 ///
 /// 只拉第 1 页（已过屏蔽词）判断「第一本换人 / 章节数变多」，红点一直保留到
 /// 用户进结果页看到第一页，或手动「全部标为已读」为止。
-class SearchSubscriptionCubit extends Cubit<SearchSubscriptionState> {
-  SearchSubscriptionCubit({
-    SearchSubscriptionGateway? gateway,
-    Future<void> Function(int updateCount)? notify,
-    // 单测里关掉构造期自动加载，避免它与用例里显式的 loadFromDatabase 竞争。
-    bool loadOnCreate = true,
-  }) : _gateway = gateway ?? SearchSubscriptionService.gateway,
-       _notify = notify ?? SearchSubscriptionService.instance.notifyUpdate,
-       super(const SearchSubscriptionState()) {
-    if (loadOnCreate) loadFromDatabase();
+///
+/// 显式指定 provider 名：riverpod_generator 会把类名里的 `Notifier` 后缀
+/// 剥掉，不写 `name` 生成的是 `searchSubscriptionProvider`。
+@Riverpod(keepAlive: true, name: 'searchSubscriptionNotifierProvider')
+class SearchSubscriptionNotifier extends _$SearchSubscriptionNotifier {
+  @override
+  SearchSubscriptionState build() {
+    // 构造期不直接改 state：先返回初始状态，加载放到微任务里触发。
+    if (ref.watch(searchSubscriptionLoadOnCreateProvider)) {
+      unawaited(Future.microtask(loadFromDatabase));
+    }
+    return const SearchSubscriptionState();
   }
 
-  final SearchSubscriptionGateway _gateway;
-  final Future<void> Function(int updateCount) _notify;
+  SearchSubscriptionGateway get _gateway =>
+      ref.read(searchSubscriptionGatewayProvider);
+
+  Future<void> Function(int updateCount) get _notify =>
+      ref.read(searchSubscriptionUpdateCallbackProvider);
 
   /// 从数据库加载到全局内存状态。
   Future<void> loadFromDatabase() async {
-    emit(state.copyWith(status: SearchSubscriptionStatus.loading));
+    if (!ref.mounted) return;
+    state = state.copyWith(status: SearchSubscriptionStatus.loading);
     try {
       final items = await SearchSubscriptionService.instance.listActive();
-      if (isClosed) return;
-      emit(
-        state.copyWith(
-          status: SearchSubscriptionStatus.success,
-          items: items,
-          result: '',
-          revision: state.revision + 1,
-        ),
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        status: SearchSubscriptionStatus.success,
+        items: items,
+        result: '',
+        revision: state.revision + 1,
       );
     } catch (e, s) {
       logger.e('加载搜索订阅失败', error: e, stackTrace: s);
-      if (isClosed) return;
-      emit(
-        state.copyWith(
-          status: SearchSubscriptionStatus.failure,
-          result: e.toString(),
-        ),
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        status: SearchSubscriptionStatus.failure,
+        result: e.toString(),
       );
     }
   }
 
   void setFilter(SearchSubscriptionFilter filter) {
-    if (isClosed) return;
-    emit(state.copyWith(filter: filter));
+    if (!ref.mounted) return;
+    state = state.copyWith(filter: filter);
   }
 
   void setSort(SearchSubscriptionSort sort) {
-    if (isClosed) return;
-    emit(state.copyWith(sort: sort));
+    if (!ref.mounted) return;
+    state = state.copyWith(sort: sort);
   }
 
   /// 当前搜索是否已订阅（按干净输入算出的 [uniqueKey]）。
@@ -150,8 +175,8 @@ class SearchSubscriptionCubit extends Cubit<SearchSubscriptionState> {
       await SearchSubscriptionService.instance.putSubscription(marked);
       newItems.add(marked);
     }
-    if (!changed || isClosed) return;
-    emit(state.copyWith(items: newItems, revision: state.revision + 1));
+    if (!changed || !ref.mounted) return;
+    state = state.copyWith(items: newItems, revision: state.revision + 1);
   }
 
   /// 巡检全部订阅，返回本轮新出现更新的条数（已经红着的不重复计数）。
@@ -159,7 +184,7 @@ class SearchSubscriptionCubit extends Cubit<SearchSubscriptionState> {
     if (state.isCheckingUpdates) {
       return 0;
     }
-    emit(state.copyWith(isCheckingUpdates: true));
+    state = state.copyWith(isCheckingUpdates: true);
 
     var updateCount = 0;
     final subscriptions = state.items.where((item) => !item.deleted).toList();
@@ -170,8 +195,8 @@ class SearchSubscriptionCubit extends Cubit<SearchSubscriptionState> {
       }
     }
 
-    if (isClosed) return updateCount;
-    emit(state.copyWith(isCheckingUpdates: false));
+    if (!ref.mounted) return updateCount;
+    state = state.copyWith(isCheckingUpdates: false);
 
     if (updateCount > 0) {
       try {
@@ -298,7 +323,7 @@ class SearchSubscriptionCubit extends Cubit<SearchSubscriptionState> {
 
   /// 内存状态里按 uniqueKey 覆盖或插入一条（只影响未删除项）。
   void _replaceInState(SearchSubscription subscription) {
-    if (isClosed) return;
+    if (!ref.mounted) return;
     final newItems = List<SearchSubscription>.from(state.items);
     final index = newItems.indexWhere(
       (item) => item.uniqueKey == subscription.uniqueKey,
@@ -308,16 +333,10 @@ class SearchSubscriptionCubit extends Cubit<SearchSubscriptionState> {
     } else {
       newItems.add(subscription);
     }
-    emit(
-      state.copyWith(
-        status: SearchSubscriptionStatus.success,
-        items: newItems,
-        revision: state.revision + 1,
-      ),
+    state = state.copyWith(
+      status: SearchSubscriptionStatus.success,
+      items: newItems,
+      revision: state.revision + 1,
     );
   }
-
-  /// 单元测试专用：直接注入内存状态，跳过数据库加载。
-  @visibleForTesting
-  void emitForTest(SearchSubscriptionState next) => emit(next);
 }

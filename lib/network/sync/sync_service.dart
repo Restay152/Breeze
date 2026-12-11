@@ -3,12 +3,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/global/setting_updated_at.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/database/database.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 
 import 'package:zephyr/network/sync/comic_sync_core.dart';
@@ -59,9 +60,9 @@ ComicSyncRemoteAdapter? createSyncAdapter(GlobalSettingState state) {
 
 Future<void> autoSync(
   GlobalSettingState state, {
-  GlobalSettingCubit? globalSettingCubit,
-  ComicFollowCubit? comicFollowCubit,
-  SearchSubscriptionCubit? searchSubscriptionCubit,
+  GlobalSettingStore? globalSettingStore,
+  ComicFollowNotifier? comicFollowNotifier,
+  SearchSubscriptionNotifier? searchSubscriptionNotifier,
 }) async {
   final adapter = createSyncAdapter(state);
   if (adapter == null) {
@@ -71,8 +72,8 @@ Future<void> autoSync(
   await runComicSync(adapter, passphrase: state.syncSetting.encryptionKey);
 
   // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
-  await comicFollowCubit?.loadFromDatabase();
-  await searchSubscriptionCubit?.loadFromDatabase();
+  await comicFollowNotifier?.loadFromDatabase();
+  await searchSubscriptionNotifier?.loadFromDatabase();
 
   if (!state.syncSetting.syncSettings && !state.syncSetting.syncPlugins) {
     logger.d('设置同步和插件同步均未启用，跳过配置同步');
@@ -81,7 +82,7 @@ Future<void> autoSync(
 
   await _syncSettings(
     adapter,
-    globalSettingCubit: globalSettingCubit,
+    globalSettingStore: globalSettingStore,
     currentGlobalSetting: state,
   );
 }
@@ -91,9 +92,9 @@ Future<void> autoSync(
 /// 包含漫画数据，以及开关已启用的设置 / 插件配置。
 Future<void> manualUploadToCloud({
   required GlobalSettingState state,
-  GlobalSettingCubit? globalSettingCubit,
-  ComicFollowCubit? comicFollowCubit,
-  SearchSubscriptionCubit? searchSubscriptionCubit,
+  GlobalSettingStore? globalSettingStore,
+  ComicFollowNotifier? comicFollowNotifier,
+  SearchSubscriptionNotifier? searchSubscriptionNotifier,
   bool forceOverwrite = false,
 }) async {
   final adapter = createSyncAdapter(state);
@@ -117,15 +118,15 @@ Future<void> manualUploadToCloud({
   if (state.syncSetting.syncSettings || state.syncSetting.syncPlugins) {
     await _syncSettings(
       adapter,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
       currentGlobalSetting: state,
       overwriteRemote: forceOverwrite,
     );
   }
 
   // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
-  await comicFollowCubit?.loadFromDatabase();
-  await searchSubscriptionCubit?.loadFromDatabase();
+  await comicFollowNotifier?.loadFromDatabase();
+  await searchSubscriptionNotifier?.loadFromDatabase();
 }
 
 /// 手动下载：漫画数据合并到本机；设置/插件按逐项同步逻辑应用较新值。
@@ -133,9 +134,9 @@ Future<void> manualUploadToCloud({
 /// 包含漫画数据，以及开关已启用的设置 / 插件配置。
 Future<void> manualDownloadFromCloud({
   required GlobalSettingState state,
-  GlobalSettingCubit? globalSettingCubit,
-  ComicFollowCubit? comicFollowCubit,
-  SearchSubscriptionCubit? searchSubscriptionCubit,
+  GlobalSettingStore? globalSettingStore,
+  ComicFollowNotifier? comicFollowNotifier,
+  SearchSubscriptionNotifier? searchSubscriptionNotifier,
 }) async {
   final adapter = createSyncAdapter(state);
   if (adapter == null) {
@@ -146,7 +147,7 @@ Future<void> manualDownloadFromCloud({
   if (state.syncSetting.syncSettings || state.syncSetting.syncPlugins) {
     await _syncSettings(
       adapter,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
       currentGlobalSetting: state,
       uploadMerged: false,
       cleanupRemote: false,
@@ -154,8 +155,8 @@ Future<void> manualDownloadFromCloud({
   }
 
   // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
-  await comicFollowCubit?.loadFromDatabase();
-  await searchSubscriptionCubit?.loadFromDatabase();
+  await comicFollowNotifier?.loadFromDatabase();
+  await searchSubscriptionNotifier?.loadFromDatabase();
 }
 
 /// 只验证云端设置文件能否用当前密钥解密，不合并、不上传。
@@ -192,12 +193,12 @@ Future<void> _verifyRemoteSettingsDecryptable(
 Future<void> _syncSettings(
   ComicSyncRemoteAdapter adapter, {
   required GlobalSettingState currentGlobalSetting,
-  GlobalSettingCubit? globalSettingCubit,
+  GlobalSettingStore? globalSettingStore,
   bool uploadMerged = true,
   bool cleanupRemote = true,
   bool overwriteRemote = false,
 }) async {
-  final localGlobal = globalSettingCubit?.state ?? currentGlobalSetting;
+  final localGlobal = globalSettingStore?.state ?? currentGlobalSetting;
   final passphrase = localGlobal.syncSetting.encryptionKey;
   final localSnapshot = await _buildLocalSettingsSnapshot(localGlobal);
   final localPayload = _buildSettingsPayload(localGlobal, localSnapshot);
@@ -218,7 +219,7 @@ Future<void> _syncSettings(
     await _updateLocalSettingsSyncTime(
       localGlobal,
       syncTime: localSnapshot.syncTime,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
     if (cleanupRemote) {
       await _cleanupRemoteSettingsFiles(adapter);
@@ -256,7 +257,7 @@ Future<void> _syncSettings(
     await _updateLocalSettingsSyncTime(
       localGlobal,
       syncTime: localSnapshot.syncTime,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
     return;
   }
@@ -282,7 +283,7 @@ Future<void> _syncSettings(
     await _updateLocalSettingsSyncTime(
       localGlobal,
       syncTime: localSnapshot.syncTime,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
     if (cleanupRemote) {
       await _cleanupRemoteSettingsFiles(adapter);
@@ -311,13 +312,13 @@ Future<void> _syncSettings(
     logger.d('[sync][settings] decision=apply_remote_blocks');
     await _applyMergedGlobalState(
       mergeResult.mergedState,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
   } else {
     await _updateLocalSettingsSyncTime(
       localGlobal,
       syncTime: mergeResult.syncTime,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
   }
 
@@ -954,10 +955,10 @@ GlobalSettingState _applySettingItemsToState(
 
 Future<void> _applyMergedGlobalState(
   GlobalSettingState value, {
-  required GlobalSettingCubit? globalSettingCubit,
+  required GlobalSettingStore? globalSettingStore,
 }) async {
-  if (globalSettingCubit != null) {
-    globalSettingCubit.applySyncedState(value);
+  if (globalSettingStore != null) {
+    globalSettingStore.applySyncedState(value);
     return;
   }
 
@@ -1169,7 +1170,7 @@ Future<PluginBlockApplyResult> applyPluginBlockDataInWorker(
 
 Future<Map<String, _LocalSettingsBlockMeta>>
 _loadLocalSettingsBlockMeta() async {
-  final raw = (await LocalPreferenceCubit.ensureLoaded())
+  final raw = (await LocalPreferenceStore.ensureLoaded())
       .state
       .sync
       .settingsBlockMetaJson;
@@ -1195,7 +1196,7 @@ Future<void> _persistLocalSettingsBlockMeta(
   final payload = {
     for (final entry in nextMeta.entries) entry.key: entry.value.toJson(),
   };
-  await LocalPreferenceCubit.instance.setSyncSettingsBlockMetaJson(
+  await LocalPreferenceStore.instance.setSyncSettingsBlockMetaJson(
     jsonEncode(payload),
   );
 }
@@ -1203,13 +1204,13 @@ Future<void> _persistLocalSettingsBlockMeta(
 Future<void> _updateLocalSettingsSyncTime(
   GlobalSettingState localGlobal, {
   required int syncTime,
-  required GlobalSettingCubit? globalSettingCubit,
+  required GlobalSettingStore? globalSettingStore,
 }) async {
   final merged = localGlobal.copyWith(
     syncSetting: localGlobal.syncSetting.copyWith(settingsSyncTime: syncTime),
   );
-  if (globalSettingCubit != null) {
-    globalSettingCubit.applySyncedState(merged);
+  if (globalSettingStore != null) {
+    globalSettingStore.applySyncedState(merged);
   } else {
     final user = await database.userSettings.getOrCreate();
     user.globalSetting = merged;

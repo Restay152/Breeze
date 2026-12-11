@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:auto_route/annotations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Page;
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/search/widget/searchable_list_scaffold.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/page/donwload_task/bloc/dowload_task_bloc.dart';
 import 'package:zephyr/page/donwload_task/models/download_task_group.dart';
 import 'package:zephyr/service/download/download_queue_manager.dart';
@@ -52,14 +53,14 @@ bool _isCancelled(DownloadTask task) {
   return payload?.phaseCode == 'cancelled';
 }
 
-class _DownloadTaskView extends StatefulWidget {
+class _DownloadTaskView extends ConsumerStatefulWidget {
   const _DownloadTaskView();
 
   @override
-  State<_DownloadTaskView> createState() => _DownloadTaskViewState();
+  ConsumerState<_DownloadTaskView> createState() => _DownloadTaskViewState();
 }
 
-class _DownloadTaskViewState extends State<_DownloadTaskView> {
+class _DownloadTaskViewState extends ConsumerState<_DownloadTaskView> {
   _TaskSort _queueSort = _TaskSort.oldest;
   _TaskSort _historySort = _TaskSort.newest;
   int _tab = 0;
@@ -131,27 +132,15 @@ class _DownloadTaskViewState extends State<_DownloadTaskView> {
     }
   }
 
-  GlobalSettingCubit? _maybeSettingCubit(BuildContext context) {
-    try {
-      return context.read<GlobalSettingCubit>();
-    } on ProviderNotFoundException {
-      return null;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final settingCubit = _maybeSettingCubit(context);
-    if (settingCubit == null) {
-      return _buildScaffold(
-        context,
-        keepDownloadHistory: globalSetting.keepDownloadHistory,
-      );
-    }
-    return BlocSelector<GlobalSettingCubit, GlobalSettingState, bool>(
-      selector: (state) => state.keepDownloadHistory,
-      builder: (context, keepDownloadHistory) =>
-          _buildScaffold(context, keepDownloadHistory: keepDownloadHistory),
+    return _buildScaffold(
+      context,
+      keepDownloadHistory: ref.watch(
+        globalSettingNotifierProvider.select(
+          (state) => state.keepDownloadHistory,
+        ),
+      ),
     );
   }
 
@@ -347,13 +336,13 @@ class _CompletedTabState extends State<_CompletedTab>
 }
 
 /// 「保留下载历史」快捷开关条，与设置页共享同一项配置。
-class _KeepHistoryToggleBar extends StatelessWidget {
+class _KeepHistoryToggleBar extends ConsumerWidget {
   const _KeepHistoryToggleBar({required this.enabled});
 
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.calm;
     final m = context.calmMetrics;
     return Padding(
@@ -388,13 +377,11 @@ class _KeepHistoryToggleBar extends StatelessWidget {
             CalmSwitch(
               value: enabled,
               onChanged: (value) {
-                try {
-                  context.read<GlobalSettingCubit>().updateState(
-                    (current) => current.copyWith(keepDownloadHistory: value),
-                  );
-                } on ProviderNotFoundException {
-                  // 脱离全局 Provider 树（如独立组件测试）时忽略设置写入。
-                }
+                ref
+                    .read(globalSettingNotifierProvider.notifier)
+                    .updateState(
+                      (current) => current.copyWith(keepDownloadHistory: value),
+                    );
                 if (!value) {
                   unawaited(
                     DownloadQueueManager.instance.clearCompletedTasks(),

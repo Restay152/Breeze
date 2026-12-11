@@ -1,4 +1,4 @@
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/page/setting/real_sr/service/android_ncnn_model_config.dart';
 import 'package:zephyr/util/coreml/coreml_model_config.dart';
@@ -12,7 +12,7 @@ bool get _isDesktop =>
 /// RealSR / Real-CUGAN 超分设置
 ///
 /// 这些配置不进入 ObjectBox 的 [GlobalSettingState]，也不进 SQLite：
-/// 它们是「本机能力开关」，真正的存储在 [LocalPreferenceCubit]，
+/// 它们是「本机能力开关」，真正的存储在 [LocalPreferenceStore]，
 /// 这里只做类型转换与平台相关的默认值 / 上限处理。
 class RealSrSettings {
   RealSrSettings._();
@@ -32,13 +32,13 @@ class RealSrSettings {
   }
 
   static Future<LocalPreferenceState> _state() async =>
-      (await LocalPreferenceCubit.ensureLoaded()).state;
+      (await LocalPreferenceStore.ensureLoaded()).state;
 
   static Future<bool> loadAutoUpscale() async =>
       (await _state()).realSr.autoUpscale;
 
   static Future<void> saveAutoUpscale(bool value) =>
-      LocalPreferenceCubit.instance.setRealSrAutoUpscale(value);
+      LocalPreferenceStore.instance.setRealSrAutoUpscale(value);
 
   static Future<RealSrResolutionThreshold> loadResolutionThreshold() async {
     final value = (await _state()).realSr.resolutionThreshold;
@@ -56,24 +56,24 @@ class RealSrSettings {
 
   static Future<void> saveResolutionThreshold(
     RealSrResolutionThreshold value,
-  ) => LocalPreferenceCubit.instance.setRealSrResolutionThreshold(value);
+  ) => LocalPreferenceStore.instance.setRealSrResolutionThreshold(value);
 
   static Future<int> loadConcurrency() async =>
       (await _state()).realSr.concurrencyOrNull ?? defaultConcurrency;
 
   static Future<void> saveConcurrency(int value) =>
-      LocalPreferenceCubit.instance.setRealSrConcurrency(value);
+      LocalPreferenceStore.instance.setRealSrConcurrency(value);
 
   static Future<int> loadTileSize() async => (await _state()).realSr.tileSize;
 
   static Future<void> saveTileSize(int value) =>
-      LocalPreferenceCubit.instance.setRealSrTileSize(value);
+      LocalPreferenceStore.instance.setRealSrTileSize(value);
 
   static Future<RealSrNoiseLevel> loadNoiseLevel() async =>
       (await _state()).realSr.noiseLevel;
 
   static Future<void> saveNoiseLevel(RealSrNoiseLevel value) =>
-      LocalPreferenceCubit.instance.setRealSrNoiseLevel(value);
+      LocalPreferenceStore.instance.setRealSrNoiseLevel(value);
 
   /// iOS / macOS 使用的 CoreML 模型族，默认 waifu2x（速度优先）。
   static Future<CoreMLModelFamily> loadCoreMLFamily() async {
@@ -82,7 +82,7 @@ class RealSrSettings {
   }
 
   static Future<void> saveCoreMLFamily(CoreMLModelFamily value) =>
-      LocalPreferenceCubit.instance.setRealSrCoreMlFamilyId(value.id);
+      LocalPreferenceStore.instance.setRealSrCoreMlFamilyId(value.id);
 
   /// iOS / macOS 使用的 CoreML 模型变体。
   ///
@@ -96,7 +96,7 @@ class RealSrSettings {
   }
 
   static Future<void> saveCoreMLVariant(CoreMLModelVariant value) =>
-      LocalPreferenceCubit.instance.setRealSrCoreMlVariantFileName(
+      LocalPreferenceStore.instance.setRealSrCoreMlVariantFileName(
         value.fileName,
       );
 
@@ -105,33 +105,33 @@ class RealSrSettings {
       (await _state()).realSr.androidNcnnMode;
 
   static Future<void> saveAndroidNcnnMode(AndroidNcnnMode value) =>
-      LocalPreferenceCubit.instance.setRealSrAndroidNcnnMode(value);
+      LocalPreferenceStore.instance.setRealSrAndroidNcnnMode(value);
 
   /// Android 使用的 NCNN 降噪档位，默认无降噪（适合漫画）。
   static Future<AndroidNcnnNoise> loadAndroidNcnnNoise() async =>
       (await _state()).realSr.androidNcnnNoise;
 
   static Future<void> saveAndroidNcnnNoise(AndroidNcnnNoise value) =>
-      LocalPreferenceCubit.instance.setRealSrAndroidNcnnNoise(value);
+      LocalPreferenceStore.instance.setRealSrAndroidNcnnNoise(value);
 
   /// 桌面端（Windows / Linux）使用的 NCNN 超分模式。
   static Future<AndroidNcnnMode> loadDesktopNcnnMode() async =>
       (await _state()).realSr.desktopNcnnMode;
 
   static Future<void> saveDesktopNcnnMode(AndroidNcnnMode value) =>
-      LocalPreferenceCubit.instance.setRealSrDesktopNcnnMode(value);
+      LocalPreferenceStore.instance.setRealSrDesktopNcnnMode(value);
 
   /// 桌面端（Windows / Linux）使用的 NCNN 降噪档位。
   static Future<AndroidNcnnNoise> loadDesktopNcnnNoise() async =>
       (await _state()).realSr.desktopNcnnNoise;
 
   static Future<void> saveDesktopNcnnNoise(AndroidNcnnNoise value) =>
-      LocalPreferenceCubit.instance.setRealSrDesktopNcnnNoise(value);
+      LocalPreferenceStore.instance.setRealSrDesktopNcnnNoise(value);
 
   /// OHOS 是否使用 CPU 超分（默认 false，优先使用 Vulkan GPU）。
   static Future<bool> loadOhosUseCpu() async =>
       (await _state()).realSr.ohosUseCpu;
 
   static Future<void> saveOhosUseCpu(bool value) =>
-      LocalPreferenceCubit.instance.setRealSrOhosUseCpu(value);
+      LocalPreferenceStore.instance.setRealSrOhosUseCpu(value);
 }

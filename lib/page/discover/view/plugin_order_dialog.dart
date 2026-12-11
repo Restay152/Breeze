@@ -1,6 +1,6 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -123,16 +123,18 @@ class _PluginOrderDialogState extends State<PluginOrderDialog> {
 
 /// 排序单行：独立 widget 订阅自己的名字，热切换只重建该行。
 /// 不能在 ReorderableListView itemBuilder 里用 select（sliver 上下文断言）。
-class _PluginOrderRow extends StatelessWidget {
+class _PluginOrderRow extends ConsumerWidget {
   const _PluginOrderRow({super.key, required this.plugin, required this.index});
 
   final PluginRuntimeState plugin;
   final int index;
 
   @override
-  Widget build(BuildContext context) {
-    final name = context.select<PluginRegistryCubit, String>(
-      (cubit) => cubit.state.pluginName(plugin.uuid),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(
+      pluginRegistryProvider.select(
+        (registry) => registry.pluginName(plugin.uuid),
+      ),
     );
     final c = context.calm;
     return Container(

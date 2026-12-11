@@ -1,7 +1,8 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/network/http/plugin/unified_comic_plugin.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/page/search/method/on_search.dart';
@@ -16,23 +17,23 @@ import 'package:zephyr/util/async/debouncer.dart';
 import 'package:zephyr/widgets/multi_choice_list_dialog.dart';
 import 'package:zephyr/widgets/toast.dart';
 
-class SearchBar extends StatefulWidget {
+class SearchBar extends ConsumerStatefulWidget {
   const SearchBar({super.key, this.aggregateMode = true});
 
   final bool aggregateMode;
 
   @override
-  State<SearchBar> createState() => _SearchBarState();
+  ConsumerState<SearchBar> createState() => _SearchBarState();
 }
 
-class _SearchBarState extends State<SearchBar> {
+class _SearchBarState extends ConsumerState<SearchBar> {
   Map<String, bool> _aggregateSources = const {};
   // 输入时只同步 TextField 自身状态，cubit 的 keyword 用防抖延迟同步，
   // 避免每敲一个字母就触发上层 BlocBuilder 全量 rebuild。
   final _keywordDebouncer = Debouncer(milliseconds: 100);
 
   List<({String pluginId, String title})> _sourceOptions(BuildContext context) {
-    final registry = context.read<PluginRegistryCubit>().state;
+    final registry = ref.read(pluginRegistryProvider);
     final states = PluginRegistryService.I.sortPlugins(
       registry.plugins.values.where(
         (state) =>
@@ -112,6 +113,7 @@ class _SearchBarState extends State<SearchBar> {
                   _keywordDebouncer.cancel();
                   onSearch(
                     context,
+                    ref,
                     keyword,
                     aggregateMode: widget.aggregateMode,
                     aggregateSources: _aggregateSources,

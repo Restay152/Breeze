@@ -3,16 +3,16 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/page/comic_read/method/webtoon_scroll_physics.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<LocalPreferenceCubit> loadWith(Map<String, Object> values) async {
+  Future<LocalPreferenceStore> loadWith(Map<String, Object> values) async {
     SharedPreferences.setMockInitialValues(values);
-    LocalPreferenceCubit.resetForTest();
-    return LocalPreferenceCubit.ensureLoaded();
+    LocalPreferenceStore.resetForTest();
+    return LocalPreferenceStore.ensureLoaded();
   }
 
   test('normalizeWebtoonScrollSpeedPercent 将百分比限制在 10-100', () {
@@ -50,8 +50,8 @@ void main() {
     expect(prefs.containsKey('webtoon_scroll_speed_percent'), isFalse);
 
     // 重新冷启动能读回同样的值。
-    LocalPreferenceCubit.resetForTest();
-    final reloaded = await LocalPreferenceCubit.ensureLoaded();
+    LocalPreferenceStore.resetForTest();
+    final reloaded = await LocalPreferenceStore.ensureLoaded();
     expect(reloaded.state.webtoon.limitEnabled, isFalse);
     expect(reloaded.state.webtoon.speedPercent, 35);
   });

@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/page/comic_read/controller/reader_volume_controller.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
@@ -16,7 +17,7 @@ import 'package:zephyr/page/comic_read/widgets/modes/read_mode_utils.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 
-class RowModeWidget extends StatefulWidget {
+class RowModeWidget extends ConsumerStatefulWidget {
   final List<ReadModeEntry> entries;
   final String comicId;
   final PageController pageController;
@@ -53,10 +54,10 @@ class RowModeWidget extends StatefulWidget {
   });
 
   @override
-  State<RowModeWidget> createState() => _RowModeWidgetState();
+  ConsumerState<RowModeWidget> createState() => _RowModeWidgetState();
 }
 
-class _RowModeWidgetState extends State<RowModeWidget> {
+class _RowModeWidgetState extends ConsumerState<RowModeWidget> {
   Timer? _pageChangedTimer;
   bool isJumping = false;
 
@@ -68,7 +69,7 @@ class _RowModeWidgetState extends State<RowModeWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final readSetting = context.watchEffectiveReadSetting();
+    final readSetting = ref.watchEffectiveReadSetting();
     final readMode = readSetting.readMode;
     final isDoublePage = readSetting.doublePageMode;
     final doublePageSlots = isDoublePage

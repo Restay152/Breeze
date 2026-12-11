@@ -35,7 +35,7 @@ extension _ComicReadViewPart on _ComicReadPageState {
   }
 
   Widget _pageCountWidget() {
-    final readSetting = context.watchEffectiveReadSetting();
+    final readSetting = ref.watchEffectiveReadSetting();
     final seamlessCubit = context.read<ReaderSeamlessCubit>();
     final seamlessEnabled = seamlessCubit.isSeamlessEnabled();
     return PageCountWidget(
@@ -55,7 +55,7 @@ extension _ComicReadViewPart on _ComicReadPageState {
   }
 
   Widget _bottomWidget(BuildContext innerContext) {
-    final readSetting = context.readEffectiveReadSetting();
+    final readSetting = ref.readEffectiveReadSetting();
     final seamlessCubit = context.read<ReaderSeamlessCubit>();
     final seamlessEnabled = seamlessCubit.isSeamlessEnabled();
     final slider = SliderWidget(

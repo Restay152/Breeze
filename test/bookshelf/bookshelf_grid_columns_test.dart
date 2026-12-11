@@ -1,16 +1,16 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_grid.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<LocalPreferenceCubit> loadWith(Map<String, Object> values) async {
+  Future<LocalPreferenceStore> loadWith(Map<String, Object> values) async {
     SharedPreferences.setMockInitialValues(values);
-    LocalPreferenceCubit.resetForTest();
-    return LocalPreferenceCubit.ensureLoaded();
+    LocalPreferenceStore.resetForTest();
+    return LocalPreferenceStore.ensureLoaded();
   }
 
   test('只接受 2-5 列，其余视为自适应', () {

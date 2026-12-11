@@ -13,6 +13,7 @@ extension _ComicReadInitPart on _ComicReadPageState {
   // 初始化输入控制器：键盘、手势、缩放。
   void _initInputController() {
     _inputController = ReaderInputController(
+      ref: ref,
       context: context,
       readerCubit: context.read<ReaderCubit>(),
       pageController: _pageController,
@@ -37,6 +38,7 @@ extension _ComicReadInitPart on _ComicReadPageState {
   void _initActionController() {
     _actionController = ReaderActionController(
       context: context,
+      ref: ref,
       scrollController: scrollController,
       pageController: _pageController,
       onBeforeTurnPage: _inputController.restoreScaleBeforeTurnPage,
@@ -66,53 +68,53 @@ extension _ComicReadInitPart on _ComicReadPageState {
   }
 
   void _initVolumeKeyPageTurnSubscription() {
-    _volumeKeyPageTurnSubscription = context
-        .read<GlobalSettingCubit>()
-        .stream
-        .map((state) => state.readSetting.volumeKeyPageTurn)
-        .distinct()
-        .listen((_) {
-          if (!mounted) return;
-          _syncVolumeInterception();
-        });
+    _volumeKeyPageTurnSubscription = ref.listenManual(
+      globalSettingNotifierProvider.select(
+        (state) => state.readSetting.volumeKeyPageTurn,
+      ),
+      (previous, next) {
+        if (!mounted) return;
+        _syncVolumeInterception();
+      },
+    );
     // 本漫覆盖改了音量键也要重同步（读侧已是有效值）。
-    _perComicVolumeKeySubscription = context
-        .read<ComicReadPreferenceCubit>()
-        .stream
-        .map((state) => state.override?.setting.volumeKeyPageTurn)
-        .distinct()
-        .listen((_) {
-          if (!mounted) return;
-          _syncVolumeInterception();
-        });
+    _perComicVolumeKeySubscription = ref.listenManual(
+      comicReadPreferenceNotifierProvider.select(
+        (state) => state.override?.setting.volumeKeyPageTurn,
+      ),
+      (previous, next) {
+        if (!mounted) return;
+        _syncVolumeInterception();
+      },
+    );
   }
 
   /// 显示状态栏开关变化时重应用系统栏（全局+本漫覆盖）。
   void _initShowStatusBarSubscription() {
-    _showStatusBarSubscription = context
-        .read<GlobalSettingCubit>()
-        .stream
-        .map((state) => state.readSetting.showStatusBar)
-        .distinct()
-        .listen((_) {
-          if (!mounted) return;
-          _syncSystemUi(force: true);
-        });
-    _perComicShowStatusBarSubscription = context
-        .read<ComicReadPreferenceCubit>()
-        .stream
-        .map((state) => state.override?.setting.showStatusBar)
-        .distinct()
-        .listen((_) {
-          if (!mounted) return;
-          _syncSystemUi(force: true);
-        });
+    _showStatusBarSubscription = ref.listenManual(
+      globalSettingNotifierProvider.select(
+        (state) => state.readSetting.showStatusBar,
+      ),
+      (previous, next) {
+        if (!mounted) return;
+        _syncSystemUi(force: true);
+      },
+    );
+    _perComicShowStatusBarSubscription = ref.listenManual(
+      comicReadPreferenceNotifierProvider.select(
+        (state) => state.override?.setting.showStatusBar,
+      ),
+      (previous, next) {
+        if (!mounted) return;
+        _syncSystemUi(force: true);
+      },
+    );
   }
 
   /// 进入阅读页时按当前屏幕方向同步一次自动双页模式（不跳页）。
   void _syncAutoDoublePageOnEntry() {
     if (!_isMobilePlatform || !mounted) return;
-    final setting = context.readEffectiveReadSetting();
+    final setting = ref.readEffectiveReadSetting();
     if (!setting.autoDoublePageInLandscape) return;
     if (setting.doublePageMode == _lastLandscape) return;
     _setAutoDoublePageMode(_lastLandscape);
@@ -120,33 +122,33 @@ extension _ComicReadInitPart on _ComicReadPageState {
 
   /// 开关打开时立即按当前方向生效；关闭时保留当前模式。
   void _initAutoDoublePageSubscription() {
-    _autoDoublePageSubscription = context
-        .read<GlobalSettingCubit>()
-        .stream
-        .map((state) => state.readSetting.autoDoublePageInLandscape)
-        .distinct()
-        .listen((enabled) {
-          if (!mounted || !enabled || !_isMobilePlatform) return;
-          unawaited(_applyAutoDoublePage(_lastLandscape, jump: true));
-        });
+    _autoDoublePageSubscription = ref.listenManual(
+      globalSettingNotifierProvider.select(
+        (state) => state.readSetting.autoDoublePageInLandscape,
+      ),
+      (previous, enabled) {
+        if (!mounted || !enabled || !_isMobilePlatform) return;
+        unawaited(_applyAutoDoublePage(_lastLandscape, jump: true));
+      },
+    );
   }
 
   /// 统一监听全局与本漫有效阅读设置变化（阅读模式、双页、首页留白、衔接卡片），
   /// 切换前后按条目身份映射并锁定视口自动观察，避免位置归零或偏移。
   void _initEffectiveReadSettingSubscription() {
-    _effectiveGlobalSettingSubscription = context
-        .read<GlobalSettingCubit>()
-        .stream
-        .listen((_) => _handleEffectiveReadSettingMaybeChanged());
-    _effectivePerComicSettingSubscription = context
-        .read<ComicReadPreferenceCubit>()
-        .stream
-        .listen((_) => _handleEffectiveReadSettingMaybeChanged());
+    _effectiveGlobalSettingSubscription = ref.listenManual(
+      globalSettingNotifierProvider,
+      (previous, next) => _handleEffectiveReadSettingMaybeChanged(),
+    );
+    _effectivePerComicSettingSubscription = ref.listenManual(
+      comicReadPreferenceNotifierProvider.select((state) => state.override),
+      (previous, next) => _handleEffectiveReadSettingMaybeChanged(),
+    );
   }
 
   void _handleEffectiveReadSettingMaybeChanged() {
     if (!mounted) return;
-    final nextSetting = context.readEffectiveReadSetting();
+    final nextSetting = ref.readEffectiveReadSetting();
     final prevSetting = _lastEffectiveReadSetting;
     _lastEffectiveReadSetting = nextSetting;
     if (prevSetting == null) return;
@@ -191,7 +193,7 @@ extension _ComicReadInitPart on _ComicReadPageState {
     required ReadSettingState readSetting,
   }) {
     if (!mounted) return;
-    final cubit = context.read<ReaderCubit>();
+    final readerCubit = context.read<ReaderCubit>();
     final seamlessCubit = context.read<ReaderSeamlessCubit>();
     final totalSlots = seamlessCubit.resolveTotalSlots(readSetting);
     final maxSlot = (totalSlots - 1).clamp(0, 999999999);
@@ -200,9 +202,9 @@ extension _ComicReadInitPart on _ComicReadPageState {
     final generation = ++_slotSyncGeneration;
     _suppressViewportSlotSync = true;
 
-    cubit.updateTotalSlots(totalSlots);
-    cubit.updateCurrentSlot(safeTarget);
-    cubit.updateSliderChanged(safeTarget.toDouble());
+    readerCubit.updateTotalSlots(totalSlots);
+    readerCubit.updateCurrentSlot(safeTarget);
+    readerCubit.updateSliderChanged(safeTarget.toDouble());
     seamlessCubit.applyCurrentChapterByGlobalSlot(safeTarget, readSetting);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -289,13 +291,13 @@ extension _ComicReadInitPart on _ComicReadPageState {
     if (landscape == _lastLandscape) return;
     _lastLandscape = landscape;
     if (!mounted) return;
-    if (!context.readEffectiveReadSetting().autoDoublePageInLandscape) return;
+    if (!ref.readEffectiveReadSetting().autoDoublePageInLandscape) return;
     unawaited(_applyAutoDoublePage(landscape, jump: true));
   }
 
   Future<void> _applyAutoDoublePage(bool enable, {required bool jump}) async {
     if (!_isMobilePlatform || !mounted) return;
-    final setting = context.readEffectiveReadSetting();
+    final setting = ref.readEffectiveReadSetting();
     if (!setting.autoDoublePageInLandscape) return;
     if (setting.doublePageMode == enable) return;
 
@@ -304,19 +306,28 @@ extension _ComicReadInitPart on _ComicReadPageState {
 
   void _setAutoDoublePageMode(bool enable) {
     if (!mounted) return;
-    context.read<GlobalSettingCubit>().updateReadSetting(
-      (current) => current.copyWith(doublePageMode: enable),
-    );
+    ref
+        .read(globalSettingNotifierProvider.notifier)
+        .updateReadSetting(
+          (current) => current.copyWith(doublePageMode: enable),
+        );
   }
 
   // 初始化历史记录控制器，处理进度恢复与落盘。
   void _initHistoryController() {
-    // 周期性保存的回调可能在 widget 卸载后仍被触发一次，
-    // 因此在这里直接拿到 cubit 引用，避免闭包中继续使用 BuildContext。
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
-    final perComicCubit = context.read<ComicReadPreferenceCubit>();
+    // 周期性保存的回调可能在 widget 卸载后仍被触发一次。这里只捕获进程级
+    // 单例与 keepAlive 的 notifier 实例，闭包里不再碰 BuildContext / WidgetRef。
+    final comicReadNotifier = ref.read(
+      comicReadPreferenceNotifierProvider.notifier,
+    );
     final readerCubit = context.read<ReaderCubit>();
     final seamlessCubit = context.read<ReaderSeamlessCubit>();
+
+    ReadSettingState readEffectiveSetting() =>
+        ComicReadPreferenceService.resolveEffective(
+          GlobalSettingStore.instance.state.readSetting,
+          comicReadNotifier.currentState.override,
+        );
 
     _historyController = ReaderHistoryController(
       comicId: comicId,
@@ -324,11 +335,9 @@ extension _ComicReadInitPart on _ComicReadPageState {
       from: widget.from,
       comicInfo: widget.comicInfo,
       stringSelectCubit: context.read<StringSelectCubit>(),
+      readEffectiveSetting: readEffectiveSetting,
       getStoredPageIndex: () {
-        final setting = ComicReadPreferenceService.resolveEffective(
-          globalSettingCubit.state.readSetting,
-          perComicCubit.state.override,
-        );
+        final setting = readEffectiveSetting();
         final globalSlotIndex = readerCubit.state.currentSlot;
         final slotIndex = seamlessCubit.isSeamlessEnabled()
             ? seamlessCubit.mapGlobalToLocalSlot(globalSlotIndex)
@@ -354,6 +363,7 @@ extension _ComicReadInitPart on _ComicReadPageState {
   void _initLifecycleController() {
     _lifecycleController = ReaderLifecycleController(
       context: context,
+      ref: ref,
       readerCubit: context.read<ReaderCubit>(),
       systemUiController: _systemUiController,
       volumeController: _volumeController,

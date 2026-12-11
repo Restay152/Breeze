@@ -1,31 +1,23 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/favorite_keys_cubit.dart';
+import 'package:zephyr/provider/favorite_keys_provider.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/favorite_badge.dart';
 
-class _TestFavoriteKeysCubit extends FavoriteKeysCubit {
-  _TestFavoriteKeysCubit() : super(autoStart: false);
-
-  void setKeys(Set<String> keys) => emit(keys);
-}
-
-class _TestGlobalSettingCubit extends GlobalSettingCubit {
-  @override
-  void updateState(GlobalSettingState Function(GlobalSettingState) updates) {
-    emit(updates(state));
-  }
-}
+import '../support/global_setting_test_helper.dart';
 
 void main() {
   testWidgets('收藏键存在时显示星标，移除后隐藏', (tester) async {
-    final cubit = _TestFavoriteKeysCubit();
-    addTearDown(cubit.close);
+    final controller = StreamController<Set<String>>();
+    addTearDown(controller.close);
 
     await tester.pumpWidget(
-      BlocProvider<FavoriteKeysCubit>.value(
-        value: cubit,
+      ProviderScope(
+        overrides: [
+          favoriteKeysProvider.overrideWith((ref) => controller.stream),
+        ],
         child: const MaterialApp(
           home: Scaffold(
             body: ComicFavoriteBadge(from: 'plugin-a', comicId: '1'),
@@ -34,29 +26,28 @@ void main() {
       ),
     );
 
+    controller.add(const <String>{});
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.star_rounded), findsNothing);
 
-    cubit.setKeys(<String>{'plugin-a:1'});
-    await tester.pump();
+    controller.add(const <String>{'plugin-a:1'});
+    await tester.pumpAndSettle();
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);
 
-    cubit.setKeys(<String>{});
+    controller.add(const <String>{});
     await tester.pumpAndSettle();
-    expect(cubit.state, isEmpty);
     expect(find.byIcon(Icons.star_rounded), findsNothing);
   });
 
   testWidgets('关闭封面收藏标记后隐藏，打开后恢复', (tester) async {
-    final keys = _TestFavoriteKeysCubit()..setKeys(<String>{'plugin-a:1'});
-    final settings = _TestGlobalSettingCubit();
-    addTearDown(keys.close);
-    addTearDown(settings.close);
+    final settings = resetGlobalSettingForTest();
 
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<FavoriteKeysCubit>.value(value: keys),
-          BlocProvider<GlobalSettingCubit>.value(value: settings),
+      ProviderScope(
+        overrides: [
+          favoriteKeysProvider.overrideWithValue(
+            const AsyncValue.data(<String>{'plugin-a:1'}),
+          ),
         ],
         child: const MaterialApp(
           home: Scaffold(
@@ -82,16 +73,29 @@ void main() {
   });
 
   testWidgets('source 或 comicId 为空时不显示', (tester) async {
-    final cubit = _TestFavoriteKeysCubit()..setKeys(<String>{':1'});
-    addTearDown(cubit.close);
-
     await tester.pumpWidget(
-      BlocProvider<FavoriteKeysCubit>.value(
-        value: cubit,
+      ProviderScope(
+        overrides: [
+          favoriteKeysProvider.overrideWithValue(
+            const AsyncValue.data(<String>{':1'}),
+          ),
+        ],
         child: const MaterialApp(
           home: Scaffold(
             body: ComicFavoriteBadge(from: ' ', comicId: '1'),
           ),
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.star_rounded), findsNothing);
+  });
+
+  testWidgets('没有 ProviderScope 时直接隐藏且不抛异常', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ComicFavoriteBadge(from: 'plugin-a', comicId: '1'),
         ),
       ),
     );

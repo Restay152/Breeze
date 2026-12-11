@@ -1,8 +1,11 @@
-import 'package:flutter/widgets.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/object_box/model.dart';
+
+part 'comic_read_preference_provider.g.dart';
 
 /// 当前打开漫画的独立阅读设置：与全局共用一套 `ReadSettingState` 结构。
 ///
@@ -43,11 +46,23 @@ class ComicReadPreferenceState {
   }
 }
 
-class ComicReadPreferenceCubit extends Cubit<ComicReadPreferenceState> {
-  ComicReadPreferenceCubit() : super(const ComicReadPreferenceState());
-
+/// 全局的本漫独立阅读设置：只有当前阅读页会 [bind]。
+///
+/// 显式指定 provider 名：riverpod_generator 会把类名里的 `Notifier` 后缀
+/// 剥掉，不写 `name` 生成的是 `comicReadPreferenceProvider`。
+@Riverpod(keepAlive: true, name: 'comicReadPreferenceNotifierProvider')
+class ComicReadPreferenceNotifier extends _$ComicReadPreferenceNotifier {
   /// 绑定代次：异步加载返回时用于丢弃过期结果。
   int _bindToken = 0;
+
+  @override
+  ComicReadPreferenceState build() => const ComicReadPreferenceState();
+
+  /// 当前状态。`Notifier.state` 是 protect 成员，外部读取统一走这里。
+  ///
+  /// 拿不到 `WidgetRef` 的回调（如阅读页的周期性落盘）可以直接持有
+  /// notifier 实例读取，provider 是 `keepAlive`，widget 卸载后依然有效。
+  ComicReadPreferenceState get currentState => state;
 
   /// 进入阅读页时绑定当前漫画，加载本地独立设置。
   Future<void> bind(String source, String comicId) async {
@@ -61,22 +76,21 @@ class ComicReadPreferenceCubit extends Cubit<ComicReadPreferenceState> {
       source,
       comicId,
     );
-    if (isClosed || token != _bindToken) return;
-    emit(
-      ComicReadPreferenceState(
-        source: source,
-        comicId: comicId,
-        uniqueKey: key,
-        override: override,
-      ),
+    if (!ref.mounted || token != _bindToken) return;
+    state = ComicReadPreferenceState(
+      source: source,
+      comicId: comicId,
+      uniqueKey: key,
+      override: override,
     );
   }
 
   /// 离开阅读页时解绑，避免旧漫画的覆盖值泄漏到别处。
   void unbind() {
     _bindToken++;
+    if (!ref.mounted) return;
     if (state.uniqueKey.isEmpty && !state.hasOverride) return;
-    emit(const ComicReadPreferenceState());
+    state = const ComicReadPreferenceState();
   }
 
   /// 重新从数据库加载（同步完成后调用）。
@@ -90,11 +104,14 @@ class ComicReadPreferenceCubit extends Cubit<ComicReadPreferenceState> {
       source,
       comicId,
     );
-    if (isClosed || token != _bindToken || state.uniqueKey != uniqueKey) {
+    if (!ref.mounted || token != _bindToken || state.uniqueKey != uniqueKey) {
       return;
     }
-    if (!_overrideEquals(override, state.override)) {
-      emit(state.copyWith(override: override, clearOverride: override == null));
+    if (!comicReadOverrideEquals(override, state.override)) {
+      state = state.copyWith(
+        override: override,
+        clearOverride: override == null,
+      );
     }
   }
 
@@ -118,7 +135,8 @@ class ComicReadPreferenceCubit extends Cubit<ComicReadPreferenceState> {
       updated,
     );
     if (result.changedKeys.isEmpty) return const {};
-    emit(state.copyWith(override: result.override));
+    if (!ref.mounted) return result.changedKeys;
+    state = state.copyWith(override: result.override);
     return result.changedKeys;
   }
 
@@ -129,11 +147,13 @@ class ComicReadPreferenceCubit extends Cubit<ComicReadPreferenceState> {
       state.source,
       state.comicId,
     );
-    emit(state.copyWith(clearOverride: true));
+    if (!ref.mounted) return;
+    state = state.copyWith(clearOverride: true);
   }
 }
 
-bool _overrideEquals(
+/// 本漫覆盖值是否相同（[Set] 是引用相等，不能直接比 record）。
+bool comicReadOverrideEquals(
   ({ReadSettingState setting, Set<String> keys})? a,
   ({ReadSettingState setting, Set<String> keys})? b,
 ) {
@@ -263,23 +283,28 @@ class ComicReadPreferenceService {
 ///
 /// 全局 `ReadSettingState.toJson()` 全量打底，本漫 patch 只盖有 key 的部分：
 /// 没 key = 没设置 = 跟随全局。以后加字段零改动。
-extension ComicReadPreferenceContextX on BuildContext {
+///
+/// `watch*` 建立订阅（全局设置与本漫覆盖都走 Riverpod），
+/// `read*` 只做一次性读取，适合事件回调。
+extension ComicReadPreferenceRefX on WidgetRef {
   /// 监听全局 + 本漫覆盖，有覆盖用覆盖值。
   ReadSettingState watchEffectiveReadSetting() {
-    final global = watch<GlobalSettingCubit>().state.readSetting;
-    final override = watch<ComicReadPreferenceCubit>().state.override;
-    return ComicReadPreferenceService.resolveEffective(global, override);
-  }
-
-  /// 不建立监听的一次性读取，适合事件回调/跳转逻辑。
-  ReadSettingState readEffectiveReadSetting() {
-    final global = read<GlobalSettingCubit>().state.readSetting;
-    final override = read<ComicReadPreferenceCubit>().state.override;
+    final global = watch(globalSettingNotifierProvider).readSetting;
+    final override = watch(
+      comicReadPreferenceNotifierProvider.select((state) => state.override),
+    );
     return ComicReadPreferenceService.resolveEffective(global, override);
   }
 
   /// 只取有效 `readMode`（监听）。
   int watchEffectiveReadMode() => watchEffectiveReadSetting().readMode;
+
+  /// 不建立监听的一次性读取，适合事件回调/跳转逻辑。
+  ReadSettingState readEffectiveReadSetting() {
+    final global = read(globalSettingNotifierProvider).readSetting;
+    final override = read(comicReadPreferenceNotifierProvider).override;
+    return ComicReadPreferenceService.resolveEffective(global, override);
+  }
 
   /// 只取有效 `readMode`（一次性）。
   int readEffectiveReadMode() => readEffectiveReadSetting().readMode;

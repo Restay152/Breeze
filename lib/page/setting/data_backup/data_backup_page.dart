@@ -2,16 +2,16 @@ import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/network/server/server_session.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/service/update/check_update.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -26,14 +26,14 @@ import 'package:zephyr/page/setting/data_backup/server_backup.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
 @RoutePage()
-class DataBackupPage extends StatefulWidget {
+class DataBackupPage extends ConsumerStatefulWidget {
   const DataBackupPage({super.key});
 
   @override
-  State<DataBackupPage> createState() => _DataBackupPageState();
+  ConsumerState<DataBackupPage> createState() => _DataBackupPageState();
 }
 
-class _DataBackupPageState extends State<DataBackupPage> {
+class _DataBackupPageState extends ConsumerState<DataBackupPage> {
   bool _includeDownloads = true;
   bool _busy = false;
 
@@ -375,27 +375,31 @@ class _DataBackupPageState extends State<DataBackupPage> {
   /// 恢复成功后刷新追更 / 插件 / 全局设置。
   Future<void> _refreshAfterServerRestore() async {
     if (!mounted) return;
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
-    final comicFollowCubit = context.read<ComicFollowCubit>();
-    final searchSubscriptionCubit = context.read<SearchSubscriptionCubit>();
-    final pluginRegistryCubit = context.read<PluginRegistryCubit>();
+    final globalSettingNotifier = ref.read(
+      globalSettingNotifierProvider.notifier,
+    );
+    final comicFollowNotifier = ref.read(comicFollowNotifierProvider.notifier);
+    final searchSubscriptionNotifier = ref.read(
+      searchSubscriptionNotifierProvider.notifier,
+    );
+    final pluginRegistryNotifier = ref.read(pluginRegistryProvider.notifier);
     try {
-      await globalSettingCubit.initBox();
+      await globalSettingNotifier.initBox();
     } catch (e, s) {
       logger.w('恢复后刷新全局设置失败', error: e, stackTrace: s);
     }
     try {
-      await comicFollowCubit.loadFromDatabase();
+      await comicFollowNotifier.loadFromDatabase();
     } catch (e, s) {
       logger.w('恢复后刷新追更列表失败', error: e, stackTrace: s);
     }
     try {
-      await searchSubscriptionCubit.loadFromDatabase();
+      await searchSubscriptionNotifier.loadFromDatabase();
     } catch (e, s) {
       logger.w('恢复后刷新搜索订阅列表失败', error: e, stackTrace: s);
     }
     try {
-      await pluginRegistryCubit.refresh();
+      await pluginRegistryNotifier.refresh();
     } catch (e, s) {
       logger.w('恢复后刷新插件注册表失败', error: e, stackTrace: s);
     }

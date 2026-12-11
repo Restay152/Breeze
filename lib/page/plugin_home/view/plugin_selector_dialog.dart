@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/plugin_icon.dart';
@@ -33,7 +33,7 @@ Future<String?> showPluginHomeSelector(
 }
 
 /// 插件列表：图标 + 名称 + 标识，点行即选中并关闭，打开时自动定位到已选源。
-class _PluginSelectorList extends StatefulWidget {
+class _PluginSelectorList extends ConsumerStatefulWidget {
   const _PluginSelectorList({
     required this.candidates,
     required this.selectedId,
@@ -43,10 +43,11 @@ class _PluginSelectorList extends StatefulWidget {
   final String selectedId;
 
   @override
-  State<_PluginSelectorList> createState() => _PluginSelectorListState();
+  ConsumerState<_PluginSelectorList> createState() =>
+      _PluginSelectorListState();
 }
 
-class _PluginSelectorListState extends State<_PluginSelectorList> {
+class _PluginSelectorListState extends ConsumerState<_PluginSelectorList> {
   static const double _maxListHeight = 360;
   static const double _estimatedItemHeight = 52;
   static const int _maxRevealAttempts = 5;
@@ -150,10 +151,9 @@ class _PluginSelectorListState extends State<_PluginSelectorList> {
     }
 
     // 名字与图标跟着全局 infos 热切换。
-    final infos = context
-        .select<PluginRegistryCubit, Map<String, Map<String, dynamic>>>(
-          (cubit) => cubit.state.infos,
-        );
+    final infos = ref.watch(
+      pluginRegistryProvider.select((registry) => registry.infos),
+    );
     String nameOf(String uuid) {
       final name = infos[uuid]?['name']?.toString().trim() ?? '';
       return name.isNotEmpty ? name : t.common.loading;

@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
@@ -33,7 +34,7 @@ Future<void> showReaderSettingsSheet(
     isDismissible: true,
     enableDrag: true,
     builder: (context) {
-      // 外层钉死全局：前三个 tab 与全局入口恒写全局，不回退读 cubit；
+      // 外层钉死全局：前三个 tab 与全局入口恒写全局，不回退读 notifier；
       // 第四个 tab 内层的 perComic:true 会覆盖这一层。
       return _PerComicScope(
         perComic: false,
@@ -272,26 +273,33 @@ class _SettingsTabContent extends StatelessWidget {
 
 /// 阅读设置 sheet 内通用的“读目标值 + 按目标写”。
 /// 读：[watchTargetReadSetting]——本漫 tab 读有效值（patch 已合并），其余只读全局。
-/// 写：按当前编辑目标路由——改全局走 `GlobalSettingCubit`，
-/// 改本漫走 `ComicReadPreferenceCubit.updateField`，只写变化的 key。
-/// 需要震动反馈由调用方自己加；需要跳页（如切阅读模式）也由调用方自己调。
+/// 编辑目标的判定：只有 [_PerComicScope] 一个来源，与全局状态无关。
 ///
-/// 写目标只看 [_PerComicScope]：外层恒包 `perComic: false`，
-/// 第四个“本漫”tab 内层包 `perComic: true`，里面所有控件读写全钉本漫。
-/// 加新设置项只写一遍 Section，第四 tab 复用同一个，不写第二遍。
+/// 外层恒包 `perComic: false`，第四个“本漫”tab 内层包 `perComic: true`，
+/// 里面所有控件读写全钉本漫。
 extension EffectiveReadSettingX on BuildContext {
-  /// 当前编辑目标是不是本漫：只看最近的 [_PerComicScope]，不回退读 cubit。
+  /// 当前编辑目标是不是本漫：只看最近的 [_PerComicScope]，不回退读 notifier。
   ///
   /// 旧漫画的绑定状态漏不进全局页——全局入口与前三个 tab 恒为 false。
   bool get isEditingPerComic => _PerComicScope.maybeOf(this)?.perComic ?? false;
+}
 
-  /// 当前编辑目标的值：本漫 tab 读有效值，其余只读全局。
-  ///
-  /// 设置 UI 一律读这个，保证“显示什么就改什么”；渲染层继续用
-  /// [ComicReadPreferenceContextX.watchEffectiveReadSetting]。
+/// 当前编辑目标的读写入口（全部走 [WidgetRef]）。
+///
+/// 读：本漫 tab 读有效值（patch 已合并），其余只读全局。设置 UI 一律读这个，
+/// 保证“显示什么就改什么”；渲染层继续用
+/// [ComicReadPreferenceRefX.watchEffectiveReadSetting]。
+///
+/// 写：按当前编辑目标路由——改全局走 `GlobalSettingNotifier`，
+/// 改本漫走 `ComicReadPreferenceNotifier.updateField`，只写变化的 key。
+/// 需要震动反馈由调用方自己加；需要跳页（如切阅读模式）也由调用方自己调。
+/// 加新设置项只写一遍 Section，第四 tab 复用同一个，不写第二遍。
+extension EffectiveReadSettingRefX on WidgetRef {
   ReadSettingState watchTargetReadSetting() {
-    if (isEditingPerComic) return watchEffectiveReadSetting();
-    return watch<GlobalSettingCubit>().state.readSetting;
+    if (context.isEditingPerComic) return watchEffectiveReadSetting();
+    return watch(
+      globalSettingNotifierProvider.select((state) => state.readSetting),
+    );
   }
 
   /// 按编辑目标写入：本漫→patch（只含变化 key），全局→全局设置。
@@ -299,10 +307,11 @@ extension EffectiveReadSettingX on BuildContext {
     ReadSettingState effective,
     ReadSettingState Function(ReadSettingState current) fn,
   ) {
-    if (isEditingPerComic) {
-      return read<ComicReadPreferenceCubit>().updateField(effective, fn);
+    if (context.isEditingPerComic) {
+      return read(comicReadPreferenceNotifierProvider.notifier)
+          .updateField(effective, fn);
     }
-    read<GlobalSettingCubit>().updateReadSetting(fn);
+    read(globalSettingNotifierProvider.notifier).updateReadSetting(fn);
     return Future.value(const <String>{});
   }
 }

@@ -1,7 +1,8 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/page/search_result/bloc/search_bloc.dart';
 import 'package:zephyr/config/router/router.gr.dart';
@@ -10,6 +11,7 @@ import 'package:zephyr/plugin/local_comic_plugin.dart';
 
 void onSearch(
   BuildContext context,
+  WidgetRef ref,
   String keyword, {
   Map<String, dynamic>? pluginExtern,
   bool aggregateMode = true,
@@ -33,7 +35,7 @@ void onSearch(
   final event = SearchEvent().copyWith(searchStates: searchCubit.state);
 
   if (aggregateMode) {
-    final registry = context.read<PluginRegistryCubit>().state;
+    final registry = ref.read(pluginRegistryProvider);
     final availableSources = PluginRegistryService.I
         .sortPlugins(
           registry.plugins.values.where(

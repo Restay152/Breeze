@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/service/update/check_update.dart';
 
 void main() {
@@ -8,11 +8,11 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    LocalPreferenceCubit.resetForTest();
+    LocalPreferenceStore.resetForTest();
   });
 
   Future<int?> snoozeUntil() async =>
-      (await LocalPreferenceCubit.ensureLoaded())
+      (await LocalPreferenceStore.ensureLoaded())
           .state
           .update
           .snoozeUntilMsOrNull;
@@ -45,7 +45,7 @@ void main() {
           .subtract(const Duration(seconds: 1))
           .millisecondsSinceEpoch,
     });
-    LocalPreferenceCubit.resetForTest();
+    LocalPreferenceStore.resetForTest();
 
     expect(await isUpdateReminderSnoozed(), isFalse);
     // 旧键已迁入统一存储并清理。
@@ -59,7 +59,7 @@ void main() {
           .add(const Duration(days: 6))
           .millisecondsSinceEpoch,
     });
-    LocalPreferenceCubit.resetForTest();
+    LocalPreferenceStore.resetForTest();
 
     expect(await isUpdateReminderSnoozed(), isTrue);
   });
@@ -77,7 +77,7 @@ void main() {
   test('没有待提示的更新时打开日志不写入已读版本', () async {
     await markChangelogSeen();
 
-    final state = (await LocalPreferenceCubit.ensureLoaded()).state;
+    final state = (await LocalPreferenceStore.ensureLoaded()).state;
     expect(state.update.changelogSeenVersionOrNull, isNull);
   });
 }

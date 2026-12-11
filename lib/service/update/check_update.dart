@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:permission_guard/permission_guard.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/network/utils/github_proxy.dart';
@@ -34,7 +34,7 @@ final ValueNotifier<GithubReleaseJson?> pendingAppUpdate =
 /// 该版本的更新日志是否已看过（看过则不再展示 NEW 徽标）。
 Future<bool> isChangelogSeen(String version) async {
   try {
-    final state = (await LocalPreferenceCubit.ensureLoaded()).state;
+    final state = (await LocalPreferenceStore.ensureLoaded()).state;
     return state.update.changelogSeenVersion == version;
   } catch (e, stackTrace) {
     logger.e('读取更新日志已读版本失败', error: e, stackTrace: stackTrace);
@@ -49,7 +49,7 @@ Future<void> markChangelogSeen([String? version]) async {
   pendingAppUpdate.value = null;
   if (seenVersion == null) return;
   try {
-    await LocalPreferenceCubit.instance.setChangelogSeenVersion(seenVersion);
+    await LocalPreferenceStore.instance.setChangelogSeenVersion(seenVersion);
   } catch (e, stackTrace) {
     logger.e('保存更新日志已读版本失败', error: e, stackTrace: stackTrace);
   }
@@ -59,7 +59,7 @@ Future<void> markChangelogSeen([String? version]) async {
 Future<bool> isUpdateReminderSnoozed() async {
   try {
     final untilMs =
-        (await LocalPreferenceCubit.ensureLoaded()).state.update.snoozeUntilMs;
+        (await LocalPreferenceStore.ensureLoaded()).state.update.snoozeUntilMs;
     if (untilMs <= 0) return false;
     return DateTime.now().millisecondsSinceEpoch < untilMs;
   } catch (e, stackTrace) {
@@ -74,7 +74,7 @@ Future<bool> snoozeUpdateReminderForWeek() async {
     final untilMs = DateTime.now()
         .add(updateSnoozeDuration)
         .millisecondsSinceEpoch;
-    await LocalPreferenceCubit.instance.setUpdateSnoozeUntilMs(untilMs);
+    await LocalPreferenceStore.instance.setUpdateSnoozeUntilMs(untilMs);
     return true;
   } catch (e, stackTrace) {
     logger.e('保存更新提醒静默时间失败', error: e, stackTrace: stackTrace);

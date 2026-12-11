@@ -1,21 +1,23 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 @RoutePage()
-class BookshelfSettingPage extends StatefulWidget {
+class BookshelfSettingPage extends ConsumerStatefulWidget {
   const BookshelfSettingPage({super.key});
 
   @override
-  State<BookshelfSettingPage> createState() => _BookshelfSettingPageState();
+  ConsumerState<BookshelfSettingPage> createState() =>
+      _BookshelfSettingPageState();
 }
 
-class _BookshelfSettingPageState extends State<BookshelfSettingPage> {
+class _BookshelfSettingPageState extends ConsumerState<BookshelfSettingPage> {
   late final List<String> _homePageLabels = [
     t.bookshelf.favorite,
     t.bookshelf.history,
@@ -24,8 +26,12 @@ class _BookshelfSettingPageState extends State<BookshelfSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<GlobalSettingCubit>();
-    final state = cubit.state.bookshelfSetting;
+    final state = ref.watch(
+      globalSettingNotifierProvider.select(
+        (current) => current.bookshelfSetting,
+      ),
+    );
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
 
     return SettingPageShell(
       title: t.settings.bookshelf,
@@ -38,13 +44,13 @@ class _BookshelfSettingPageState extends State<BookshelfSettingPage> {
             icon: Icons.collections_bookmark_outlined,
           ),
           settingCardGroup([
-            _homePageTile(state, cubit),
+            _homePageTile(state, notifier),
             _rememberSortTile(
               icon: Icons.favorite_outline,
               title: t.settings.bookshelfRememberFavoriteSort,
               subtitle: t.settings.bookshelfRememberFavoriteSortSubtitle,
               value: state.rememberFavoriteSort,
-              onChanged: (value) => cubit.updateBookshelfSetting(
+              onChanged: (value) => notifier.updateBookshelfSetting(
                 (current) => current.copyWith(rememberFavoriteSort: value),
               ),
             ),
@@ -53,7 +59,7 @@ class _BookshelfSettingPageState extends State<BookshelfSettingPage> {
               title: t.settings.bookshelfRememberHistorySort,
               subtitle: t.settings.bookshelfRememberHistorySortSubtitle,
               value: state.rememberHistorySort,
-              onChanged: (value) => cubit.updateBookshelfSetting(
+              onChanged: (value) => notifier.updateBookshelfSetting(
                 (current) => current.copyWith(rememberHistorySort: value),
               ),
             ),
@@ -62,7 +68,7 @@ class _BookshelfSettingPageState extends State<BookshelfSettingPage> {
               title: t.settings.bookshelfRememberDownloadSort,
               subtitle: t.settings.bookshelfRememberDownloadSortSubtitle,
               value: state.rememberDownloadSort,
-              onChanged: (value) => cubit.updateBookshelfSetting(
+              onChanged: (value) => notifier.updateBookshelfSetting(
                 (current) => current.copyWith(rememberDownloadSort: value),
               ),
             ),
@@ -73,7 +79,10 @@ class _BookshelfSettingPageState extends State<BookshelfSettingPage> {
     );
   }
 
-  Widget _homePageTile(BookshelfSettingState state, GlobalSettingCubit cubit) {
+  Widget _homePageTile(
+    BookshelfSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     final index = state.homePageIndex.clamp(0, _homePageLabels.length - 1);
     final items = {
       for (var i = 0; i < _homePageLabels.length; i++) i: _homePageLabels[i],
@@ -89,7 +98,7 @@ class _BookshelfSettingPageState extends State<BookshelfSettingPage> {
         items: items,
         onChanged: (int value) {
           if (value == index) return;
-          cubit.updateBookshelfSetting(
+          notifier.updateBookshelfSetting(
             (current) => current.copyWith(homePageIndex: value),
           );
           showSuccessToast(t.common.settingSaved);

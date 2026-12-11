@@ -1,17 +1,18 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
 import 'package:zephyr/network/server/server_session.dart';
 import 'package:zephyr/network/sync/comic_sync_core.dart';
 import 'package:zephyr/network/sync/sync_service.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/setting/global/widgets.dart';
 import 'package:zephyr/util/event/event.dart';
@@ -22,14 +23,14 @@ import 'package:zephyr/widgets/toast.dart';
 const int _syncKeyMinLength = 8;
 
 @RoutePage()
-class SyncSettingPage extends StatefulWidget {
+class SyncSettingPage extends ConsumerStatefulWidget {
   const SyncSettingPage({super.key});
 
   @override
-  State<SyncSettingPage> createState() => _SyncSettingPageState();
+  ConsumerState<SyncSettingPage> createState() => _SyncSettingPageState();
 }
 
-class _SyncSettingPageState extends State<SyncSettingPage> {
+class _SyncSettingPageState extends ConsumerState<SyncSettingPage> {
   bool _uploading = false;
   bool _downloading = false;
 
@@ -75,30 +76,34 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
 
   /// 服务端同步成功后刷新客户端缓存（追更、插件、全局设置）。
   ///
-  /// 三个 Cubit 都在任何 `await` 之前同步取出，避免跨异步缺口使用 `context`。
+  /// 三个全局状态都在任何 `await` 之前同步取出，避免跨异步缺口使用 `context`。
   Future<void> _refreshAfterServerSync() async {
     if (!mounted) return;
-    final comicFollowCubit = context.read<ComicFollowCubit>();
-    final searchSubscriptionCubit = context.read<SearchSubscriptionCubit>();
-    final pluginRegistryCubit = context.read<PluginRegistryCubit>();
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
+    final comicFollowNotifier = ref.read(comicFollowNotifierProvider.notifier);
+    final searchSubscriptionNotifier = ref.read(
+      searchSubscriptionNotifierProvider.notifier,
+    );
+    final pluginRegistryNotifier = ref.read(pluginRegistryProvider.notifier);
+    final globalSettingNotifier = ref.read(
+      globalSettingNotifierProvider.notifier,
+    );
     try {
-      await comicFollowCubit.loadFromDatabase();
+      await comicFollowNotifier.loadFromDatabase();
     } catch (e, s) {
       logger.w('刷新追更列表失败', error: e, stackTrace: s);
     }
     try {
-      await searchSubscriptionCubit.loadFromDatabase();
+      await searchSubscriptionNotifier.loadFromDatabase();
     } catch (e, s) {
       logger.w('刷新搜索订阅列表失败', error: e, stackTrace: s);
     }
     try {
-      await pluginRegistryCubit.refresh();
+      await pluginRegistryNotifier.refresh();
     } catch (e, s) {
       logger.w('刷新插件注册表失败', error: e, stackTrace: s);
     }
     try {
-      await globalSettingCubit.initBox();
+      await globalSettingNotifier.initBox();
     } catch (e, s) {
       logger.w('刷新全局设置失败', error: e, stackTrace: s);
     }
@@ -111,7 +116,7 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
       showErrorToast(t.settings.syncServerNotConfigured);
       return;
     }
-    final state = context.read<GlobalSettingCubit>().state;
+    final state = ref.read(globalSettingNotifierProvider);
     setState(() {
       _uploading =
           mode == ServerSyncMode.upload || mode == ServerSyncMode.forceUpload;
@@ -239,8 +244,8 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<GlobalSettingCubit>();
-    final state = cubit.state;
+    final state = ref.watch(globalSettingNotifierProvider);
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
     final configuredSync = isSyncServiceConfigured(state);
 
     // 完整 C/S 模式：数据只在服务端一份，同步也由服务端执行（浏览器里
@@ -264,16 +269,16 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
               icon: Icons.tune_outlined,
             ),
             settingCardGroup([
-              _syncServiceType(state, cubit),
-              _encryptionKey(state, cubit),
+              _syncServiceType(state, notifier),
+              _encryptionKey(state, notifier),
               webdavSync(context, state.syncSetting.syncServiceType),
-              if (configuredSync) _autoSync(state, cubit),
+              if (configuredSync) _autoSync(state, notifier),
               if (configuredSync && state.syncSetting.autoSync)
-                _syncInterval(state, cubit),
+                _syncInterval(state, notifier),
               if (configuredSync && state.syncSetting.autoSync)
-                _syncNotify(state, cubit),
-              if (configuredSync) _syncSettings(state, cubit),
-              if (configuredSync) _syncPlugins(state, cubit),
+                _syncNotify(state, notifier),
+              if (configuredSync) _syncSettings(state, notifier),
+              if (configuredSync) _syncPlugins(state, notifier),
             ]),
             const SizedBox(height: 32),
           ],
@@ -292,16 +297,16 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
             icon: Icons.sync_outlined,
           ),
           settingCardGroup([
-            _syncServiceType(state, cubit),
-            _encryptionKey(state, cubit),
+            _syncServiceType(state, notifier),
+            _encryptionKey(state, notifier),
             webdavSync(context, state.syncSetting.syncServiceType),
-            if (configuredSync) _autoSync(state, cubit),
+            if (configuredSync) _autoSync(state, notifier),
             if (configuredSync && state.syncSetting.autoSync)
-              _syncInterval(state, cubit),
+              _syncInterval(state, notifier),
             if (configuredSync && state.syncSetting.autoSync)
-              _syncNotify(state, cubit),
-            if (configuredSync) _syncSettings(state, cubit),
-            if (configuredSync) _syncPlugins(state, cubit),
+              _syncNotify(state, notifier),
+            if (configuredSync) _syncSettings(state, notifier),
+            if (configuredSync) _syncPlugins(state, notifier),
           ]),
           if (configuredSync) ...[
             settingSectionTitle(
@@ -335,15 +340,17 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
   }
 
   Future<void> _manualUpload() async {
-    final cubit = context.read<GlobalSettingCubit>();
+    final globalSettingStore = GlobalSettingStore.instance;
     setState(() => _uploading = true);
     try {
       try {
         await manualUploadToCloud(
-          state: cubit.state,
-          globalSettingCubit: cubit,
-          comicFollowCubit: context.read<ComicFollowCubit>(),
-          searchSubscriptionCubit: context.read<SearchSubscriptionCubit>(),
+          state: globalSettingStore.state,
+          globalSettingStore: globalSettingStore,
+          comicFollowNotifier: ref.read(comicFollowNotifierProvider.notifier),
+          searchSubscriptionNotifier: ref.read(
+            searchSubscriptionNotifierProvider.notifier,
+          ),
         );
       } on SyncDecryptionException {
         final confirmed = await _confirmOverwriteCloud();
@@ -351,10 +358,12 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
           return;
         }
         await manualUploadToCloud(
-          state: cubit.state,
-          globalSettingCubit: cubit,
-          comicFollowCubit: context.read<ComicFollowCubit>(),
-          searchSubscriptionCubit: context.read<SearchSubscriptionCubit>(),
+          state: globalSettingStore.state,
+          globalSettingStore: globalSettingStore,
+          comicFollowNotifier: ref.read(comicFollowNotifierProvider.notifier),
+          searchSubscriptionNotifier: ref.read(
+            searchSubscriptionNotifierProvider.notifier,
+          ),
           forceOverwrite: true,
         );
       }
@@ -405,14 +414,16 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
   }
 
   Future<void> _manualDownload() async {
-    final cubit = context.read<GlobalSettingCubit>();
+    final globalSettingStore = GlobalSettingStore.instance;
     setState(() => _downloading = true);
     try {
       await manualDownloadFromCloud(
-        state: cubit.state,
-        globalSettingCubit: cubit,
-        comicFollowCubit: context.read<ComicFollowCubit>(),
-        searchSubscriptionCubit: context.read<SearchSubscriptionCubit>(),
+        state: globalSettingStore.state,
+        globalSettingStore: globalSettingStore,
+        comicFollowNotifier: ref.read(comicFollowNotifierProvider.notifier),
+        searchSubscriptionNotifier: ref.read(
+          searchSubscriptionNotifierProvider.notifier,
+        ),
       );
       if (mounted) showSuccessToast(t.settings.manualDownloadSuccess);
     } catch (e, s) {
@@ -454,7 +465,10 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
     );
   }
 
-  Widget _encryptionKey(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _encryptionKey(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     final key = state.syncSetting.encryptionKey;
     return settingActionTile(
       icon: Icons.key_outlined,
@@ -462,13 +476,13 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
       subtitle: key.isEmpty
           ? t.settings.customEncryptionKeyDefault
           : t.settings.customEncryptionKeySet,
-      onTap: () => _editEncryptionKey(state.syncSetting, cubit),
+      onTap: () => _editEncryptionKey(state.syncSetting, notifier),
     );
   }
 
   Future<void> _editEncryptionKey(
     SyncSettingState syncSetting,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) async {
     final controller = TextEditingController(text: syncSetting.encryptionKey);
     final error = ValueNotifier<String?>(null);
@@ -532,13 +546,16 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
     if (result == null || result == syncSetting.encryptionKey) {
       return;
     }
-    cubit.updateSyncSetting(
+    notifier.updateSyncSetting(
       (current) => current.copyWith(encryptionKey: result),
     );
     showSuccessToast(t.settings.customEncryptionKeyChanged);
   }
 
-  Widget _syncServiceType(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _syncServiceType(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     final syncServiceItems = <SyncServiceType, String>{
       SyncServiceType.none: t.settings.syncServiceNone,
       SyncServiceType.webdav: t.settings.syncServiceWebdav,
@@ -555,7 +572,7 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
         items: syncServiceItems,
         onChanged: (SyncServiceType value) {
           if (value == state.syncSetting.syncServiceType) return;
-          cubit.updateSyncSetting(
+          notifier.updateSyncSetting(
             (current) => current.copyWith(
               syncServiceType: value,
               syncSettings: value == SyncServiceType.none
@@ -568,14 +585,16 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
     );
   }
 
-  Widget _autoSync(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _autoSync(GlobalSettingState state, GlobalSettingNotifier notifier) {
     return settingSwitchTile(
       icon: Icons.cloud_sync_outlined,
       title: t.settings.autoSync,
       subtitle: t.settings.autoSyncSubtitle,
       value: state.syncSetting.autoSync,
       onChanged: (bool value) {
-        cubit.updateSyncSetting((current) => current.copyWith(autoSync: value));
+        notifier.updateSyncSetting(
+          (current) => current.copyWith(autoSync: value),
+        );
         if (value) {
           eventBus.fire(NoticeSync());
         }
@@ -583,7 +602,10 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
     );
   }
 
-  Widget _syncInterval(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _syncInterval(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     final syncSetting = state.syncSetting;
     return settingActionTile(
       icon: Icons.timer_outlined,
@@ -605,13 +627,13 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
           ),
         ],
       ),
-      onTap: () => _editSyncInterval(syncSetting, cubit),
+      onTap: () => _editSyncInterval(syncSetting, notifier),
     );
   }
 
   Future<void> _editSyncInterval(
     SyncSettingState syncSetting,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) async {
     final controller = TextEditingController(
       text: syncSetting.syncInterval.toString(),
@@ -700,7 +722,7 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
         result.unit == syncSetting.syncIntervalUnit) {
       return;
     }
-    cubit.updateSyncSetting(
+    notifier.updateSyncSetting(
       (current) => current.copyWith(
         syncInterval: result.value,
         syncIntervalUnit: result.unit,
@@ -709,28 +731,31 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
     showSuccessToast(t.common.settingSaved);
   }
 
-  Widget _syncNotify(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _syncNotify(GlobalSettingState state, GlobalSettingNotifier notifier) {
     return settingSwitchTile(
       icon: Icons.notifications_active_outlined,
       title: t.settings.syncNotify,
       subtitle: t.settings.syncNotifySubtitle,
       value: state.syncSetting.syncNotify,
       onChanged: (bool value) {
-        cubit.updateSyncSetting(
+        notifier.updateSyncSetting(
           (current) => current.copyWith(syncNotify: value),
         );
       },
     );
   }
 
-  Widget _syncSettings(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _syncSettings(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.tune_outlined,
       title: t.settings.syncSettings,
       subtitle: t.settings.syncSettingsSubtitle,
       value: state.syncSetting.syncSettings,
       onChanged: (bool value) {
-        cubit.updateSyncSetting(
+        notifier.updateSyncSetting(
           (current) => current.copyWith(syncSettings: value),
         );
       },
@@ -866,14 +891,17 @@ class _SyncSettingPageState extends State<SyncSettingPage> {
         '${two(local.hour)}:${two(local.minute)}';
   }
 
-  Widget _syncPlugins(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _syncPlugins(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.extension_outlined,
       title: t.settings.syncPlugins,
       subtitle: t.settings.syncPluginsSubtitle,
       value: state.syncSetting.syncPlugins,
       onChanged: (bool value) {
-        cubit.updateSyncSetting(
+        notifier.updateSyncSetting(
           (current) => current.copyWith(syncPlugins: value),
         );
       },

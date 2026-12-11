@@ -1,10 +1,8 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/bookshelf/bloc/folder_shelf_bloc.dart';
 import 'package:zephyr/page/bookshelf/models/shelf_page_mode.dart';
@@ -13,6 +11,7 @@ import 'package:zephyr/page/bookshelf/widgets/folder_shelf_page.dart';
 import 'package:zephyr/page/search/widget/search_input_dialog.dart';
 import 'package:zephyr/ui/ui.dart';
 
+import '../support/global_setting_test_helper.dart';
 import '../test_helper.dart';
 
 void main() {
@@ -24,15 +23,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 844);
       addTearDown(tester.view.reset);
+      resetGlobalSettingForTest();
       await tester.pumpWidget(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider(create: (_) => GlobalSettingCubit()),
-            BlocProvider(create: (_) => PluginRegistryCubit()),
-            BlocProvider<LocalPreferenceCubit>.value(
-              value: LocalPreferenceCubit.instance,
-            ),
-          ],
+        ProviderScope(
           child: MaterialApp(
             theme: CalmTheme.build(brightness: Brightness.light),
             home: const BookshelfPage(),

@@ -1,10 +1,11 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_list/cubit/comic_list_cubit.dart';
 import 'package:zephyr/page/discover/service/discover_router.dart';
@@ -27,7 +28,7 @@ import 'package:zephyr/widgets/toast.dart';
 ///   切源，支持下滑自动隐藏、上滑浮现以及左右轻滑快速切换上/下一个源。
 ///
 /// 内容每次重进重载，不保活；同插件内切 tab 由 [PluginHomeTabBody] 自行保活。
-class PluginHomeScaffold extends StatefulWidget {
+class PluginHomeScaffold extends ConsumerStatefulWidget {
   const PluginHomeScaffold({
     super.key,
     required this.pageTitle,
@@ -40,10 +41,10 @@ class PluginHomeScaffold extends StatefulWidget {
   final PluginHomeCubit Function() createCubit;
 
   @override
-  State<PluginHomeScaffold> createState() => _PluginHomeScaffoldState();
+  ConsumerState<PluginHomeScaffold> createState() => _PluginHomeScaffoldState();
 }
 
-class _PluginHomeScaffoldState extends State<PluginHomeScaffold>
+class _PluginHomeScaffoldState extends ConsumerState<PluginHomeScaffold>
     with TickerProviderStateMixin {
   static const double _kCompactWidthBreakpoint = 600;
 
@@ -69,8 +70,8 @@ class _PluginHomeScaffoldState extends State<PluginHomeScaffold>
   @override
   void dispose() {
     _tabController?.dispose();
-    for (final cubit in _sceneCubits.values) {
-      cubit.close();
+    for (final notifier in _sceneCubits.values) {
+      notifier.close();
     }
     _cubit.close();
     super.dispose();
@@ -152,8 +153,8 @@ class _PluginHomeScaffoldState extends State<PluginHomeScaffold>
     _tabController?.dispose();
     _tabController = null;
     _tabIndex = 0;
-    for (final cubit in _sceneCubits.values) {
-      cubit.close();
+    for (final notifier in _sceneCubits.values) {
+      notifier.close();
     }
     _sceneCubits.clear();
   }
@@ -213,17 +214,18 @@ class _PluginHomeScaffoldState extends State<PluginHomeScaffold>
           final hasTabBar = tabs.length > 1 && _tabController != null;
           final pluginMeta = state.pluginId.isEmpty
               ? (name: '', iconUrl: '')
-              : context.select<
-                  PluginRegistryCubit,
-                  ({String name, String iconUrl})
-                >(
-                  (cubit) => (
-                    name: cubit.state.pluginName(state.pluginId),
-                    iconUrl: cubit.state.pluginIconUrl(state.pluginId) ?? '',
+              : ref.watch(
+                  pluginRegistryProvider.select(
+                    (registry) => (
+                      name: registry.pluginName(state.pluginId),
+                      iconUrl: registry.pluginIconUrl(state.pluginId) ?? '',
+                    ),
                   ),
                 );
-          final leftHandMode = context.select<GlobalSettingCubit, bool>(
-            (cubit) => cubit.state.leftHandModeEnabled,
+          final leftHandMode = ref.watch(
+            globalSettingNotifierProvider.select(
+              (state) => state.leftHandModeEnabled,
+            ),
           );
           final pluginLabel = pluginMeta.name.isNotEmpty
               ? pluginMeta.name

@@ -1,16 +1,15 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zephyr/page/setting/real_sr/service/android_ncnn_model_config.dart';
 import 'package:zephyr/platform/desktop/window_logic.dart';
 import 'package:zephyr/type/enum.dart';
 
-part 'local_preference_cubit.freezed.dart';
-part 'local_preference_cubit.g.dart';
+part 'local_preference_provider.freezed.dart';
+part 'local_preference_provider.g.dart';
 
 /// 统一存放本机偏好的 `SharedPreferences` 键。
 ///
@@ -415,39 +414,64 @@ LocalSearchSubscriptionPreference _readSearchSubscription(Object? value) =>
 ///
 /// - 存储：只用一个 `SharedPreferences` 键 [localPreferenceStoreKey]（JSON）。
 /// - 迁移：首次加载时把历史散落键合并进统一键并清理，见 [_migrate]。
-/// - 访问：应用启动时 [ensureLoaded] 一次，之后 UI 走 `BlocProvider`，
-///   无 `BuildContext` 的服务直接用 [instance] / [ensureLoaded]。
-class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
-  LocalPreferenceCubit._() : super(const LocalPreferenceState());
+/// - 访问：应用启动时 [ensureLoaded] 一次，之后 UI 走
+///   [localPreferenceProvider]，无 `WidgetRef` 的服务直接用 [instance] /
+///   [ensureLoaded]。
+class LocalPreferenceStore {
+  LocalPreferenceStore._();
 
-  static LocalPreferenceCubit? _instance;
+  static LocalPreferenceStore? _instance;
 
   /// 进程级单例：`main()` 会在启动期加载它，测试里也可以直接读写。
-  static LocalPreferenceCubit get instance =>
-      _instance ??= LocalPreferenceCubit._();
+  static LocalPreferenceStore get instance =>
+      _instance ??= LocalPreferenceStore._();
 
   /// 保证单例已从磁盘加载（含一次性迁移），反复调用只真正执行一次。
-  static Future<LocalPreferenceCubit> ensureLoaded() async {
-    final cubit = instance;
-    await cubit.load();
-    return cubit;
+  static Future<LocalPreferenceStore> ensureLoaded() async {
+    final store = instance;
+    await store.load();
+    return store;
   }
 
   /// 只给测试用：丢掉单例，下次访问会重新从 `SharedPreferences` 读取。
   @visibleForTesting
   static void resetForTest() {
-    final cubit = _instance;
+    final store = _instance;
     _instance = null;
-    if (cubit != null && !cubit.isClosed) {
-      cubit.close();
+    if (store != null) {
+      store._disposed = true;
+      store._listeners.clear();
     }
   }
+
+  LocalPreferenceState _state = const LocalPreferenceState();
+  LocalPreferenceState get state => _state;
+
+  final Set<VoidCallback> _listeners = <VoidCallback>{};
+  bool _disposed = false;
 
   SharedPreferences? _prefs;
   Future<void>? _loading;
 
-  /// 写盘串行化：连续更新按 emit 顺序落盘，最终磁盘内容一定等于最新状态。
+  /// 写盘串行化：连续更新按变更顺序落盘，最终磁盘内容一定等于最新状态。
   Future<void> _pendingWrite = Future<void>.value();
+
+  void addListener(VoidCallback listener) {
+    if (_disposed) return;
+    _listeners.add(listener);
+  }
+
+  void removeListener(VoidCallback listener) {
+    _listeners.remove(listener);
+  }
+
+  void _setState(LocalPreferenceState next) {
+    if (_disposed) return;
+    _state = next;
+    for (final listener in List<VoidCallback>.of(_listeners)) {
+      listener();
+    }
+  }
 
   /// 幂等加载；并发调用共享同一次读取。
   Future<void> load() => _loading ??= _load();
@@ -461,8 +485,8 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
       debugPrint('本机偏好读取失败，已回退默认值: $error\n$stackTrace');
       next = const LocalPreferenceState();
     }
-    if (isClosed) return;
-    emit(next);
+    if (_disposed) return;
+    _setState(next);
   }
 
   Future<SharedPreferences> _ensurePrefs() async =>
@@ -493,7 +517,7 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
   /// `sync.device_id` 这些必须在 `runApp` 之前独立读取的键不在迁移范围内。
   Future<LocalPreferenceState> _migrate(SharedPreferences prefs) async {
     // 兼容「统一键已写入、迁移标记丢失」的中间态：以统一键为底再叠加旧键。
-    var state = _decode(prefs.getString(localPreferenceStoreKey));
+    var migratedState = _decode(prefs.getString(localPreferenceStoreKey));
     final consumedKeys = <String>[];
 
     T? take<T>(String key) {
@@ -503,16 +527,16 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
       return value;
     }
 
-    final bookshelf = state.bookshelf;
-    final webtoon = state.webtoon;
-    final pluginHome = state.pluginHome;
-    final realSr = state.realSr;
-    final update = state.update;
-    final desktopWindow = state.desktopWindow;
-    final font = state.font;
-    final sync = state.sync;
+    final bookshelf = migratedState.bookshelf;
+    final webtoon = migratedState.webtoon;
+    final pluginHome = migratedState.pluginHome;
+    final realSr = migratedState.realSr;
+    final update = migratedState.update;
+    final desktopWindow = migratedState.desktopWindow;
+    final font = migratedState.font;
+    final sync = migratedState.sync;
     // 搜索订阅提醒状态没有历史散落键，直接沿用统一键里的现值。
-    final searchSubscription = state.searchSubscription;
+    final searchSubscription = migratedState.searchSubscription;
 
     var gridColumns = bookshelf.gridColumns;
     var limitEnabled = webtoon.limitEnabled;
@@ -669,7 +693,7 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
     }
 
     // 旧键可能是任意历史值，统一过一遍 JSON 读取器，保证迁移后的状态合法。
-    state = LocalPreferenceState(
+    migratedState = LocalPreferenceState(
       bookshelf: LocalBookshelfPreference(
         gridColumns: _readGridColumns(gridColumns),
       ),
@@ -709,29 +733,30 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
       ),
       searchSubscription: searchSubscription,
     );
+    _state = migratedState;
 
-    await _write(prefs, state);
+    await _write(prefs, migratedState);
     await prefs.setBool(localPreferenceMigratedKey, true);
     for (final key in consumedKeys) {
       await prefs.remove(key);
     }
-    return state;
+    return migratedState;
   }
 
   Future<void> _write(SharedPreferences prefs, LocalPreferenceState state) =>
       prefs.setString(localPreferenceStoreKey, jsonEncode(state.toJson()));
 
-  /// 更新状态并落盘：先同步 emit 让 UI 立刻响应，再排队写盘。
+  /// 更新状态并落盘：先同步通知监听方让 UI 立刻响应，再排队写盘。
   ///
   /// 值没变化时不写盘也不广播。
   Future<void> _update(
     LocalPreferenceState Function(LocalPreferenceState current) changed,
   ) async {
     await load();
-    if (isClosed) return;
-    final next = changed(state);
-    if (next == state) return;
-    emit(next);
+    if (_disposed) return;
+    final next = changed(_state);
+    if (next == _state) return;
+    _setState(next);
     await _enqueueWrite(next);
   }
 
@@ -940,6 +965,98 @@ class LocalPreferenceCubit extends Cubit<LocalPreferenceState> {
   );
 }
 
+/// 本机偏好的 Riverpod Notifier，同步镜像 [LocalPreferenceStore] 状态。
+@Riverpod(keepAlive: true)
+class LocalPreference extends _$LocalPreference {
+  @override
+  LocalPreferenceState build() {
+    final store = LocalPreferenceStore.instance;
+    void listener() {
+      state = store.state;
+    }
+
+    store.addListener(listener);
+    ref.onDispose(() => store.removeListener(listener));
+    return store.state;
+  }
+
+  Future<void> setBookshelfGridColumns(int value) =>
+      LocalPreferenceStore.instance.setBookshelfGridColumns(value);
+
+  Future<void> setWebtoonScroll({bool? limitEnabled, int? speedPercent}) =>
+      LocalPreferenceStore.instance.setWebtoonScroll(
+        limitEnabled: limitEnabled,
+        speedPercent: speedPercent,
+      );
+
+  Future<void> setHomePluginId(String? pluginId) =>
+      LocalPreferenceStore.instance.setHomePluginId(pluginId);
+
+  Future<void> setCloudFavoritePluginId(String? pluginId) =>
+      LocalPreferenceStore.instance.setCloudFavoritePluginId(pluginId);
+
+  Future<void> setRealSrAutoUpscale(bool value) =>
+      LocalPreferenceStore.instance.setRealSrAutoUpscale(value);
+
+  Future<void> setRealSrResolutionThreshold(RealSrResolutionThreshold value) =>
+      LocalPreferenceStore.instance.setRealSrResolutionThreshold(value);
+
+  Future<void> setRealSrConcurrency(int? value) =>
+      LocalPreferenceStore.instance.setRealSrConcurrency(value);
+
+  Future<void> setRealSrTileSize(int value) =>
+      LocalPreferenceStore.instance.setRealSrTileSize(value);
+
+  Future<void> setRealSrNoiseLevel(RealSrNoiseLevel value) =>
+      LocalPreferenceStore.instance.setRealSrNoiseLevel(value);
+
+  Future<void> setRealSrCoreMlFamilyId(String? value) =>
+      LocalPreferenceStore.instance.setRealSrCoreMlFamilyId(value);
+
+  Future<void> setRealSrCoreMlVariantFileName(String? value) =>
+      LocalPreferenceStore.instance.setRealSrCoreMlVariantFileName(value);
+
+  Future<void> setRealSrAndroidNcnnMode(AndroidNcnnMode value) =>
+      LocalPreferenceStore.instance.setRealSrAndroidNcnnMode(value);
+
+  Future<void> setRealSrAndroidNcnnNoise(AndroidNcnnNoise value) =>
+      LocalPreferenceStore.instance.setRealSrAndroidNcnnNoise(value);
+
+  Future<void> setRealSrDesktopNcnnMode(AndroidNcnnMode value) =>
+      LocalPreferenceStore.instance.setRealSrDesktopNcnnMode(value);
+
+  Future<void> setRealSrDesktopNcnnNoise(AndroidNcnnNoise value) =>
+      LocalPreferenceStore.instance.setRealSrDesktopNcnnNoise(value);
+
+  Future<void> setRealSrOhosUseCpu(bool value) =>
+      LocalPreferenceStore.instance.setRealSrOhosUseCpu(value);
+
+  Future<void> setUpdateSnoozeUntilMs(int? value) =>
+      LocalPreferenceStore.instance.setUpdateSnoozeUntilMs(value);
+
+  Future<void> setChangelogSeenVersion(String? value) =>
+      LocalPreferenceStore.instance.setChangelogSeenVersion(value);
+
+  Future<void> setDesktopWindowMaximized(bool value) =>
+      LocalPreferenceStore.instance.setDesktopWindowMaximized(value);
+
+  Future<void> setDesktopCloseBehavior(DesktopCloseBehavior value) =>
+      LocalPreferenceStore.instance.setDesktopCloseBehavior(value);
+
+  Future<void> setFontProfilePath(int weight, String? path) =>
+      LocalPreferenceStore.instance.setFontProfilePath(weight, path);
+
+  Future<void> clearFontProfiles() =>
+      LocalPreferenceStore.instance.clearFontProfiles();
+
+  Future<void> setSyncSettingsBlockMetaJson(String? value) =>
+      LocalPreferenceStore.instance.setSyncSettingsBlockMetaJson(value);
+
+  Future<void> markSearchSubscriptionSortReminderCompleted() =>
+      LocalPreferenceStore.instance
+          .markSearchSubscriptionSortReminderCompleted();
+}
+
 const String _legacyGridColumnsKey = 'bookshelf_grid_columns';
 const String _legacyWebtoonLimitKey = 'webtoon_scroll_limit_enabled';
 const String _legacyWebtoonSpeedKey = 'webtoon_scroll_speed_percent';
@@ -975,14 +1092,3 @@ const Map<int, String> _legacyFontKeys = <int, String>{
   800: 'font_profile_w800',
   900: 'font_profile_w900',
 };
-
-/// 读取本机偏好的便捷入口，等价于 `context.read<LocalPreferenceCubit>()`。
-extension LocalPreferenceContextX on BuildContext {
-  /// 监听并读取本机偏好（值变化会重建当前 widget）。
-  LocalPreferenceState watchLocalPreference() =>
-      watch<LocalPreferenceCubit>().state;
-
-  /// 只取一次本机偏好，适合事件回调与跳转逻辑。
-  LocalPreferenceState readLocalPreference() =>
-      read<LocalPreferenceCubit>().state;
-}

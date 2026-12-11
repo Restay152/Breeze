@@ -1,11 +1,11 @@
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/router/router.gr.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/page/comic_follow/view/search_subscription_display.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/page/search_result/bloc/search_bloc.dart';
@@ -20,35 +20,31 @@ import 'package:zephyr/widgets/toast.dart';
 ///
 /// 由 [ComicFollowPage] 的顶层切换器挂载，`query` 来自
 /// `SearchableListScaffold` 的原位搜索框。
-class SearchSubscriptionView extends StatelessWidget {
+class SearchSubscriptionView extends ConsumerWidget {
   const SearchSubscriptionView({super.key, this.query = ''});
 
   final String query;
 
   @override
-  Widget build(BuildContext context) {
-    return BlocBuilder<SearchSubscriptionCubit, SearchSubscriptionState>(
-      builder: (context, state) {
-        switch (state.status) {
-          case SearchSubscriptionStatus.initial:
-          case SearchSubscriptionStatus.loading:
-            return const Center(child: CalmLoading());
-          case SearchSubscriptionStatus.failure:
-            return ErrorView(
-              errorMessage: t.searchSubscription.loadFailed(
-                result: state.result,
-              ),
-              onRetry: () =>
-                  context.read<SearchSubscriptionCubit>().loadFromDatabase(),
-            );
-          case SearchSubscriptionStatus.success:
-            if (state.items.where((item) => !item.deleted).isEmpty) {
-              return _buildEmptyView(context);
-            }
-            return _buildContent(context, state);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(searchSubscriptionNotifierProvider);
+    switch (state.status) {
+      case SearchSubscriptionStatus.initial:
+      case SearchSubscriptionStatus.loading:
+        return const Center(child: CalmLoading());
+      case SearchSubscriptionStatus.failure:
+        return ErrorView(
+          errorMessage: t.searchSubscription.loadFailed(result: state.result),
+          onRetry: () => ref
+              .read(searchSubscriptionNotifierProvider.notifier)
+              .loadFromDatabase(),
+        );
+      case SearchSubscriptionStatus.success:
+        if (state.items.where((item) => !item.deleted).isEmpty) {
+          return _buildEmptyView(context);
         }
-      },
-    );
+        return _buildContent(context, ref, state);
+    }
   }
 
   Widget _buildEmptyView(BuildContext context) {
@@ -67,7 +63,11 @@ class SearchSubscriptionView extends StatelessWidget {
     );
   }
 
-  Widget _buildContent(BuildContext context, SearchSubscriptionState state) {
+  Widget _buildContent(
+    BuildContext context,
+    WidgetRef ref,
+    SearchSubscriptionState state,
+  ) {
     return CalmControlledTabs(
       index: state.filter.index,
       length: SearchSubscriptionFilter.values.length,
@@ -82,7 +82,8 @@ class SearchSubscriptionView extends StatelessWidget {
               children: [
                 for (final filter in SearchSubscriptionFilter.values)
                   Builder(
-                    builder: (context) => _buildList(context, state, filter),
+                    builder: (context) =>
+                        _buildList(context, ref, state, filter),
                   ),
               ],
             ),
@@ -94,6 +95,7 @@ class SearchSubscriptionView extends StatelessWidget {
 
   Widget _buildList(
     BuildContext context,
+    WidgetRef ref,
     SearchSubscriptionState state,
     SearchSubscriptionFilter filter,
   ) {
@@ -119,8 +121,8 @@ class SearchSubscriptionView extends StatelessWidget {
                 label: t.searchSubscription.showAll,
                 icon: Icons.done_all_rounded,
                 variant: CalmButtonVariant.tonal,
-                onPressed: () => context
-                    .read<SearchSubscriptionCubit>()
+                onPressed: () => ref
+                    .read(searchSubscriptionNotifierProvider.notifier)
                     .setFilter(SearchSubscriptionFilter.all),
               ),
             ),
@@ -130,7 +132,8 @@ class SearchSubscriptionView extends StatelessWidget {
     }
 
     return RefreshIndicator(
-      onRefresh: () => context.read<SearchSubscriptionCubit>().checkUpdates(),
+      onRefresh: () =>
+          ref.read(searchSubscriptionNotifierProvider.notifier).checkUpdates(),
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 2, 16, 88),
@@ -149,13 +152,13 @@ class SearchSubscriptionView extends StatelessWidget {
 }
 
 /// 顶部摘要条：未读订阅数 + 最近检测时间 + 全部已读 + 刷新检测。
-class _SummaryBar extends StatelessWidget {
+class _SummaryBar extends ConsumerWidget {
   const _SummaryBar({required this.state});
 
   final SearchSubscriptionState state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.calm;
     final m = context.calmMetrics;
     final unread = state.updateCount;
@@ -238,7 +241,7 @@ class _SummaryBar extends StatelessWidget {
               CalmIconButton(
                 icon: Icons.done_all_rounded,
                 tooltip: t.searchSubscription.markAllReadHint,
-                onPressed: () => _markAllAsRead(context),
+                onPressed: () => _markAllAsRead(context, ref),
               ),
             ],
             const SizedBox(width: 6),
@@ -247,8 +250,9 @@ class _SummaryBar extends StatelessWidget {
               tooltip: t.searchSubscription.refreshHint,
               onPressed: state.isCheckingUpdates
                   ? null
-                  : () =>
-                        context.read<SearchSubscriptionCubit>().checkUpdates(),
+                  : () => ref
+                        .read(searchSubscriptionNotifierProvider.notifier)
+                        .checkUpdates(),
             ),
           ],
         ),
@@ -256,8 +260,8 @@ class _SummaryBar extends StatelessWidget {
     );
   }
 
-  Future<void> _markAllAsRead(BuildContext context) async {
-    await context.read<SearchSubscriptionCubit>().markAllAsRead();
+  Future<void> _markAllAsRead(BuildContext context, WidgetRef ref) async {
+    await ref.read(searchSubscriptionNotifierProvider.notifier).markAllAsRead();
     if (context.mounted) {
       showSuccessToast(t.searchSubscription.markAllReadDone);
     }
@@ -265,15 +269,15 @@ class _SummaryBar extends StatelessWidget {
 }
 
 /// 筛选行：全部 / 有更新未读 胶囊分段控件 + 排序菜单。
-class _FilterRow extends StatelessWidget {
+class _FilterRow extends ConsumerWidget {
   const _FilterRow({required this.state, required this.controller});
 
   final TabController controller;
   final SearchSubscriptionState state;
 
   @override
-  Widget build(BuildContext context) {
-    final cubit = context.read<SearchSubscriptionCubit>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(searchSubscriptionNotifierProvider.notifier);
     final sortLabel = switch (state.sort) {
       SearchSubscriptionSort.recentCheck =>
         t.searchSubscription.sortRecentCheck,
@@ -300,7 +304,7 @@ class _FilterRow extends StatelessWidget {
                 icon: Icons.fiber_new_outlined,
               ),
             ],
-            onChanged: cubit.setFilter,
+            onChanged: notifier.setFilter,
           ),
           const Spacer(),
           CalmSortMenu<SearchSubscriptionSort>(
@@ -321,7 +325,7 @@ class _FilterRow extends StatelessWidget {
                 icon: Icons.bookmark_added_outlined,
               ),
             ],
-            onSelected: cubit.setSort,
+            onSelected: notifier.setSort,
             label: sortLabel,
           ),
         ],
@@ -331,7 +335,7 @@ class _FilterRow extends StatelessWidget {
 }
 
 /// 单条订阅卡片：封面 + 标题 + 插件 + 最新一本 + 红点 + 时间 + 单条刷新 + 删除。
-class _SubscriptionCard extends StatelessWidget {
+class _SubscriptionCard extends ConsumerWidget {
   const _SubscriptionCard({super.key, required this.subscription});
 
   final SearchSubscription subscription;
@@ -340,15 +344,19 @@ class _SubscriptionCard extends StatelessWidget {
   static const _coverHeight = 112.0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.calm;
     final hasUpdate = hasSearchSubscriptionUpdate(subscription);
     final unreadChapters = searchSubscriptionUnreadChapters(subscription);
     final cover = resolveSearchSubscriptionCover(subscription);
 
-    return BlocSelector<PluginRegistryCubit, PluginRegistryState, String>(
-      selector: (registry) => registry.pluginName(subscription.source),
-      builder: (context, pluginName) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final pluginName = ref.watch(
+          pluginRegistryProvider.select(
+            (registry) => registry.pluginName(subscription.source),
+          ),
+        );
         final title = resolveSearchSubscriptionTitle(
           subscription,
           pluginName: pluginName,
@@ -368,13 +376,13 @@ class _SubscriptionCard extends StatelessWidget {
             child: Icon(Icons.delete_outline_rounded, color: c.danger),
           ),
           confirmDismiss: (_) => _askUnsubscribe(context, title),
-          onDismissed: (_) => _remove(context),
+          onDismissed: (_) => _remove(context, ref),
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => _openSearchResult(context),
-              onLongPress: () => _confirmAndRemove(context, title),
+              onLongPress: () => _confirmAndRemove(context, ref, title),
               child: CalmCard(
                 padding: EdgeInsets.zero,
                 color: hasUpdate
@@ -425,13 +433,14 @@ class _SubscriptionCard extends StatelessWidget {
                                         const SizedBox(height: 8),
                                         _buildLatestLine(
                                           context,
+                                          ref,
                                           hasUpdate: hasUpdate,
                                         ),
                                       ],
                                     ),
                                     Padding(
                                       padding: const EdgeInsets.only(top: 6),
-                                      child: _buildBottomRow(context),
+                                      child: _buildBottomRow(context, ref),
                                     ),
                                   ],
                                 ),
@@ -563,12 +572,16 @@ class _SubscriptionCard extends StatelessWidget {
     );
   }
 
-  Widget _buildLatestLine(BuildContext context, {required bool hasUpdate}) {
+  Widget _buildLatestLine(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool hasUpdate,
+  }) {
     final c = context.calm;
     final m = context.calmMetrics;
     if (subscription.lastCheckFailed) {
       return GestureDetector(
-        onTap: () => _refreshSingle(context),
+        onTap: () => _refreshSingle(context, ref),
         child: Row(
           children: [
             Icon(
@@ -638,7 +651,7 @@ class _SubscriptionCard extends StatelessWidget {
     );
   }
 
-  Widget _buildBottomRow(BuildContext context) {
+  Widget _buildBottomRow(BuildContext context, WidgetRef ref) {
     final c = context.calm;
     final m = context.calmMetrics;
     return Row(
@@ -665,7 +678,7 @@ class _SubscriptionCard extends StatelessWidget {
           tooltip: t.searchSubscription.refreshHint,
           size: m.isMobile ? 34 : 30,
           iconSize: m.isMobile ? 18 : 15,
-          onPressed: () => _refreshSingle(context),
+          onPressed: () => _refreshSingle(context, ref),
         ),
         const SizedBox(width: 8),
         CalmIconButton(
@@ -675,6 +688,7 @@ class _SubscriptionCard extends StatelessWidget {
           iconSize: m.isMobile ? 18 : 15,
           onPressed: () => _confirmAndRemove(
             context,
+            ref,
             resolveSearchSubscriptionTitle(
               subscription,
               pluginName: '',
@@ -702,13 +716,13 @@ class _SubscriptionCard extends StatelessWidget {
     return t.searchSubscription.checkedDaysAgo(days: diff.inDays);
   }
 
-  Future<void> _refreshSingle(BuildContext context) async {
-    final cubit = context.read<SearchSubscriptionCubit>();
-    await cubit.checkUpdateForItem(subscription);
+  Future<void> _refreshSingle(BuildContext context, WidgetRef ref) async {
+    final notifier = ref.read(searchSubscriptionNotifierProvider.notifier);
+    await notifier.checkUpdateForItem(subscription);
     if (!context.mounted) return;
     // 以落库后的最新状态为准：失败（插件不可用 / 网络抖动）时给重试提示，
     // 不能报「暂无更新」。
-    final latest = cubit.subscriptionFor(subscription.uniqueKey);
+    final latest = notifier.subscriptionFor(subscription.uniqueKey);
     if (latest?.lastCheckFailed == true) {
       showWarningToast(t.searchSubscription.checkFailedTapRetry);
       return;
@@ -720,10 +734,14 @@ class _SubscriptionCard extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmAndRemove(BuildContext context, String title) async {
+  Future<void> _confirmAndRemove(
+    BuildContext context,
+    WidgetRef ref,
+    String title,
+  ) async {
     final confirmed = await _askUnsubscribe(context, title);
     if (confirmed == true && context.mounted) {
-      await _remove(context);
+      await _remove(context, ref);
     }
   }
 
@@ -756,10 +774,10 @@ class _SubscriptionCard extends StatelessWidget {
     );
   }
 
-  Future<void> _remove(BuildContext context) async {
-    await context.read<SearchSubscriptionCubit>().removeSubscription(
-      subscription,
-    );
+  Future<void> _remove(BuildContext context, WidgetRef ref) async {
+    await ref
+        .read(searchSubscriptionNotifierProvider.notifier)
+        .removeSubscription(subscription);
     if (context.mounted) {
       showSuccessToast(t.searchSubscription.deleted);
     }

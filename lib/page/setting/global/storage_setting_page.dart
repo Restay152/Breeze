@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/config/global/global_setting.dart';
@@ -11,20 +11,21 @@ import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/setting/global/server_storage_section.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/widgets/toast.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
 @RoutePage()
-class StorageSettingPage extends StatefulWidget {
+class StorageSettingPage extends ConsumerStatefulWidget {
   const StorageSettingPage({super.key});
 
   @override
-  State<StorageSettingPage> createState() => _StorageSettingPageState();
+  ConsumerState<StorageSettingPage> createState() => _StorageSettingPageState();
 }
 
-class _StorageSettingPageState extends State<StorageSettingPage> {
+class _StorageSettingPageState extends ConsumerState<StorageSettingPage> {
   int? _cacheSizeBytes;
   bool _cacheCalculating = false;
 
@@ -104,7 +105,10 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
     }
   }
 
-  Widget _customExportPath(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _customExportPath(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     final exportPath = state.customExportPath.trim();
     if (isOhos) return const SizedBox.shrink();
     final m = context.calmMetrics;
@@ -122,7 +126,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
               iconSize: m.isMobile ? 18 : 14,
               tooltip: t.common.clear,
               onPressed: () {
-                cubit.updateState(
+                notifier.updateState(
                   (current) => current.copyWith(customExportPath: ''),
                 );
                 showSuccessToast(t.common.settingSaved);
@@ -139,7 +143,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
       onTap: () async {
         final selected = await getDirectoryPath();
         if (selected != null && selected.trim().isNotEmpty) {
-          cubit.updateState(
+          notifier.updateState(
             (current) => current.copyWith(customExportPath: selected),
           );
           showSuccessToast(t.common.settingSaved);
@@ -150,8 +154,8 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<GlobalSettingCubit>();
-    final state = cubit.state;
+    final state = ref.watch(globalSettingNotifierProvider);
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
     final sizeText = _cacheCalculating
         ? t.settings.calculatingCache
         : _formatCacheSize(_cacheSizeBytes);
@@ -206,7 +210,7 @@ class _StorageSettingPageState extends State<StorageSettingPage> {
             ),
             // 自定义导出目录依赖本地文件系统，Web 上没有意义。
             if (!BreezePlatform.isIOS && !isWeb)
-              _customExportPath(state, cubit),
+              _customExportPath(state, notifier),
           ]),
           if (serverMode) ...[
             settingSectionTitle(

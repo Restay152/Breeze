@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/platform/desktop/desktop_window.dart';
@@ -44,7 +43,7 @@ class WindowLogic {
   static Timer? _saveTimer;
 
   /// 初始化窗口并恢复上次的状态
-  static Future<void> initWindow(BuildContext context) async {
+  static Future<void> initWindow() async {
     if (!isDesktop) {
       return;
     }
@@ -53,9 +52,7 @@ class WindowLogic {
       logger.w('initWindow: 主窗口尚未就绪，跳过窗口初始化');
       return;
     }
-    if (!context.mounted) return;
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
-    final state = globalSettingCubit.state;
+    final state = GlobalSettingStore.instance.state;
 
     // 1. 读取保存的大小 (默认为 1280x720)
     final width = state.windowWidth;
@@ -99,22 +96,22 @@ class WindowLogic {
   }
 
   /// 保存当前窗口状态
-  static void saveWindowState(BuildContext context) {
+  static void saveWindowState() {
     _saveTimer?.cancel();
     _saveTimer = Timer(_saveDebounceDuration, () {
       _saveTimer = null;
-      unawaited(_saveWindowState(context));
+      unawaited(_saveWindowState());
     });
   }
 
   /// 退出或隐藏前立即保存一次，避免节流漏掉最后一次最大化状态变化。
-  static Future<void> saveWindowStateImmediately(BuildContext context) async {
+  static Future<void> saveWindowStateImmediately() async {
     _saveTimer?.cancel();
     _saveTimer = null;
-    await _saveWindowState(context);
+    await _saveWindowState();
   }
 
-  static Future<void> _saveWindowState(BuildContext context) async {
+  static Future<void> _saveWindowState() async {
     if (!BreezePlatform.isWindows &&
         !BreezePlatform.isMacOS &&
         !BreezePlatform.isLinux) {
@@ -124,15 +121,14 @@ class WindowLogic {
     final window = mainWindow;
     if (window == null) return;
 
-    if (!context.mounted) return;
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
+    final settingNotifier = GlobalSettingStore.instance;
     // 窗口最小化时，Windows、macOS 和 Linux 可能会返回虚拟的屏幕外坐标。
     // 直接跳过保存，保留最近一次正常窗口状态，避免下次启动窗口跑到屏幕外。
     if (window.isMinimized) return;
 
     final maximized = window.isMaximized;
     await _saveWindowMaximized(maximized);
-    final current = globalSettingCubit.state;
+    final current = settingNotifier.state;
     final size = maximized
         ? Size(current.windowWidth, current.windowHeight)
         : window.size.toSize();
@@ -140,7 +136,7 @@ class WindowLogic {
         ? Offset(current.windowX, current.windowY)
         : window.position.toOffset();
 
-    globalSettingCubit.updateState(
+    settingNotifier.updateState(
       (current) => current.copyWith(
         windowWidth: size.width,
         windowHeight: size.height,
@@ -188,18 +184,18 @@ class WindowLogic {
   }
 
   static Future<bool> _loadWindowMaximized() async {
-    final state = (await LocalPreferenceCubit.ensureLoaded()).state;
+    final state = (await LocalPreferenceStore.ensureLoaded()).state;
     return state.desktopWindow.maximized;
   }
 
   static Future<void> _saveWindowMaximized(bool value) =>
-      LocalPreferenceCubit.instance.setDesktopWindowMaximized(value);
+      LocalPreferenceStore.instance.setDesktopWindowMaximized(value);
 
   static Future<DesktopCloseBehavior> loadCloseBehavior() async {
-    final state = (await LocalPreferenceCubit.ensureLoaded()).state;
+    final state = (await LocalPreferenceStore.ensureLoaded()).state;
     return state.desktopWindow.closeBehavior;
   }
 
   static Future<void> saveCloseBehavior(DesktopCloseBehavior value) =>
-      LocalPreferenceCubit.instance.setDesktopCloseBehavior(value);
+      LocalPreferenceStore.instance.setDesktopCloseBehavior(value);
 }

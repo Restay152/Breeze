@@ -1,4 +1,4 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/global/global_setting.dart';
@@ -6,12 +6,7 @@ import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/global/sync_setting_page.dart';
 import 'package:zephyr/ui/ui.dart';
 
-class _TestGlobalSettingCubit extends GlobalSettingCubit {
-  @override
-  void updateState(GlobalSettingState Function(GlobalSettingState) updates) {
-    emit(updates(state));
-  }
-}
+import '../support/global_setting_test_helper.dart';
 
 GlobalSettingState _configuredState() {
   return const GlobalSettingState().copyWith(
@@ -62,14 +57,11 @@ void main() {
 
   testWidgets('同步设置页可修改间隔数值和单位', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
-    final cubit = _TestGlobalSettingCubit();
-    cubit.emit(_configuredState());
+    final store = resetGlobalSettingForTest();
+    store.adoptRestoredState(_configuredState());
 
     await tester.pumpWidget(
-      BlocProvider<GlobalSettingCubit>.value(
-        value: cubit,
-        child: const MaterialApp(home: SyncSettingPage()),
-      ),
+      ProviderScope(child: const MaterialApp(home: SyncSettingPage())),
     );
     await tester.pump();
 
@@ -86,20 +78,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(cubit.state.syncSetting.syncInterval, 30);
-    expect(cubit.state.syncSetting.syncIntervalUnit, SyncIntervalUnit.second);
+    expect(store.state.syncSetting.syncInterval, 30);
+    expect(store.state.syncSetting.syncIntervalUnit, SyncIntervalUnit.second);
   });
 
   testWidgets('间隔数值非法时不保存', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
-    final cubit = _TestGlobalSettingCubit();
-    cubit.emit(_configuredState());
+    final store = resetGlobalSettingForTest();
+    store.adoptRestoredState(_configuredState());
 
     await tester.pumpWidget(
-      BlocProvider<GlobalSettingCubit>.value(
-        value: cubit,
-        child: const MaterialApp(home: SyncSettingPage()),
-      ),
+      ProviderScope(child: const MaterialApp(home: SyncSettingPage())),
     );
     await tester.pump();
 
@@ -110,7 +99,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(t.settings.syncIntervalInvalid), findsOneWidget);
-    expect(cubit.state.syncSetting.syncInterval, 5);
-    expect(cubit.state.syncSetting.syncIntervalUnit, SyncIntervalUnit.minute);
+    expect(store.state.syncSetting.syncInterval, 5);
+    expect(store.state.syncSetting.syncIntervalUnit, SyncIntervalUnit.minute);
   });
 }

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/cubit/string_select.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_seamless_cubit.dart';
@@ -21,6 +21,7 @@ class ReaderHistoryController {
     required this.from,
     required this.comicInfo,
     required this.stringSelectCubit,
+    required this.readEffectiveSetting,
     required this.getStoredPageIndex,
     required this.getCurrentChapterOrder,
     required this.getEpInfo,
@@ -33,6 +34,12 @@ class ReaderHistoryController {
   final String from;
   final dynamic comicInfo;
   final StringSelectCubit stringSelectCubit;
+
+  /// 有效阅读设置（全局 + 本漫覆盖），由阅读页构造闭包注入。
+  ///
+  /// 周期性落盘的回调可能在 widget 卸载后仍被触发一次，这里不持有
+  /// `WidgetRef` / `BuildContext`，闭包内部走进程级单例，始终有效。
+  final ReadSettingState Function() readEffectiveSetting;
   final int Function() getStoredPageIndex;
   final int Function() getCurrentChapterOrder;
   final NormalComicEpInfo Function() getEpInfo;
@@ -100,7 +107,7 @@ class ReaderHistoryController {
         }
         return;
       }
-      final readSetting = context.readEffectiveReadSetting();
+      final readSetting = readEffectiveSetting();
       final seamlessCubit = context.read<ReaderSeamlessCubit>();
       if (!seamlessCubit.isSeamlessEnabled()) {
         isSkipped = true;
@@ -139,7 +146,7 @@ class ReaderHistoryController {
         if (!context.mounted) return;
 
         final cubit = context.read<ReaderCubit>();
-        final readSetting = context.readEffectiveReadSetting();
+        final readSetting = readEffectiveSetting();
         final totalSlots = cubit.state.totalSlots;
         if (totalSlots <= 0) return;
 

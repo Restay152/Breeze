@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/page/mobile_tab_scaffold.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/service/download/download_queue_manager.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
 import 'package:zephyr/service/lifecycle/ios_background_keep_alive_service.dart';
 import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
@@ -38,16 +38,17 @@ import 'package:zephyr/page/discover/view/discover_page.dart';
 import 'package:zephyr/page/more/view/more.dart';
 import 'package:zephyr/page/plugin_home/plugin_home.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 @RoutePage()
-class NavigationBar extends StatefulWidget {
+class NavigationBar extends ConsumerStatefulWidget {
   const NavigationBar({super.key});
 
   @override
-  State<NavigationBar> createState() => _NavigationBarState();
+  ConsumerState<NavigationBar> createState() => _NavigationBarState();
 }
 
-class _NavigationBarState extends State<NavigationBar> {
+class _NavigationBarState extends ConsumerState<NavigationBar> {
   // _selectedBaseIndex 为规范 tab 序号：0 首页，1 云收藏，2 书架，3 发现，4 更多；
   // 前两项可隐藏，实际位置由可见列表换算，切换开关时保持指向同一页面。
   int _selectedBaseIndex = 0;
@@ -57,7 +58,7 @@ class _NavigationBarState extends State<NavigationBar> {
   DateTime? _lastToastShownAt;
   (ToastType, String?, String, Duration)? _lastToastEvent;
   Timer? _autoSyncTimer;
-  StreamSubscription<GlobalSettingState>? _globalSettingSubscription;
+  ProviderSubscription<GlobalSettingState>? _globalSettingSubscription;
   StreamSubscription<BreezeServerEvent>? _serverSyncSubscription;
   StreamSubscription<NoticeSync>? _noticeSyncSubscription;
   StreamSubscription<NeedLogin>? _needLoginSubscription;
@@ -79,7 +80,7 @@ class _NavigationBarState extends State<NavigationBar> {
         checkUpdate(context);
       }
       _autoSync();
-      manageCacheSize(context);
+      manageCacheSize(ref);
       await DownloadQueueManager.instance.resetStuckTasks();
       await DownloadQueueManager.instance.watchTasks(
         startupResumeDelay: const Duration(minutes: 1),
@@ -92,7 +93,7 @@ class _NavigationBarState extends State<NavigationBar> {
         await IosBackgroundKeepAliveService.instance.syncOnAppStart();
       }
     });
-    final globalSetting = context.read<GlobalSettingCubit>().state;
+    final globalSetting = ref.read(globalSettingNotifierProvider);
     _selectedBaseIndex = _normalizeBaseIndex(
       globalSetting.welcomePageNum,
       globalSetting,
@@ -114,20 +115,20 @@ class _NavigationBarState extends State<NavigationBar> {
     } else {
       _restartAutoSyncTimer();
     }
-    _globalSettingSubscription = context
-        .read<GlobalSettingCubit>()
-        .stream
-        .listen((state) {
-          if (AppClientModeStore.isServerMode) return;
-          final next = state.syncSetting.syncIntervalUnit.durationFor(
-            state.syncSetting.syncInterval,
-          );
-          if (next == _autoSyncInterval) {
-            return;
-          }
-          _autoSyncInterval = next;
-          _restartAutoSyncTimer();
-        });
+    _globalSettingSubscription = ref.listenManual(
+      globalSettingNotifierProvider,
+      (previous, state) {
+        if (AppClientModeStore.isServerMode) return;
+        final next = state.syncSetting.syncIntervalUnit.durationFor(
+          state.syncSetting.syncInterval,
+        );
+        if (next == _autoSyncInterval) {
+          return;
+        }
+        _autoSyncInterval = next;
+        _restartAutoSyncTimer();
+      },
+    );
 
     // 用来手动触发同步（C/S 模式下 `_autoSync` 自己会跳过，服务端排期器负责跑）。
     _noticeSyncSubscription = eventBus.on<NoticeSync>().listen((event) {
@@ -145,7 +146,7 @@ class _NavigationBarState extends State<NavigationBar> {
 
   @override
   void dispose() {
-    _globalSettingSubscription?.cancel();
+    _globalSettingSubscription?.close();
     _autoSyncTimer?.cancel();
     _serverSyncSubscription?.cancel();
     _noticeSyncSubscription?.cancel();
@@ -156,7 +157,7 @@ class _NavigationBarState extends State<NavigationBar> {
 
   @override
   Widget build(BuildContext context) {
-    final globalSettingState = context.watch<GlobalSettingCubit>().state;
+    final globalSettingState = ref.watch(globalSettingNotifierProvider);
     // 开关仅在 Android 展示；同时限制实际行为，避免同步设置后影响其他平台。
     final backPressExitEnabled =
         BreezePlatform.isAndroid && globalSettingState.backPressExitEnabled;
@@ -355,8 +356,8 @@ class _NavigationBarState extends State<NavigationBar> {
     }
     _autoSyncRunning = true;
     try {
-      final globalSettingCubit = context.read<GlobalSettingCubit>();
-      final globalState = globalSettingCubit.state;
+      final globalSettingStore = GlobalSettingStore.instance;
+      final globalState = globalSettingStore.state;
 
       if (!force && globalState.syncSetting.autoSync == false) {
         return;
@@ -369,9 +370,11 @@ class _NavigationBarState extends State<NavigationBar> {
       try {
         await autoSync(
           globalState,
-          globalSettingCubit: globalSettingCubit,
-          comicFollowCubit: context.read<ComicFollowCubit>(),
-          searchSubscriptionCubit: context.read<SearchSubscriptionCubit>(),
+          globalSettingStore: globalSettingStore,
+          comicFollowNotifier: ref.read(comicFollowNotifierProvider.notifier),
+          searchSubscriptionNotifier: ref.read(
+            searchSubscriptionNotifierProvider.notifier,
+          ),
         );
         if (globalState.syncSetting.syncNotify) {
           showSuccessToast(
@@ -425,9 +428,8 @@ class _NavigationBarState extends State<NavigationBar> {
     if (!mounted) return;
     final succeeded = event.kind == BreezeServerEventKinds.syncSucceeded;
     final manual = event.syncManual;
-    final notify = context
-        .read<GlobalSettingCubit>()
-        .state
+    final notify = ref
+        .read(globalSettingNotifierProvider)
         .syncSetting
         .syncNotify;
     if (succeeded) {
@@ -456,27 +458,31 @@ class _NavigationBarState extends State<NavigationBar> {
   /// 服务端同步 / 恢复之后重新拉一次客户端缓存（追更、插件、全局设置）。
   Future<void> _refreshAfterServerSync() async {
     if (!mounted) return;
-    final comicFollowCubit = context.read<ComicFollowCubit>();
-    final searchSubscriptionCubit = context.read<SearchSubscriptionCubit>();
-    final pluginRegistryCubit = context.read<PluginRegistryCubit>();
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
+    final comicFollowNotifier = ref.read(comicFollowNotifierProvider.notifier);
+    final searchSubscriptionNotifier = ref.read(
+      searchSubscriptionNotifierProvider.notifier,
+    );
+    final pluginRegistryNotifier = ref.read(pluginRegistryProvider.notifier);
+    final globalSettingNotifier = ref.read(
+      globalSettingNotifierProvider.notifier,
+    );
     try {
-      await comicFollowCubit.loadFromDatabase();
+      await comicFollowNotifier.loadFromDatabase();
     } catch (e, stackTrace) {
       logger.w('刷新追更列表失败', error: e, stackTrace: stackTrace);
     }
     try {
-      await searchSubscriptionCubit.loadFromDatabase();
+      await searchSubscriptionNotifier.loadFromDatabase();
     } catch (e, stackTrace) {
       logger.w('刷新搜索订阅列表失败', error: e, stackTrace: stackTrace);
     }
     try {
-      await pluginRegistryCubit.refresh();
+      await pluginRegistryNotifier.refresh();
     } catch (e, stackTrace) {
       logger.w('刷新插件注册表失败', error: e, stackTrace: stackTrace);
     }
     try {
-      await globalSettingCubit.initBox();
+      await globalSettingNotifier.initBox();
     } catch (e, stackTrace) {
       logger.w('刷新全局设置失败', error: e, stackTrace: stackTrace);
     }
@@ -640,7 +646,7 @@ class _NavigationBarState extends State<NavigationBar> {
         if (!context.mounted) {
           return;
         }
-        await context.read<ComicFollowCubit>().checkUpdates();
+        await ref.read(comicFollowNotifierProvider.notifier).checkUpdates();
       } catch (e, stackTrace) {
         logger.e('启动后追更检测失败', error: e, stackTrace: stackTrace);
       }
@@ -648,10 +654,12 @@ class _NavigationBarState extends State<NavigationBar> {
         if (!context.mounted) {
           return;
         }
-        if (!context.read<GlobalSettingCubit>().state.showSearchSubscription) {
+        if (!ref.read(globalSettingNotifierProvider).showSearchSubscription) {
           return;
         }
-        await context.read<SearchSubscriptionCubit>().checkUpdates();
+        await ref
+            .read(searchSubscriptionNotifierProvider.notifier)
+            .checkUpdates();
       } catch (e, stackTrace) {
         logger.e('启动后搜索订阅检测失败', error: e, stackTrace: stackTrace);
       }

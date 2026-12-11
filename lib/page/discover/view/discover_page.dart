@@ -2,7 +2,6 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/router/router.gr.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/discover/cubit/discover_cubit.dart';
 import 'package:zephyr/page/discover/service/discover_router.dart';
@@ -19,9 +18,8 @@ class DiscoverPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final registry = context.read<PluginRegistryCubit>();
     return BlocProvider(
-      create: (_) => DiscoverCubit(registry: registry)..load(),
+      create: (_) => DiscoverCubit()..load(),
       child: const _DiscoverView(),
     );
   }

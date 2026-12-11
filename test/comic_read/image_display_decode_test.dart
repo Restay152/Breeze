@@ -5,11 +5,14 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/image_size_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/widgets/image/image_display.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+
+import '../support/global_setting_test_helper.dart';
 
 /// 1x1 透明 PNG。
 final Uint8List _onePixelPng = base64Decode(
@@ -17,10 +20,9 @@ final Uint8List _onePixelPng = base64Decode(
   'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 );
 
-class _FakeGlobalSettingCubit extends GlobalSettingCubit {
-  void setReadSetting(ReadSettingState readSetting) {
-    emit(state.copyWith(readSetting: readSetting));
-  }
+/// 覆写内存里的阅读设置（没有数据库，不落盘）。
+void setReadSetting(GlobalSettingStore store, ReadSettingState readSetting) {
+  store.updateState((current) => current.copyWith(readSetting: readSetting));
 }
 
 Future<File> _createTempPngFile(WidgetTester tester) async {
@@ -38,7 +40,6 @@ Future<File> _createTempPngFile(WidgetTester tester) async {
 Future<void> _pumpImageDisplay(
   WidgetTester tester, {
   required File imageFile,
-  required GlobalSettingCubit globalCubit,
   required ReaderCubit readerCubit,
   double width = 400,
   bool isColumn = true,
@@ -55,22 +56,22 @@ Future<void> _pumpImageDisplay(
   addTearDown(sizeCubit.close);
 
   await tester.pumpWidget(
-    MultiBlocProvider(
-      providers: [
-        BlocProvider<GlobalSettingCubit>.value(value: globalCubit),
-        BlocProvider(create: (_) => ComicReadPreferenceCubit()),
-        BlocProvider<ReaderCubit>.value(value: readerCubit),
-        BlocProvider<ImageSizeCubit>.value(value: sizeCubit),
-      ],
-      child: MaterialApp(
-        home: Scaffold(
-          body: SizedBox(
-            width: width,
-            child: ImageDisplay(
-              imagePath: imageFile.path,
-              isColumn: isColumn,
-              pageSlotIndex: pageSlotIndex,
-              sizeCacheIndex: pageSlotIndex,
+    ProviderScope(
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<ReaderCubit>.value(value: readerCubit),
+          BlocProvider<ImageSizeCubit>.value(value: sizeCubit),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: width,
+              child: ImageDisplay(
+                imagePath: imageFile.path,
+                isColumn: isColumn,
+                pageSlotIndex: pageSlotIndex,
+                sizeCacheIndex: pageSlotIndex,
+              ),
             ),
           ),
         ),
@@ -86,17 +87,13 @@ void main() {
     addTearDown(tester.view.reset);
 
     final imageFile = await _createTempPngFile(tester);
-    final globalCubit = _FakeGlobalSettingCubit();
+    resetGlobalSettingForTest();
     final readerCubit = ReaderCubit();
-    addTearDown(() {
-      globalCubit.close();
-      readerCubit.close();
-    });
+    addTearDown(readerCubit.close);
 
     await _pumpImageDisplay(
       tester,
       imageFile: imageFile,
-      globalCubit: globalCubit,
       readerCubit: readerCubit,
     );
 
@@ -113,17 +110,13 @@ void main() {
     addTearDown(tester.view.reset);
 
     final imageFile = await _createTempPngFile(tester);
-    final globalCubit = _FakeGlobalSettingCubit();
+    resetGlobalSettingForTest();
     final readerCubit = ReaderCubit();
-    addTearDown(() {
-      globalCubit.close();
-      readerCubit.close();
-    });
+    addTearDown(readerCubit.close);
 
     await _pumpImageDisplay(
       tester,
       imageFile: imageFile,
-      globalCubit: globalCubit,
       readerCubit: readerCubit,
       width: 360,
       isColumn: false,
@@ -156,17 +149,13 @@ void main() {
     addTearDown(tester.view.reset);
 
     final imageFile = await _createTempPngFile(tester);
-    final globalCubit = _FakeGlobalSettingCubit();
+    resetGlobalSettingForTest();
     final readerCubit = ReaderCubit()..updateCurrentSlot(0);
-    addTearDown(() {
-      globalCubit.close();
-      readerCubit.close();
-    });
+    addTearDown(readerCubit.close);
 
     await _pumpImageDisplay(
       tester,
       imageFile: imageFile,
-      globalCubit: globalCubit,
       readerCubit: readerCubit,
       width: 360,
       isColumn: true,
@@ -187,22 +176,17 @@ void main() {
     addTearDown(tester.view.reset);
 
     final imageFile = await _createTempPngFile(tester);
-    final globalCubit = _FakeGlobalSettingCubit()
-      ..setReadSetting(
-        const ReadSettingState(
-          imageDecodeMode: ReaderImageDecodeMode.screenFit,
-        ),
-      );
+    final globalStore = resetGlobalSettingForTest();
+    setReadSetting(
+      globalStore,
+      const ReadSettingState(imageDecodeMode: ReaderImageDecodeMode.screenFit),
+    );
     final readerCubit = ReaderCubit()..updateIsZoomed(true);
-    addTearDown(() {
-      globalCubit.close();
-      readerCubit.close();
-    });
+    addTearDown(readerCubit.close);
 
     await _pumpImageDisplay(
       tester,
       imageFile: imageFile,
-      globalCubit: globalCubit,
       readerCubit: readerCubit,
       width: 360,
     );
@@ -213,7 +197,8 @@ void main() {
 
     // 切换到原图分辨率模式，即使未放大也直接用原图。
     readerCubit.updateIsZoomed(false);
-    globalCubit.setReadSetting(
+    setReadSetting(
+      globalStore,
       const ReadSettingState(imageDecodeMode: ReaderImageDecodeMode.original),
     );
     await tester.pump();

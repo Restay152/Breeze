@@ -1,18 +1,19 @@
 import 'package:flutter/widgets.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
 import 'package:zephyr/page/comic_read/controller/reader_action_controller.dart';
 
 class ReaderGestureLogic {
+  /// 阅读设置的读取由调用方负责（`ref.readEffectiveReadSetting()`），
+  /// 这里只做纯逻辑判断。
   static void handleTap({
     required ReaderActionController actionController,
     required PageController controller,
     required BuildContext context,
+    required ReadSettingState readSetting,
     required TapDownDetails details,
     required VoidCallback onToggleMenu,
     VoidCallback? onBeforePageTurn,
   }) {
-    final readSetting = context.readEffectiveReadSetting();
     final isWebtoon = readSetting.readMode == 0;
     if (isWebtoon && !readSetting.tapPageTurnInWebtoon) {
       onToggleMenu();

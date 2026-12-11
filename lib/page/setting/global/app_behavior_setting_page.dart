@@ -1,10 +1,11 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/platform/desktop/window_logic.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
 import 'package:zephyr/service/lifecycle/ios_background_keep_alive_service.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
@@ -14,14 +15,16 @@ import 'package:zephyr/main.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
 @RoutePage()
-class AppBehaviorSettingPage extends StatefulWidget {
+class AppBehaviorSettingPage extends ConsumerStatefulWidget {
   const AppBehaviorSettingPage({super.key});
 
   @override
-  State<AppBehaviorSettingPage> createState() => _AppBehaviorSettingPageState();
+  ConsumerState<AppBehaviorSettingPage> createState() =>
+      _AppBehaviorSettingPageState();
 }
 
-class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
+class _AppBehaviorSettingPageState
+    extends ConsumerState<AppBehaviorSettingPage> {
   DesktopCloseBehavior _desktopCloseBehavior = DesktopCloseBehavior.ask;
 
   List<String> _splashPageList(GlobalSettingState state) {
@@ -64,8 +67,8 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<GlobalSettingCubit>();
-    final state = cubit.state;
+    final state = ref.watch(globalSettingNotifierProvider);
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
 
     return SettingPageShell(
       title: t.settings.appBehavior,
@@ -78,15 +81,15 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
             icon: Icons.settings_outlined,
           ),
           settingCardGroup([
-            _splashPage(state, cubit),
+            _splashPage(state, notifier),
             if (isDesktop) _desktopCloseBehaviorTile(),
-            if (BreezePlatform.isAndroid) _androidKeepAlive(state, cubit),
-            if (BreezePlatform.isIOS) _iosBackgroundKeepAlive(state, cubit),
-            if (BreezePlatform.isAndroid) _backPressExit(state, cubit),
-            _autoFollowOnCollect(state, cubit),
-            _autoCloudCollectOnLocalFavorite(state, cubit),
-            _leftHandMode(state, cubit),
-            _clickCoverToStartReading(state, cubit),
+            if (BreezePlatform.isAndroid) _androidKeepAlive(state, notifier),
+            if (BreezePlatform.isIOS) _iosBackgroundKeepAlive(state, notifier),
+            if (BreezePlatform.isAndroid) _backPressExit(state, notifier),
+            _autoFollowOnCollect(state, notifier),
+            _autoCloudCollectOnLocalFavorite(state, notifier),
+            _leftHandMode(state, notifier),
+            _clickCoverToStartReading(state, notifier),
           ]),
           // 应用锁依赖原生前后台生命周期与生物识别，浏览器里没有对应能力。
           if (!isWeb) ...[
@@ -95,7 +98,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
               t.settings.appLock,
               icon: Icons.lock_outline,
             ),
-            settingCardGroup(_appLockTiles(state, cubit)),
+            settingCardGroup(_appLockTiles(state, notifier)),
           ],
           const SizedBox(height: 32),
         ],
@@ -103,7 +106,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
     );
   }
 
-  Widget _splashPage(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _splashPage(GlobalSettingState state, GlobalSettingNotifier notifier) {
     final splashPageList = _splashPageList(state);
     final splashPage = _splashPageMap(state);
     // welcomePageNum 存的是规范序号；隐藏中的序号回退到第一个可见页。
@@ -126,7 +129,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
         onChanged: (String value) {
           if (value == selectedLabel) return;
           showSuccessToast(t.common.restartToTakeEffect);
-          cubit.updateState(
+          notifier.updateState(
             (current) => current.copyWith(welcomePageNum: splashPage[value]!),
           );
         },
@@ -136,7 +139,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
 
   Widget _autoFollowOnCollect(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.notifications_active_outlined,
@@ -144,7 +147,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
       subtitle: t.settings.autoFollowOnCollectSubtitle,
       value: state.autoFollowOnCollect,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(autoFollowOnCollect: value),
         );
         showSuccessToast(t.common.settingSaved);
@@ -154,7 +157,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
 
   Widget _autoCloudCollectOnLocalFavorite(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.cloud_sync_outlined,
@@ -162,7 +165,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
       subtitle: t.settings.autoCloudCollectOnLocalFavoriteSubtitle,
       value: state.autoCloudCollectOnLocalFavorite,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(autoCloudCollectOnLocalFavorite: value),
         );
         showSuccessToast(t.common.settingSaved);
@@ -170,14 +173,17 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
     );
   }
 
-  Widget _leftHandMode(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _leftHandMode(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.back_hand_outlined,
       title: t.settings.leftHandMode,
       subtitle: t.settings.leftHandModeSubtitle,
       value: state.leftHandModeEnabled,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(leftHandModeEnabled: value),
         );
         showSuccessToast(t.common.settingSaved);
@@ -187,7 +193,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
 
   Widget _clickCoverToStartReading(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.touch_app_outlined,
@@ -195,7 +201,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
       subtitle: t.settings.clickCoverToStartReadingSubtitle,
       value: state.clickCoverToStartReading,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(clickCoverToStartReading: value),
         );
         showSuccessToast(t.common.settingSaved);
@@ -203,14 +209,17 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
     );
   }
 
-  Widget _androidKeepAlive(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _androidKeepAlive(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.battery_charging_full_outlined,
       title: t.settings.androidKeepAlive,
       subtitle: t.settings.androidKeepAliveSubtitle,
       value: state.androidKeepAliveEnabled,
       onChanged: (bool value) async {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(androidKeepAliveEnabled: value),
         );
         try {
@@ -222,7 +231,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
           showSuccessToast(t.common.settingSaved);
         } catch (e) {
           logger.e(e);
-          cubit.updateState(
+          notifier.updateState(
             (current) => current.copyWith(androidKeepAliveEnabled: !value),
           );
           showErrorToast(e.toString());
@@ -233,7 +242,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
 
   Widget _iosBackgroundKeepAlive(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.music_note_outlined,
@@ -261,7 +270,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
           );
           if (confirmed != true || !mounted) return;
         }
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(iosBackgroundKeepAliveEnabled: value),
         );
         await IosBackgroundKeepAliveService.instance.applySetting();
@@ -270,14 +279,17 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
     );
   }
 
-  Widget _backPressExit(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _backPressExit(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.exit_to_app_outlined,
       title: t.settings.backPressExit,
       subtitle: t.settings.backPressExitSubtitle,
       value: state.backPressExitEnabled,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(backPressExitEnabled: value),
         );
         showSuccessToast(t.common.settingSaved);
@@ -314,7 +326,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
   /// 应用锁分组：启用开关 + 手势重设 + 重置 PIN + 删除锁定。
   List<Widget> _appLockTiles(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     final lockSetting = state.appLockSetting;
     final isReady = lockSetting.isReady;
@@ -331,14 +343,14 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
             if (nextSetting == null) {
               return;
             }
-            cubit.updateState(
+            notifier.updateState(
               (current) => current.copyWith(appLockSetting: nextSetting),
             );
             showSuccessToast(t.common.settingSaved);
             return;
           }
 
-          cubit.updateState(
+          notifier.updateState(
             (current) => current.copyWith(
               appLockSetting: current.appLockSetting.copyWith(enabled: value),
             ),
@@ -355,7 +367,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
           if (nextSetting == null) {
             return;
           }
-          cubit.updateState(
+          notifier.updateState(
             (current) => current.copyWith(appLockSetting: nextSetting),
           );
           showSuccessToast(t.common.settingSaved);
@@ -375,7 +387,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
             if (pin == null) {
               return;
             }
-            cubit.updateState(
+            notifier.updateState(
               (current) => current.copyWith(
                 appLockSetting: current.appLockSetting.copyWith(
                   resetPinHash: hashPinCode(pin),
@@ -419,7 +431,7 @@ class _AppBehaviorSettingPageState extends State<AppBehaviorSettingPage> {
             if (shouldDelete != true) {
               return;
             }
-            cubit.updateState(
+            notifier.updateState(
               (current) =>
                   current.copyWith(appLockSetting: const AppLockSettingState()),
             );

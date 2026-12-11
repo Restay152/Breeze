@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/config/global/global_setting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/search/method/filter_search_history.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/page/search/method/on_search.dart';
 import 'package:zephyr/ui/ui.dart';
 
-class HistoryWidget extends StatefulWidget {
+class HistoryWidget extends ConsumerStatefulWidget {
   const HistoryWidget({
     super.key,
     this.aggregateMode = true,
@@ -31,10 +31,10 @@ class HistoryWidget extends StatefulWidget {
   }
 
   @override
-  State<HistoryWidget> createState() => _HistoryWidgetState();
+  ConsumerState<HistoryWidget> createState() => _HistoryWidgetState();
 }
 
-class _HistoryWidgetState extends State<HistoryWidget> {
+class _HistoryWidgetState extends ConsumerState<HistoryWidget> {
   bool _isNewestFirst = true;
   List<String>? _normalizedHistorySource;
   List<String> _normalizedHistory = const <String>[];
@@ -50,7 +50,7 @@ class _HistoryWidgetState extends State<HistoryWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final globalSettingState = context.watch<GlobalSettingCubit>().state;
+    final globalSettingState = ref.watch(globalSettingNotifierProvider);
     final history = globalSettingState.searchHistory;
     final normalizedHistory = _normalizedHistoryFor(history);
     final orderedHistory = _isNewestFirst ? history : history.reversed.toList();
@@ -166,6 +166,7 @@ class _HistoryWidgetState extends State<HistoryWidget> {
                     HistoryWidget.cancelPendingKeywordSync();
                     onSearch(
                       context,
+                      ref,
                       historyItem,
                       aggregateMode: widget.aggregateMode,
                     );
@@ -179,12 +180,14 @@ class _HistoryWidgetState extends State<HistoryWidget> {
   }
 
   void _deleteSingle(String historyItem) {
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
+    final globalSettingNotifier = ref.read(
+      globalSettingNotifierProvider.notifier,
+    );
     final List<String> newHistory = List.from(
-      globalSettingCubit.state.searchHistory,
+      globalSettingNotifier.currentState.searchHistory,
     );
     newHistory.remove(historyItem);
-    globalSettingCubit.updateState(
+    globalSettingNotifier.updateState(
       (current) => current.copyWith(searchHistory: newHistory),
     );
   }
@@ -225,8 +228,10 @@ class _HistoryWidgetState extends State<HistoryWidget> {
   }
 
   void _resetHistory() {
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
-    globalSettingCubit.resetState(
+    final globalSettingNotifier = ref.read(
+      globalSettingNotifierProvider.notifier,
+    );
+    globalSettingNotifier.resetState(
       (current, defaults) =>
           current.copyWith(searchHistory: defaults.searchHistory),
     );

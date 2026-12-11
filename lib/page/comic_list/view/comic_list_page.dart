@@ -1,13 +1,14 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_list/cubit/comic_list_cubit.dart';
 import 'package:zephyr/page/comic_list/models/comic_list_scene.dart';
 import 'package:zephyr/page/comic_list/scene_filter/plugin_list_filter_dialog.dart';
 import 'package:zephyr/page/comic_list/scene_filter/plugin_list_filter_schema.dart';
 import 'package:zephyr/page/comic_list/view/plugin_paged_comic_list_view.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/error_view.dart';
 
@@ -42,16 +43,16 @@ class ComicListPage extends StatelessWidget {
   }
 }
 
-class _ComicListView extends StatefulWidget {
+class _ComicListView extends ConsumerStatefulWidget {
   const _ComicListView({this.title});
 
   final String? title;
 
   @override
-  State<_ComicListView> createState() => _ComicListViewState();
+  ConsumerState<_ComicListView> createState() => _ComicListViewState();
 }
 
-class _ComicListViewState extends State<_ComicListView>
+class _ComicListViewState extends ConsumerState<_ComicListView>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
@@ -173,11 +174,11 @@ class _ComicListViewState extends State<_ComicListView>
       coreBuilder: (page) => {...listCore, 'page': page},
       externBuilder: (_) => listExtern,
       collectionTargetId: collectionTargetId,
-      detailed: context
-          .watch<GlobalSettingCubit>()
-          .state
-          .bookshelfSetting
-          .detailLayout,
+      detailed: ref.watch(
+        globalSettingNotifierProvider.select(
+          (state) => state.bookshelfSetting.detailLayout,
+        ),
+      ),
     );
   }
 

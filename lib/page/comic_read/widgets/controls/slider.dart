@@ -4,9 +4,10 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/page/comic_read/cubit/image_size_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -15,7 +16,7 @@ import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 
-class SliderWidget extends StatefulWidget {
+class SliderWidget extends ConsumerStatefulWidget {
   final ListObserverController observerController;
   final PageController pageController;
   final int Function()? getCurrentChapterSlotCount;
@@ -39,10 +40,10 @@ class SliderWidget extends StatefulWidget {
   });
 
   @override
-  State<SliderWidget> createState() => _SliderWidgetState();
+  ConsumerState<SliderWidget> createState() => _SliderWidgetState();
 }
 
-class _SliderWidgetState extends State<SliderWidget> {
+class _SliderWidgetState extends ConsumerState<SliderWidget> {
   Timer? _sliderIsRollingTimer; // 用来控制滚动隐藏组件的操作
   Timer? _comicRollingTimer; // 漫画本身是否在滚动
   Timer? _secondCorrectionTimer; // 滑块跳转后延迟二次校正
@@ -196,7 +197,7 @@ class _SliderWidgetState extends State<SliderWidget> {
     _secondCorrectionTimer?.cancel();
     _secondCorrectionTimer = Timer(const Duration(milliseconds: 260), () {
       if (!mounted) return;
-      final readMode = context.readEffectiveReadMode();
+      final readMode = ref.readEffectiveReadMode();
       if (readMode != 0) return;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -210,21 +211,21 @@ class _SliderWidgetState extends State<SliderWidget> {
   }
 }
 
-class _SliderContents extends StatelessWidget {
+class _SliderContents extends ConsumerWidget {
   const _SliderContents({required this.configuration, required this.owner});
 
   final SliderWidget configuration;
   final _SliderWidgetState owner;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.calm;
     final cubit = context.read<ReaderCubit>();
     final totalSlots = context.select(
       (ReaderCubit cubit) => cubit.state.totalSlots,
     );
     // 只订阅有效 readMode：RTL 翻转只跟它有关，需同时监听全局与本漫覆盖。
-    final effectiveReadMode = context.watchEffectiveReadMode();
+    final effectiveReadMode = ref.watchEffectiveReadMode();
     final isRtl = isReverseRowReadMode(effectiveReadMode);
     final sliderValue = context.select(
       (ReaderCubit cubit) => cubit.state.sliderValue,
@@ -248,7 +249,7 @@ class _SliderContents extends StatelessWidget {
       localMaxValue,
     );
 
-    final effective = context.watchEffectiveReadSetting();
+    final effective = ref.watchEffectiveReadSetting();
     final doublePageMode = effective.doublePageMode;
     final doublePageLeadingBlank = effective.doublePageLeadingBlank;
     final insertLeadingBlank = doublePageMode && doublePageLeadingBlank;
@@ -324,7 +325,7 @@ class _SliderContents extends StatelessWidget {
                 owner._overlayEntry = null;
               },
             );
-            final effectiveReadSetting = context.readEffectiveReadSetting();
+            final effectiveReadSetting = ref.readEffectiveReadSetting();
             try {
               if (effectiveReadSetting.readMode == 0) {
                 owner._jumpColumnWithOffsetThenCorrection(

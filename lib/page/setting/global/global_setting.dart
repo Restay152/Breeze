@@ -1,30 +1,31 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/i18n_helper.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_read/widgets/settings/reader_settings_sheet.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/setting/global/widgets.dart';
 import 'package:zephyr/page/setting/real_sr/service/real_sr_super_resolution.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
 @RoutePage()
-class GlobalSettingPage extends StatefulWidget {
+class GlobalSettingPage extends ConsumerStatefulWidget {
   const GlobalSettingPage({super.key, this.showServerEntriesOverride});
 
   /// 测试覆盖是否展示 C/S 与服务端下载入口；为空时按 [shouldExposeClientServerEntry] 判定。
   final bool? showServerEntriesOverride;
 
   @override
-  State<GlobalSettingPage> createState() => _GlobalSettingPageState();
+  ConsumerState<GlobalSettingPage> createState() => _GlobalSettingPageState();
 }
 
-class _GlobalSettingPageState extends State<GlobalSettingPage> {
+class _GlobalSettingPageState extends ConsumerState<GlobalSettingPage> {
   late final Future<bool> _realSrAvailable;
 
   @override
@@ -66,7 +67,7 @@ class _GlobalSettingPageState extends State<GlobalSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<GlobalSettingCubit>().state;
+    final state = ref.watch(globalSettingNotifierProvider);
 
     return SettingPageShell(
       title: t.settings.globalTitle,
@@ -183,7 +184,7 @@ class _GlobalSettingPageState extends State<GlobalSettingPage> {
                     : t.settings.clientModeLocal,
                 onTap: () => _openSubPage(ClientModeSettingRoute()),
               ),
-              serverUrlEdit(context, state),
+              serverUrlEdit(context, ref, state),
               ServerConnectionTestTile(
                 serverUrl: AppClientModeStore.serverUrl.isNotEmpty
                     ? AppClientModeStore.serverUrl
@@ -194,7 +195,7 @@ class _GlobalSettingPageState extends State<GlobalSettingPage> {
                 downloadTargetTile(
                   context,
                   state,
-                  context.read<GlobalSettingCubit>(),
+                  ref.read(globalSettingNotifierProvider.notifier),
                 ),
             ]),
           ],

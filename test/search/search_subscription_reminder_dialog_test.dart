@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/search_result/widgets/search_subscription_reminder_dialog.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/ui/ui.dart';
 
 /// 首次订阅必须等满 5 秒；中途关掉不能记住「已完成」。
@@ -14,17 +14,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late BuildContext hostContext;
+  late WidgetRef hostRef;
 
   Future<void> pumpHost(WidgetTester tester) async {
     await tester.pumpWidget(
-      BlocProvider<LocalPreferenceCubit>.value(
-        value: LocalPreferenceCubit.instance,
+      ProviderScope(
         child: MaterialApp(
           theme: CalmTheme.build(brightness: Brightness.light),
           home: Scaffold(
-            body: Builder(
-              builder: (context) {
+            body: Consumer(
+              builder: (context, ref, _) {
                 hostContext = context;
+                hostRef = ref;
                 return const SizedBox.shrink();
               },
             ),
@@ -35,7 +36,7 @@ void main() {
     await tester.pump();
   }
 
-  bool sortReminderCompleted() => LocalPreferenceCubit
+  bool sortReminderCompleted() => LocalPreferenceStore
       .instance
       .state
       .searchSubscription
@@ -50,8 +51,8 @@ void main() {
 
   Future<void> resetPreference(Map<String, Object> values) async {
     SharedPreferences.setMockInitialValues(values);
-    LocalPreferenceCubit.resetForTest();
-    await LocalPreferenceCubit.ensureLoaded();
+    LocalPreferenceStore.resetForTest();
+    await LocalPreferenceStore.ensureLoaded();
   }
 
   setUp(() async {
@@ -66,8 +67,10 @@ void main() {
 
     bool? result;
     unawaited(
-      confirmSearchSubscriptionReminder(hostContext)
-          .then((value) => result = value),
+      confirmSearchSubscriptionReminder(
+        hostContext,
+        hostRef,
+      ).then((value) => result = value),
     );
     await tester.pumpAndSettle();
 
@@ -106,8 +109,10 @@ void main() {
     // 再次打开还是 5 秒起步。
     bool? again;
     unawaited(
-      confirmSearchSubscriptionReminder(hostContext)
-          .then((value) => again = value),
+      confirmSearchSubscriptionReminder(
+        hostContext,
+        hostRef,
+      ).then((value) => again = value),
     );
     await tester.pumpAndSettle();
     expect(
@@ -126,8 +131,10 @@ void main() {
 
     bool? result;
     unawaited(
-      confirmSearchSubscriptionReminder(hostContext)
-          .then((value) => result = value),
+      confirmSearchSubscriptionReminder(
+        hostContext,
+        hostRef,
+      ).then((value) => result = value),
     );
     await tester.pumpAndSettle();
     // 倒计时期间没有「确认」文案。
@@ -145,8 +152,10 @@ void main() {
     // 第二次：提醒还在，但确认按钮从第一帧就可用，不需要等。
     bool? second;
     unawaited(
-      confirmSearchSubscriptionReminder(hostContext)
-          .then((value) => second = value),
+      confirmSearchSubscriptionReminder(
+        hostContext,
+        hostRef,
+      ).then((value) => second = value),
     );
     await tester.pumpAndSettle();
     expect(find.text(t.searchSubscription.sortReminderBody), findsOneWidget);
@@ -168,7 +177,7 @@ void main() {
       localPreferenceStoreKey: '{"bookshelf":{"gridColumns":3}}',
       localPreferenceMigratedKey: true,
     });
-    final legacy = LocalPreferenceCubit.instance;
+    final legacy = LocalPreferenceStore.instance;
     expect(legacy.state.bookshelf.gridColumns, 3);
     expect(legacy.state.searchSubscription.sortReminderCompleted, isFalse);
 
@@ -176,8 +185,8 @@ void main() {
     expect(legacy.state.searchSubscription.sortReminderCompleted, isTrue);
 
     // 冷启动后仍然记住，其它字段也不受影响。
-    LocalPreferenceCubit.resetForTest();
-    final reloaded = await LocalPreferenceCubit.ensureLoaded();
+    LocalPreferenceStore.resetForTest();
+    final reloaded = await LocalPreferenceStore.ensureLoaded();
     expect(reloaded.state.searchSubscription.sortReminderCompleted, isTrue);
     expect(reloaded.state.bookshelf.gridColumns, 3);
   });

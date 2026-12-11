@@ -1,6 +1,6 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
@@ -9,6 +9,7 @@ import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
 import 'package:zephyr/network/server/server_endpoint.dart';
 import 'package:zephyr/network/server/server_session.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/util/network/proxy_setting.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -25,7 +26,8 @@ Widget changeThemeColor(BuildContext context) {
 }
 
 Widget proxyToggle(
-  BuildContext context, {
+  BuildContext context,
+  WidgetRef ref, {
   required bool enabled,
   required ProxyType type,
   required String currentProxy,
@@ -40,11 +42,13 @@ Widget proxyToggle(
         subtitle: t.settings.proxyEnabledSubtitle,
         value: enabled,
         onChanged: (value) async {
-          final globalSettingCubit = context.read<GlobalSettingCubit>();
-          final next = globalSettingCubit.state.proxySetting.copyWith(
+          final globalSettingNotifier = ref.read(
+            globalSettingNotifierProvider.notifier,
+          );
+          final next = globalSettingNotifier.currentState.proxySetting.copyWith(
             enabled: value,
           );
-          globalSettingCubit.updateState(
+          globalSettingNotifier.updateState(
             (current) => current.copyWith(proxySetting: next),
           );
           // 立刻应用到 Rust HTTP 客户端和 Dart 侧 HttpClient，不需要重启。
@@ -52,13 +56,13 @@ Widget proxyToggle(
           showSuccessToast(t.common.settingSaved);
         },
       ),
-      if (enabled) proxyTypeEdit(context, type),
-      if (enabled) proxyAddressEdit(context, currentProxy),
+      if (enabled) proxyTypeEdit(context, ref, type),
+      if (enabled) proxyAddressEdit(context, ref, currentProxy),
     ],
   );
 }
 
-Widget proxyTypeEdit(BuildContext context, ProxyType type) {
+Widget proxyTypeEdit(BuildContext context, WidgetRef ref, ProxyType type) {
   final items = <ProxyType, String>{
     ProxyType.http: t.settings.proxyTypeHttp,
     ProxyType.socks5: t.settings.proxyTypeSocks5,
@@ -73,11 +77,13 @@ Widget proxyTypeEdit(BuildContext context, ProxyType type) {
       items: items,
       onChanged: (ProxyType value) {
         if (value == type) return;
-        final globalSettingCubit = context.read<GlobalSettingCubit>();
-        final next = globalSettingCubit.state.proxySetting.copyWith(
+        final globalSettingNotifier = ref.read(
+          globalSettingNotifierProvider.notifier,
+        );
+        final next = globalSettingNotifier.currentState.proxySetting.copyWith(
           type: value,
         );
-        globalSettingCubit.updateState(
+        globalSettingNotifier.updateState(
           (current) => current.copyWith(proxySetting: next),
         );
         applyProxySetting(next);
@@ -87,7 +93,11 @@ Widget proxyTypeEdit(BuildContext context, ProxyType type) {
   );
 }
 
-Widget proxyAddressEdit(BuildContext context, String currentProxy) {
+Widget proxyAddressEdit(
+  BuildContext context,
+  WidgetRef ref,
+  String currentProxy,
+) {
   return settingActionTile(
     icon: Icons.link_outlined,
     title: t.settings.proxyAddress,
@@ -95,7 +105,9 @@ Widget proxyAddressEdit(BuildContext context, String currentProxy) {
         ? t.settings.proxySubtitle
         : t.settings.proxyCurrent(currentProxy: currentProxy),
     onTap: () async {
-      final globalSettingCubit = context.read<GlobalSettingCubit>();
+      final globalSettingNotifier = ref.read(
+        globalSettingNotifierProvider.notifier,
+      );
       final controller = TextEditingController(text: currentProxy);
 
       final result = await showCalmDialog<String>(
@@ -130,10 +142,10 @@ Widget proxyAddressEdit(BuildContext context, String currentProxy) {
       }
 
       if (result != null && result != currentProxy) {
-        final next = globalSettingCubit.state.proxySetting.copyWith(
+        final next = globalSettingNotifier.currentState.proxySetting.copyWith(
           address: result,
         );
-        globalSettingCubit.updateState(
+        globalSettingNotifier.updateState(
           (current) => current.copyWith(proxySetting: next),
         );
         applyProxySetting(next);
@@ -232,7 +244,7 @@ Widget _keywordManagementTile(
 }
 
 /// 关键词管理弹窗主体（CalmUI 胶囊标签 + 输入框 + 圆形加号按钮）。
-class _KeywordManagementDialog extends StatefulWidget {
+class _KeywordManagementDialog extends ConsumerStatefulWidget {
   const _KeywordManagementDialog({
     required this.emptyText,
     required this.inputHint,
@@ -246,11 +258,12 @@ class _KeywordManagementDialog extends StatefulWidget {
   final _KeywordListUpdater writeKeywords;
 
   @override
-  State<_KeywordManagementDialog> createState() =>
+  ConsumerState<_KeywordManagementDialog> createState() =>
       _KeywordManagementDialogState();
 }
 
-class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
+class _KeywordManagementDialogState
+    extends ConsumerState<_KeywordManagementDialog> {
   final TextEditingController _controller = TextEditingController();
 
   @override
@@ -263,11 +276,13 @@ class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
   Widget build(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
-    // 只需要在这里获取 Cubit
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
+    final state = ref.watch(globalSettingNotifierProvider);
+    final globalSettingNotifier = ref.read(
+      globalSettingNotifierProvider.notifier,
+    );
 
-    return BlocBuilder<GlobalSettingCubit, GlobalSettingState>(
-      builder: (context, state) {
+    return Builder(
+      builder: (context) {
         final keywords = widget.readKeywords(state);
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -302,7 +317,7 @@ class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
                           return CalmInputChip(
                             label: keywords[index],
                             onDeleted: () {
-                              globalSettingCubit.updateState((current) {
+                              globalSettingNotifier.updateState((current) {
                                 final newList = List<String>.from(
                                   widget.readKeywords(current),
                                 )..removeAt(index);
@@ -322,7 +337,8 @@ class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
                     controller: _controller,
                     hintText: widget.inputHint,
                     prefixIcon: Icons.tag_rounded,
-                    onSubmitted: (_) => _addKeyword(globalSettingCubit, state),
+                    onSubmitted: (_) =>
+                        _addKeyword(globalSettingNotifier, state),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -330,7 +346,7 @@ class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
                   icon: Icons.add_rounded,
                   tooltip: t.common.add,
                   selected: true,
-                  onPressed: () => _addKeyword(globalSettingCubit, state),
+                  onPressed: () => _addKeyword(globalSettingNotifier, state),
                 ),
               ],
             ),
@@ -340,12 +356,12 @@ class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
     );
   }
 
-  void _addKeyword(GlobalSettingCubit cubit, GlobalSettingState state) {
+  void _addKeyword(GlobalSettingNotifier notifier, GlobalSettingState state) {
     final text = _controller.text.trim();
     if (text.isEmpty || widget.readKeywords(state).contains(text)) {
       return;
     }
-    cubit.updateState(
+    notifier.updateState(
       (current) => widget.writeKeywords(current, [
         ...widget.readKeywords(current),
         text,
@@ -361,7 +377,7 @@ class _KeywordManagementDialogState extends State<_KeywordManagementDialog> {
 Widget downloadTargetTile(
   BuildContext context,
   GlobalSettingState state,
-  GlobalSettingCubit cubit,
+  GlobalSettingNotifier notifier,
 ) {
   final items = <DownloadTargetMode, String>{
     DownloadTargetMode.local: t.settings.downloadTargetLocal,
@@ -382,7 +398,7 @@ Widget downloadTargetTile(
           showErrorToast(t.settings.downloadTargetNeedServer);
           return;
         }
-        cubit.updateDownloadTargetMode(value);
+        notifier.updateDownloadTargetMode(value);
         showSuccessToast(t.common.settingSaved);
       },
     ),
@@ -440,7 +456,11 @@ Future<String?> promptServerUrl(
 }
 
 /// 服务器地址编辑行（写入设备本地运行模式配置，并同步设置里的历史值）。
-Widget serverUrlEdit(BuildContext context, GlobalSettingState state) {
+Widget serverUrlEdit(
+  BuildContext context,
+  WidgetRef ref,
+  GlobalSettingState state,
+) {
   final url = AppClientModeStore.serverUrl.isNotEmpty
       ? AppClientModeStore.serverUrl
       : state.serverUrl.trim();
@@ -451,9 +471,9 @@ Widget serverUrlEdit(BuildContext context, GlobalSettingState state) {
     onTap: () async {
       final result = await promptServerUrl(context, current: url);
       if (result == null || !context.mounted) return;
-      final cubit = context.read<GlobalSettingCubit>();
+      final notifier = ref.read(globalSettingNotifierProvider.notifier);
       await AppClientModeStore.saveServerUrl(result);
-      cubit.updateServerUrl(result);
+      notifier.updateServerUrl(result);
       showSuccessToast(t.common.settingSaved);
     },
   );

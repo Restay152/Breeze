@@ -1,11 +1,11 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/config/global/global_setting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/page/comic_info/models/favorite_workflow.dart';
 import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart';
 import 'package:zephyr/page/comic_info/models/collect_comic.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/util/error/error_filter.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -17,7 +17,7 @@ import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_target_picker.dart';
 import 'package:zephyr/main.dart';
 
-class ComicOperationWidget extends StatefulWidget {
+class ComicOperationWidget extends ConsumerStatefulWidget {
   final NormalComicAllInfo? normalInfo;
   final String from;
   final String? collectionTargetId;
@@ -53,10 +53,11 @@ class ComicOperationWidget extends StatefulWidget {
        collectionTargetName = null;
 
   @override
-  State<ComicOperationWidget> createState() => _ComicOperationWidgetState();
+  ConsumerState<ComicOperationWidget> createState() =>
+      _ComicOperationWidgetState();
 }
 
-class _ComicOperationWidgetState extends State<ComicOperationWidget> {
+class _ComicOperationWidgetState extends ConsumerState<ComicOperationWidget> {
   dynamic get comicInfo => widget.comicInfo;
   NormalComicAllInfo get normalInfo => widget.normalInfo!;
   ComicInfo get comicInfoView => normalInfo.comicInfo;
@@ -85,15 +86,15 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   }
 
   Future<void> _autoFollowIfEnabled() async {
-    if (!context.read<GlobalSettingCubit>().state.autoFollowOnCollect) {
+    if (!ref.read(globalSettingNotifierProvider).autoFollowOnCollect) {
       return;
     }
-    final followCubit = context.read<ComicFollowCubit>();
+    final followNotifier = ref.read(comicFollowNotifierProvider.notifier);
     final comicId = comicInfoView.id;
-    if (followCubit.isFollowing(widget.from, comicId)) {
+    if (followNotifier.isFollowing(widget.from, comicId)) {
       return;
     }
-    await followCubit.addOrUpdateFollow(
+    await followNotifier.addOrUpdateFollow(
       source: widget.from,
       comicId: comicId,
       info: normalInfo,
@@ -105,9 +106,8 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   /// 云端是否已收藏以页面初始快照 [isCloudCollected] 为准；执行失败只提示不抛错，
   /// 不影响本地收藏结果。插件不支持云收藏时静默跳过。
   Future<void> _autoCloudCollectIfEnabled() async {
-    if (!context
-        .read<GlobalSettingCubit>()
-        .state
+    if (!ref
+        .read(globalSettingNotifierProvider)
         .autoCloudCollectOnLocalFavorite) {
       return;
     }
@@ -152,10 +152,9 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
-    final detailSetting = context
-        .watch<GlobalSettingCubit>()
-        .state
-        .comicDetailSetting;
+    final detailSetting = ref.watch(
+      globalSettingNotifierProvider.select((state) => state.comicDetailSetting),
+    );
     final info = widget.normalInfo;
     final ready = info != null;
     final localCollectItem = _OperationItemData(
@@ -315,9 +314,8 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   /// 空选确认（仅剩根目录不勾时）视为取消收藏，需二次确认。
   Future<void> _chooseLocalFavoriteFolders() async {
     try {
-      final bookshelfSetting = context
-          .read<GlobalSettingCubit>()
-          .state
+      final bookshelfSetting = ref
+          .read(globalSettingNotifierProvider)
           .bookshelfSetting;
       // 与收藏书架初始排序一致：未开启「记住排序」时使用默认的创建时间降序。
       final favoriteSort = bookshelfSetting.rememberFavoriteSort

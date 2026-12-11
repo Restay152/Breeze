@@ -1,14 +1,14 @@
 import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/util/storage/manage_cache.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/global/server_storage_section.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
 
@@ -28,14 +28,14 @@ const Map<int, String> _cacheLimitLabels = {
 final List<int> _cacheLimitOptions = _cacheLimitLabels.keys.toList()..sort();
 
 @RoutePage()
-class CacheSettingPage extends StatefulWidget {
+class CacheSettingPage extends ConsumerStatefulWidget {
   const CacheSettingPage({super.key});
 
   @override
-  State<CacheSettingPage> createState() => _CacheSettingPageState();
+  ConsumerState<CacheSettingPage> createState() => _CacheSettingPageState();
 }
 
-class _CacheSettingPageState extends State<CacheSettingPage> {
+class _CacheSettingPageState extends ConsumerState<CacheSettingPage> {
   int? _cacheSizeBytes;
   bool _calculating = false;
 
@@ -157,8 +157,8 @@ class _CacheSettingPageState extends State<CacheSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<GlobalSettingCubit>();
-    final state = cubit.state;
+    final state = ref.watch(globalSettingNotifierProvider);
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
     final effectiveCacheLimit =
         _cacheLimitOptions.contains(state.cacheSetting.cacheSizeLimit)
         ? state.cacheSetting.cacheSizeLimit
@@ -239,7 +239,7 @@ class _CacheSettingPageState extends State<CacheSettingPage> {
                 displayValue: _cacheLimitLabels[effectiveCacheLimit]!,
                 items: _cacheLimitLabels,
                 onChanged: (int value) {
-                  cubit.updateCacheSetting(
+                  notifier.updateCacheSetting(
                     (current) => current.copyWith(cacheSizeLimit: value),
                   );
                 },
@@ -258,7 +258,7 @@ class _CacheSettingPageState extends State<CacheSettingPage> {
               subtitle: t.cache.autoCleanSubtitle,
               value: state.cacheSetting.autoCleanCache,
               onChanged: (bool value) {
-                cubit.updateCacheSetting(
+                notifier.updateCacheSetting(
                   (current) => current.copyWith(autoCleanCache: value),
                 );
               },

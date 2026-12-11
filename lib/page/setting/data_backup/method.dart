@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as p;
 import 'package:zephyr/network/sync/sync_device_id.dart';
 import 'package:zephyr/service/update/check_update.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/src/rust/api/data_backup.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -237,16 +237,10 @@ Future<void> applyBreezeBackupImport(BackupConfig config) async {
 
 /// 把恢复后的全局设置推回内存缓存与界面。
 ///
-/// 优先使用导航器上下文里的 [GlobalSettingCubit]；应用尚未挂载 UI 时，
-/// 用一个游离 cubit 至少刷新模块级 `globalSetting` 缓存。
+/// 直接写 [GlobalSettingStore]：它会给所有监听者（含
+/// [GlobalSettingNotifier]）发通知，UI 自动重建，不依赖当前是否已挂载容器。
 void _applyRestoredGlobalSetting(GlobalSettingState value) {
-  final context = navigatorKey.currentContext;
-  if (context != null && context.mounted) {
-    BlocProvider.of<GlobalSettingCubit>(context).adoptRestoredState(value);
-    return;
-  }
-  logger.w('备份恢复时未找到 GlobalSettingCubit，仅刷新进程内缓存');
-  GlobalSettingCubit().adoptRestoredState(value);
+  GlobalSettingStore.instance.adoptRestoredState(value);
 }
 
 /// 尽可能使用重命名移动目录；失败时回退到递归复制。

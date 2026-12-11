@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/ui/ui.dart';
 
 /// 首次订阅必须完整读完的倒计时秒数。
@@ -64,17 +64,23 @@ Future<bool?> showSearchSubscriptionSortReminderDialog(
 /// 订阅前确认：首次要等满倒计时，之后直接确认；确认成功才记住「已完成」。
 ///
 /// 返回 true 表示用户确认可以继续订阅。
-Future<bool> confirmSearchSubscriptionReminder(BuildContext context) async {
-  final localPreference = context.read<LocalPreferenceCubit>();
-  final firstTime =
-      !localPreference.state.searchSubscription.sortReminderCompleted;
+Future<bool> confirmSearchSubscriptionReminder(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final firstTime = !ref
+      .read(localPreferenceProvider)
+      .searchSubscription
+      .sortReminderCompleted;
   final confirmed = await showSearchSubscriptionSortReminderDialog(
     context,
     requireCountdown: firstTime,
   );
   if (confirmed != true) return false;
   if (firstTime) {
-    await localPreference.markSearchSubscriptionSortReminderCompleted();
+    await ref
+        .read(localPreferenceProvider.notifier)
+        .markSearchSubscriptionSortReminderCompleted();
   }
   return true;
 }

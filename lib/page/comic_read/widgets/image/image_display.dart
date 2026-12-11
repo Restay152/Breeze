@@ -2,15 +2,17 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/page/comic_read/cubit/image_size_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/method/image_header_size.dart';
 import 'package:zephyr/util/io/local_image.dart';
 
-class ImageDisplay extends StatefulWidget {
+class ImageDisplay extends ConsumerStatefulWidget {
   final String imagePath;
   final bool isColumn;
   final int pageSlotIndex;
@@ -27,10 +29,10 @@ class ImageDisplay extends StatefulWidget {
   });
 
   @override
-  State<ImageDisplay> createState() => _ImageDisplayState();
+  ConsumerState<ImageDisplay> createState() => _ImageDisplayState();
 }
 
-class _ImageDisplayState extends State<ImageDisplay> {
+class _ImageDisplayState extends ConsumerState<ImageDisplay> {
   ImageStream? _imageStream;
   ImageStreamListener? _imageListener;
   Timer? _einkDelayTimer;
@@ -48,7 +50,7 @@ class _ImageDisplayState extends State<ImageDisplay> {
   void initState() {
     super.initState();
     _resolveImageMeta();
-    _startEinkDelayIfNeeded(context.readEffectiveReadSetting());
+    _startEinkDelayIfNeeded(ref.readEffectiveReadSetting());
   }
 
   @override
@@ -70,7 +72,7 @@ class _ImageDisplayState extends State<ImageDisplay> {
       return;
     }
 
-    _startEinkDelayIfNeeded(context.readEffectiveReadSetting());
+    _startEinkDelayIfNeeded(ref.readEffectiveReadSetting());
   }
 
   void _startEinkDelayIfNeeded(ReadSettingState readSetting) {
@@ -168,16 +170,16 @@ class _ImageDisplayState extends State<ImageDisplay> {
     if (ratio == null || actualWidth <= 0) return;
 
     final index = widget.sizeCacheIndex;
-    final cubit = context.read<ImageSizeCubit>();
+    final notifier = context.read<ImageSizeCubit>();
 
     final double finalHeight = ratio * actualWidth;
 
-    final currentCachedSize = cubit.getSize(index);
+    final currentCachedSize = notifier.getSize(index);
 
     if (!currentCachedSize.isCached ||
         (currentCachedSize.size.height - finalHeight).abs() > 0.5 ||
         (currentCachedSize.size.width - actualWidth).abs() > 0.5) {
-      cubit.updateSize(index, Size(actualWidth, finalHeight));
+      notifier.updateSize(index, Size(actualWidth, finalHeight));
     }
   }
 
@@ -198,9 +200,11 @@ class _ImageDisplayState extends State<ImageDisplay> {
 
   @override
   Widget build(BuildContext context) {
-    final readSetting = context.watchEffectiveReadSetting();
-    final showStaticPlaceholder = context.select(
-      (GlobalSettingCubit c) => c.state.eInkSetting.shouldRemoveLoadingSpinner,
+    final readSetting = ref.watchEffectiveReadSetting();
+    final showStaticPlaceholder = ref.watch(
+      globalSettingNotifierProvider.select(
+        (state) => state.eInkSetting.shouldRemoveLoadingSpinner,
+      ),
     );
     final brightness = Theme.of(context).brightness;
     final backgroundColor = readSetting.resolveReaderBackgroundColor(
@@ -210,7 +214,7 @@ class _ImageDisplayState extends State<ImageDisplay> {
       brightness,
     );
     final progressColor = foregroundColor.withValues(alpha: 0.3);
-    final readMode = context.watchEffectiveReadMode();
+    final readMode = ref.watchEffectiveReadMode();
     final currentPageIndex = context.select(
       (ReaderCubit c) => c.state.currentSlot,
     );

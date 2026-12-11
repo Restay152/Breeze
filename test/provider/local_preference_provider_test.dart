@@ -1,17 +1,18 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/page/setting/real_sr/service/android_ncnn_model_config.dart';
 import 'package:zephyr/platform/desktop/window_logic.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/type/enum.dart';
 
 /// 重置单例 + 换上新的 mock 存储，模拟一次「冷启动」。
-Future<LocalPreferenceCubit> coldStart(Map<String, Object> values) async {
+Future<LocalPreferenceStore> coldStart(Map<String, Object> values) async {
   SharedPreferences.setMockInitialValues(values);
-  LocalPreferenceCubit.resetForTest();
-  return LocalPreferenceCubit.ensureLoaded();
+  LocalPreferenceStore.resetForTest();
+  return LocalPreferenceStore.ensureLoaded();
 }
 
 Future<SharedPreferences> rawPrefs() => SharedPreferences.getInstance();
@@ -213,8 +214,8 @@ void main() {
       final prefs = await rawPrefs();
       await prefs.setInt('bookshelf_grid_columns', 5);
 
-      LocalPreferenceCubit.resetForTest();
-      final second = await LocalPreferenceCubit.ensureLoaded();
+      LocalPreferenceStore.resetForTest();
+      final second = await LocalPreferenceStore.ensureLoaded();
       expect(second.state.bookshelf.gridColumns, 3);
       expect(prefs.getInt('bookshelf_grid_columns'), 5);
     });
@@ -267,8 +268,8 @@ void main() {
       await cubit.setSyncSettingsBlockMetaJson('{"reader":{"md5":"x"}}');
       final expected = cubit.state;
 
-      LocalPreferenceCubit.resetForTest();
-      final reloaded = await LocalPreferenceCubit.ensureLoaded();
+      LocalPreferenceStore.resetForTest();
+      final reloaded = await LocalPreferenceStore.ensureLoaded();
       expect(reloaded.state, expected);
     });
 
@@ -518,15 +519,15 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{
         'bookshelf_grid_columns': 4,
       });
-      LocalPreferenceCubit.resetForTest();
+      LocalPreferenceStore.resetForTest();
 
-      final results = await Future.wait(<Future<LocalPreferenceCubit>>[
-        LocalPreferenceCubit.ensureLoaded(),
-        LocalPreferenceCubit.ensureLoaded(),
+      final results = await Future.wait(<Future<LocalPreferenceStore>>[
+        LocalPreferenceStore.ensureLoaded(),
+        LocalPreferenceStore.ensureLoaded(),
       ]);
 
       expect(identical(results[0], results[1]), isTrue);
-      expect(identical(results[0], LocalPreferenceCubit.instance), isTrue);
+      expect(identical(results[0], LocalPreferenceStore.instance), isTrue);
       expect(results[0].state.bookshelf.gridColumns, 4);
     });
 
@@ -536,10 +537,35 @@ void main() {
       });
       expect(first.state.bookshelf.gridColumns, 5);
 
-      LocalPreferenceCubit.resetForTest();
-      final second = await LocalPreferenceCubit.ensureLoaded();
+      LocalPreferenceStore.resetForTest();
+      final second = await LocalPreferenceStore.ensureLoaded();
       expect(identical(first, second), isFalse);
       expect(second.state.bookshelf.gridColumns, 5);
+    });
+  });
+
+  group('Riverpod Provider', () {
+    test('localPreferenceProvider 与 LocalPreferenceStore 双向同步', () async {
+      await coldStart(<String, Object>{'bookshelf_grid_columns': 3});
+
+      final container = ProviderContainer.test();
+      expect(container.read(localPreferenceProvider).bookshelf.gridColumns, 3);
+
+      // 通过 Riverpod Notifier 更新状态
+      await container
+          .read(localPreferenceProvider.notifier)
+          .setBookshelfGridColumns(4);
+      expect(container.read(localPreferenceProvider).bookshelf.gridColumns, 4);
+      expect(LocalPreferenceStore.instance.state.bookshelf.gridColumns, 4);
+
+      // 通过无 BuildContext 的服务（Store）更新状态，Provider 同步响应
+      await LocalPreferenceStore.instance.setWebtoonScroll(
+        limitEnabled: true,
+        speedPercent: 30,
+      );
+      final synced = container.read(localPreferenceProvider);
+      expect(synced.webtoon.limitEnabled, isTrue);
+      expect(synced.webtoon.speedPercent, 30);
     });
   });
 }

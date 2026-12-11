@@ -1,8 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/model/comic_info_meta.dart';
@@ -14,6 +13,7 @@ import 'package:zephyr/page/bookshelf/widgets/folder_shelf_page.dart';
 import 'package:zephyr/util/rust/rust_loader.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/cover.dart';
 
+import '../support/global_setting_test_helper.dart';
 import '../test_helper.dart';
 
 /// 书架刷新必须能读到刚写入的封面；查询走异步 SQLite。
@@ -46,23 +46,22 @@ void main() {
   }) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
     addTearDown(() => LocaleSettings.useDeviceLocale());
+    resetGlobalSettingForTest();
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<GlobalSettingCubit>(create: (_) => GlobalSettingCubit()),
-          BlocProvider<BookshelfSearchCubit>(
-            create: (_) => BookshelfSearchCubit(),
-          ),
-          BlocProvider<LocalPreferenceCubit>.value(
-            value: LocalPreferenceCubit.instance,
-          ),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: FolderShelfPage(
-              mode: ShelfPageMode.download,
-              isActive: true,
-              refreshSignal: refreshSignal,
+      ProviderScope(
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<BookshelfSearchCubit>(
+              create: (_) => BookshelfSearchCubit(),
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: FolderShelfPage(
+                mode: ShelfPageMode.download,
+                isActive: true,
+                refreshSignal: refreshSignal,
+              ),
             ),
           ),
         ),

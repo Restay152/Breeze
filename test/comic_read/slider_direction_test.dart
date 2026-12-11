@@ -1,36 +1,32 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/widgets/controls/slider.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 
-/// 直接 emit 预设 state，不走 updateReadSetting（后者会写数据库，
-/// 组件测试不需要真实 IO）。
+import '../support/global_setting_test_helper.dart';
+
+/// 直接写内存里的全局设置，不走落盘路径（组件测试不需要真实 IO）。
 Widget _harness({
-  required GlobalSettingCubit globalCubit,
-  required ComicReadPreferenceCubit preferenceCubit,
   required ReaderCubit readerCubit,
   required PageController pageController,
 }) {
-  return MultiBlocProvider(
-    providers: [
-      BlocProvider.value(value: globalCubit),
-      BlocProvider.value(value: preferenceCubit),
-      BlocProvider.value(value: readerCubit),
-    ],
-    child: MaterialApp(
-      home: Scaffold(
-        body: Row(
-          children: [
-            SliderWidget(
-              observerController: ListObserverController(),
-              pageController: pageController,
-            ),
-          ],
+  return ProviderScope(
+    child: MultiBlocProvider(
+      providers: [BlocProvider.value(value: readerCubit)],
+      child: MaterialApp(
+        home: Scaffold(
+          body: Row(
+            children: [
+              SliderWidget(
+                observerController: ListObserverController(),
+                pageController: pageController,
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -53,10 +49,10 @@ TextDirection _sliderDirection(WidgetTester tester) {
 }
 
 Future<void> _pumpWithReadMode(WidgetTester tester, int readMode) async {
-  final globalCubit = GlobalSettingCubit();
-  globalCubit.emit(
-    globalCubit.state.copyWith(
-      readSetting: globalCubit.state.readSetting.copyWith(readMode: readMode),
+  final globalStore = resetGlobalSettingForTest();
+  globalStore.updateState(
+    (current) => current.copyWith(
+      readSetting: current.readSetting.copyWith(readMode: readMode),
     ),
   );
   final readerCubit = ReaderCubit()
@@ -66,12 +62,7 @@ Future<void> _pumpWithReadMode(WidgetTester tester, int readMode) async {
   addTearDown(pageController.dispose);
 
   await tester.pumpWidget(
-    _harness(
-      globalCubit: globalCubit,
-      preferenceCubit: ComicReadPreferenceCubit(),
-      readerCubit: readerCubit,
-      pageController: pageController,
-    ),
+    _harness(readerCubit: readerCubit, pageController: pageController),
   );
   await tester.pumpAndSettle();
 }

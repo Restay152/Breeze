@@ -4,10 +4,12 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 import 'package:zephyr/ui/components/calm_scroll.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/cubit/string_select.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_read/comic_read.dart';
@@ -120,7 +122,7 @@ class ComicReadPage extends StatelessWidget {
   }
 }
 
-class _ComicReadPage extends StatefulWidget {
+class _ComicReadPage extends ConsumerStatefulWidget {
   final String comicId;
   final int order;
   final String chapterId;
@@ -148,10 +150,10 @@ class _ComicReadPage extends StatefulWidget {
   });
 
   @override
-  State<_ComicReadPage> createState() => _ComicReadPageState();
+  ConsumerState<_ComicReadPage> createState() => _ComicReadPageState();
 }
 
-class _ComicReadPageState extends State<_ComicReadPage>
+class _ComicReadPageState extends ConsumerState<_ComicReadPage>
     with WidgetsBindingObserver {
   dynamic get comicInfo => widget.comicInfo;
   String get comicId => widget.comicId;
@@ -176,13 +178,13 @@ class _ComicReadPageState extends State<_ComicReadPage>
   BuildContext? _imageSizeContext;
   final TransformationController _transformationController =
       TransformationController();
-  StreamSubscription<bool>? _volumeKeyPageTurnSubscription;
-  StreamSubscription<dynamic>? _perComicVolumeKeySubscription;
-  StreamSubscription<bool>? _showStatusBarSubscription;
-  StreamSubscription<dynamic>? _perComicShowStatusBarSubscription;
-  StreamSubscription<bool>? _autoDoublePageSubscription;
-  StreamSubscription<GlobalSettingState>? _effectiveGlobalSettingSubscription;
-  StreamSubscription<ComicReadPreferenceState>?
+  ProviderSubscription<bool>? _volumeKeyPageTurnSubscription;
+  ProviderSubscription<bool?>? _perComicVolumeKeySubscription;
+  ProviderSubscription<bool>? _showStatusBarSubscription;
+  ProviderSubscription<bool?>? _perComicShowStatusBarSubscription;
+  ProviderSubscription<bool>? _autoDoublePageSubscription;
+  ProviderSubscription<GlobalSettingState>? _effectiveGlobalSettingSubscription;
+  ProviderSubscription<({ReadSettingState setting, Set<String> keys})?>?
   _effectivePerComicSettingSubscription;
   StreamSubscription<ReaderState>? _einkRefreshSubscription;
   ReadSettingState? _lastEffectiveReadSetting;
@@ -203,7 +205,9 @@ class _ComicReadPageState extends State<_ComicReadPage>
     observerController = ListObserverController(controller: scrollController);
     _type = widget.type;
     // 绑定本漫独立阅读设置（仅 readMode），供有效值计算使用。
-    context.read<ComicReadPreferenceCubit>().bind(widget.from, widget.comicId);
+    ref
+        .read(comicReadPreferenceNotifierProvider.notifier)
+        .bind(widget.from, widget.comicId);
 
     _lastLandscape = isLandscapeWithOutContext();
     _syncAutoDoublePageOnEntry();
@@ -229,7 +233,7 @@ class _ComicReadPageState extends State<_ComicReadPage>
     _lifecycleController.init();
     unawaited(
       _orientationController.setLandscape(
-        context.read<GlobalSettingCubit>().state.readSetting.landscapeReader,
+        ref.read(globalSettingNotifierProvider).readSetting.landscapeReader,
       ),
     );
     _initJumpChapter(context.read<ReaderCubit>().state.isMenuVisible);
@@ -239,10 +243,9 @@ class _ComicReadPageState extends State<_ComicReadPage>
   void didUpdateWidget(covariant _ComicReadPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.from != widget.from || oldWidget.comicId != widget.comicId) {
-      context.read<ComicReadPreferenceCubit>().bind(
-        widget.from,
-        widget.comicId,
-      );
+      ref
+          .read(comicReadPreferenceNotifierProvider.notifier)
+          .bind(widget.from, widget.comicId);
     }
   }
 
@@ -250,13 +253,13 @@ class _ComicReadPageState extends State<_ComicReadPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_lifecycleController.dispose());
-    _volumeKeyPageTurnSubscription?.cancel();
-    _perComicVolumeKeySubscription?.cancel();
-    _showStatusBarSubscription?.cancel();
-    _perComicShowStatusBarSubscription?.cancel();
-    _autoDoublePageSubscription?.cancel();
-    _effectiveGlobalSettingSubscription?.cancel();
-    _effectivePerComicSettingSubscription?.cancel();
+    _volumeKeyPageTurnSubscription?.close();
+    _perComicVolumeKeySubscription?.close();
+    _showStatusBarSubscription?.close();
+    _perComicShowStatusBarSubscription?.close();
+    _autoDoublePageSubscription?.close();
+    _effectiveGlobalSettingSubscription?.close();
+    _effectivePerComicSettingSubscription?.close();
     _einkRefreshSubscription?.cancel();
     _inputController.dispose();
     _imagePrefetchController.dispose();
@@ -266,7 +269,7 @@ class _ComicReadPageState extends State<_ComicReadPage>
     _transformationController.dispose();
     unawaited(_orientationController.restorePortrait());
     try {
-      context.read<ComicReadPreferenceCubit>().unbind();
+      ref.read(comicReadPreferenceNotifierProvider.notifier).unbind();
     } catch (_) {}
     super.dispose();
   }
@@ -312,7 +315,7 @@ class _ComicReadPageState extends State<_ComicReadPage>
                 _lifecycleController.markReadStateBootstrapped();
                 epInfo = state.epInfo!;
                 _initialEpInfo = state.epInfo!;
-                final readSetting = context.readEffectiveReadSetting();
+                final readSetting = ref.readEffectiveReadSetting();
                 _lastEffectiveReadSetting = readSetting;
                 context.read<ReaderSeamlessCubit>().bootstrap(
                   epInfo,
@@ -409,14 +412,14 @@ class _ComicReadPageState extends State<_ComicReadPage>
     int prependedSlotCount = 0,
   }) async {
     if (!mounted) return;
-    final cubit = context.read<ReaderCubit>();
-    final readSetting = context.readEffectiveReadSetting();
+    final notifier = context.read<ReaderCubit>();
+    final readSetting = ref.readEffectiveReadSetting();
     final seamlessCubit = context.read<ReaderSeamlessCubit>();
     final totalSlots = seamlessCubit.resolveTotalSlots(readSetting);
     final maxSlot = (totalSlots - 1).clamp(0, 999999999);
     final safeTarget = targetGlobalSlot.clamp(0, maxSlot);
-    cubit.updateCurrentSlot(safeTarget);
-    cubit.updateSliderChanged(safeTarget.toDouble());
+    notifier.updateCurrentSlot(safeTarget);
+    notifier.updateSliderChanged(safeTarget.toDouble());
     seamlessCubit.applyCurrentChapterByGlobalSlot(safeTarget, readSetting);
 
     final readMode = readSetting.readMode;

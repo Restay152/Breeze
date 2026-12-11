@@ -1,6 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyr/cubit/favorite_keys_cubit.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/provider/favorite_keys_provider.dart';
 import 'package:zephyr/util/rust/rust_loader.dart';
 
 import '../test_helper.dart';
@@ -51,19 +52,45 @@ void main() {
     await _waitFor(() => !events.last.contains('plugin-b:1'));
   });
 
-  test('FavoriteKeysCubit 初始加载并跟随收藏增删', () async {
+  test('favoriteKeysProvider 初始加载并跟随收藏增删', () async {
     await database.favorites.put(createTestFavorite('plugin-c:1'));
 
-    final cubit = FavoriteKeysCubit();
-    addTearDown(cubit.close);
+    final container = ProviderContainer.test();
+    final subscription = container.listen(favoriteKeysProvider, (_, _) {});
+    addTearDown(subscription.close);
 
-    await _waitFor(() => cubit.contains('plugin-c', '1'));
-    expect(cubit.contains('plugin-c', '2'), isFalse);
+    await _waitFor(
+      () => containsFavoriteKey(
+        container.read(favoriteKeysProvider),
+        'plugin-c',
+        '1',
+      ),
+    );
+    expect(
+      containsFavoriteKey(
+        container.read(favoriteKeysProvider),
+        'plugin-c',
+        '2',
+      ),
+      isFalse,
+    );
 
     await database.favorites.put(createTestFavorite('plugin-c:2'));
-    await _waitFor(() => cubit.contains('plugin-c', '2'));
+    await _waitFor(
+      () => containsFavoriteKey(
+        container.read(favoriteKeysProvider),
+        'plugin-c',
+        '2',
+      ),
+    );
 
     await database.favorites.markDeletedByKey('plugin-c:1');
-    await _waitFor(() => !cubit.contains('plugin-c', '1'));
+    await _waitFor(
+      () => !containsFavoriteKey(
+        container.read(favoriteKeysProvider),
+        'plugin-c',
+        '1',
+      ),
+    );
   });
 }

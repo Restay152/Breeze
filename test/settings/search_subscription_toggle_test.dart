@@ -1,25 +1,17 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/page/comic_follow/view/comic_follow_page.dart';
 import 'package:zephyr/page/setting/global/appearance_setting_page.dart';
 
-class _TestGlobalSettingCubit extends GlobalSettingCubit {
-  @override
-  void updateState(GlobalSettingState Function(GlobalSettingState) updates) {
-    emit(updates(state));
-  }
+import '../support/global_setting_test_helper.dart';
 
-  void setShowSearchSubscription(bool value) {
-    emit(state.copyWith(showSearchSubscription: value));
-  }
-}
-
-class _TestComicFollowCubit extends ComicFollowCubit {
+/// 测试用 Notifier：跳过真实数据库加载（这些用例没有初始化数据库）。
+class _TestComicFollowNotifier extends ComicFollowNotifier {
   @override
   Future<void> loadFromDatabase() async {}
 
@@ -27,22 +19,24 @@ class _TestComicFollowCubit extends ComicFollowCubit {
   Future<void> refreshHistories() async {}
 }
 
-class _TestSearchSubscriptionCubit extends SearchSubscriptionCubit {
-  _TestSearchSubscriptionCubit() : super(loadOnCreate: false);
-
+class _TestSearchSubscriptionNotifier extends SearchSubscriptionNotifier {
   @override
   Future<void> loadFromDatabase() async {}
+}
+
+/// 覆写内存里的搜索订阅开关（没有数据库，不落盘）。
+void setShowSearchSubscription(GlobalSettingStore store, bool value) {
+  store.updateState(
+    (current) => current.copyWith(showSearchSubscription: value),
+  );
 }
 
 void main() {
   testWidgets('外观设置页开关可切换 showSearchSubscription', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
-    final cubit = _TestGlobalSettingCubit();
+    final store = resetGlobalSettingForTest();
     await tester.pumpWidget(
-      BlocProvider<GlobalSettingCubit>.value(
-        value: cubit,
-        child: const MaterialApp(home: AppearanceSettingPage()),
-      ),
+      ProviderScope(child: const MaterialApp(home: AppearanceSettingPage())),
     );
 
     await tester.scrollUntilVisible(
@@ -54,22 +48,22 @@ void main() {
     expect(find.text(t.settings.showSearchSubscription), findsOneWidget);
     await tester.tap(find.text(t.settings.showSearchSubscription));
     await tester.pump();
-    expect(cubit.state.showSearchSubscription, isFalse);
+    expect(store.state.showSearchSubscription, isFalse);
   });
 
   testWidgets('关闭搜索订阅后追更页隐藏页签，重新开启恢复', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
-    final cubit = _TestGlobalSettingCubit();
+    final store = resetGlobalSettingForTest();
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<GlobalSettingCubit>.value(value: cubit),
-          BlocProvider<ComicFollowCubit>(
-            create: (_) => _TestComicFollowCubit(),
+      ProviderScope(
+        overrides: [
+          comicFollowNotifierProvider.overrideWith(
+            _TestComicFollowNotifier.new,
           ),
-          BlocProvider<SearchSubscriptionCubit>(
-            create: (_) => _TestSearchSubscriptionCubit(),
+          searchSubscriptionNotifierProvider.overrideWith(
+            _TestSearchSubscriptionNotifier.new,
           ),
+          searchSubscriptionLoadOnCreateProvider.overrideWithValue(false),
         ],
         child: const MaterialApp(home: ComicFollowPage()),
       ),
@@ -78,12 +72,12 @@ void main() {
 
     expect(find.text(t.searchSubscription.title), findsOneWidget);
 
-    cubit.setShowSearchSubscription(false);
+    setShowSearchSubscription(store, false);
     await tester.pump();
     await tester.pump();
     expect(find.text(t.searchSubscription.title), findsNothing);
 
-    cubit.setShowSearchSubscription(true);
+    setShowSearchSubscription(store, true);
     await tester.pump();
     await tester.pump();
     expect(find.text(t.searchSubscription.title), findsOneWidget);

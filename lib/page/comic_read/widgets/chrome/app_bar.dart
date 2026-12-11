@@ -3,12 +3,13 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 
-class ComicReadAppBar extends StatelessWidget {
+class ComicReadAppBar extends ConsumerWidget {
   final String title;
   final ValueChanged<int> changePageIndex;
   final bool isDesktopFullscreen;
@@ -23,13 +24,15 @@ class ComicReadAppBar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isMenuVisible = context.select(
       (ReaderCubit cubit) => cubit.state.isMenuVisible,
     );
     // 墨水屏：工具栏滑入滑出的中间帧只会攒成残影，直接出图。
-    final eInkInstant = context.select(
-      (GlobalSettingCubit cubit) => cubit.state.eInkSetting.enabled,
+    final eInkInstant = ref.watch(
+      globalSettingNotifierProvider.select(
+        (state) => state.eInkSetting.enabled,
+      ),
     );
     final c = context.calm;
     final m = context.calmMetrics;

@@ -1,11 +1,12 @@
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/setting/global/widgets.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/util/network/doh_setting.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -20,11 +21,11 @@ import 'package:zephyr/widgets/toast.dart';
 /// - 原生 server 模式：客户端 DoH 与服务端 DoH 两段并列；
 /// - 原生 local 模式：保持原有客户端 DoH 页面。
 @RoutePage()
-class DohSettingPage extends StatelessWidget {
+class DohSettingPage extends ConsumerWidget {
   const DohSettingPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (isWeb) {
       return SettingPageShell(
         title: t.settings.doh,
@@ -48,8 +49,10 @@ class DohSettingPage extends StatelessWidget {
       );
     }
 
-    final cubit = context.watch<GlobalSettingCubit>();
-    final setting = cubit.state.dohSetting;
+    final setting = ref.watch(
+      globalSettingNotifierProvider.select((current) => current.dohSetting),
+    );
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
     final serverBacked = AppClientModeStore.isServerMode;
 
     return SettingPageShell(
@@ -64,7 +67,7 @@ class DohSettingPage extends StatelessWidget {
               subtitle: t.settings.dohEnabledSubtitle,
               value: setting.enabled,
               onChanged: (value) =>
-                  _update(cubit, setting.copyWith(enabled: value)),
+                  _update(notifier, setting.copyWith(enabled: value)),
             ),
           ]),
           settingSectionTitle(
@@ -86,20 +89,20 @@ class DohSettingPage extends StatelessWidget {
                 trailing: CalmIconButton(
                   icon: Icons.delete_outline_rounded,
                   tooltip: t.common.delete,
-                  onPressed: () => _remove(cubit, setting, provider),
+                  onPressed: () => _remove(notifier, setting, provider),
                 ),
               ),
             settingActionTile(
               icon: Icons.add_rounded,
               title: t.settings.dohAdd,
               subtitle: t.settings.dohAddHint,
-              onTap: () => _add(context, cubit, setting),
+              onTap: () => _add(context, notifier, setting),
             ),
             settingActionTile(
               icon: Icons.restart_alt_rounded,
               title: t.settings.dohReset,
               onTap: () => _update(
-                cubit,
+                notifier,
                 setting.copyWith(providers: defaultDohProviders),
               ),
             ),
@@ -122,27 +125,27 @@ class DohSettingPage extends StatelessWidget {
     );
   }
 
-  static void _update(GlobalSettingCubit cubit, DohSettingState next) {
-    cubit.updateState((current) => current.copyWith(dohSetting: next));
+  static void _update(GlobalSettingNotifier notifier, DohSettingState next) {
+    notifier.updateState((current) => current.copyWith(dohSetting: next));
     // 立刻应用到 Rust HTTP 客户端，不需要重启。
     applyDohSetting(next);
     showSuccessToast(t.common.settingSaved);
   }
 
   static void _remove(
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
     DohSettingState setting,
     String provider,
   ) {
     final providers = setting.providers
         .where((item) => item != provider)
         .toList(growable: false);
-    _update(cubit, setting.copyWith(providers: providers));
+    _update(notifier, setting.copyWith(providers: providers));
   }
 
   static Future<void> _add(
     BuildContext context,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
     DohSettingState setting,
   ) async {
     final controller = TextEditingController();
@@ -198,7 +201,7 @@ class DohSettingPage extends StatelessWidget {
     if (!providers.contains(result)) {
       providers.add(result);
     }
-    _update(cubit, setting.copyWith(providers: providers));
+    _update(notifier, setting.copyWith(providers: providers));
   }
 
   static String _hostOf(String url) {

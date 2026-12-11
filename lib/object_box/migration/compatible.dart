@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as p;
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/database/database.dart';
 import 'package:zephyr/cubit/string_select.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 
 import 'package:zephyr/object_box/migration/migration_v1_to_v2.dart';
@@ -80,7 +80,7 @@ Future<void> ensureCompatibleMigration(BuildContext context) async {
     if (!hasLegacyObjectBoxDatabase(dbRoot)) {
       final changed = await runNonLegacyCompatibleMigration(database);
       if (changed && context.mounted) {
-        await _refreshGlobalSetting(context.read<GlobalSettingCubit>());
+        await _refreshGlobalSetting();
       }
       return;
     }
@@ -179,19 +179,23 @@ Future<void> ensureCompatibleMigration(BuildContext context) async {
     }
 
     if (migrated && context.mounted) {
-      await _refreshGlobalSetting(context.read<GlobalSettingCubit>());
+      await _refreshGlobalSetting();
     }
   } catch (e, stackTrace) {
     logger.e('Compatible migration failed', error: e, stackTrace: stackTrace);
   }
 }
 
-Future<void> _refreshGlobalSetting(GlobalSettingCubit cubit) async {
+/// 迁移后把数据库里的全局设置重新灌回进程级单例。
+///
+/// 这里没有 UI，直接走 [GlobalSettingStore.instance]；
+/// `GlobalSettingNotifier.updateALl` 本身也只是转发到这里。
+Future<void> _refreshGlobalSetting() async {
   final setting = await database.userSettings.get();
   if (setting == null) {
     return;
   }
-  cubit.updateALl(setting.globalSetting);
+  GlobalSettingStore.instance.updateALl(setting.globalSetting);
 }
 
 Future<String> getCompatibleVersion(Database database) async {

@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/bookshelf/bookshelf.dart';
 import 'package:zephyr/page/search/widget/search_input_dialog.dart';
@@ -16,14 +18,13 @@ import 'package:zephyr/util/async/debouncer.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 @RoutePage()
-class BookshelfPage extends StatelessWidget {
+class BookshelfPage extends ConsumerWidget {
   const BookshelfPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final bookshelfSetting = context
-        .read<GlobalSettingCubit>()
-        .state
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bookshelfSetting = ref
+        .read(globalSettingNotifierProvider)
         .bookshelfSetting;
     return MultiBlocProvider(
       providers: [
@@ -54,16 +55,17 @@ class BookshelfPage extends StatelessWidget {
   }
 }
 
-class _BookshelfPageContent extends StatefulWidget {
+class _BookshelfPageContent extends ConsumerStatefulWidget {
   const _BookshelfPageContent({required this.initialIndex});
 
   final int initialIndex;
 
   @override
-  State<_BookshelfPageContent> createState() => _BookshelfPageContentState();
+  ConsumerState<_BookshelfPageContent> createState() =>
+      _BookshelfPageContentState();
 }
 
-class _BookshelfPageContentState extends State<_BookshelfPageContent>
+class _BookshelfPageContentState extends ConsumerState<_BookshelfPageContent>
     with SingleTickerProviderStateMixin {
   late final List<String> _labels = [
     t.bookshelf.favorite,
@@ -92,7 +94,7 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
       length: _labels.length,
       vsync: this,
     )..addListener(_handleTabControllerChanged);
-    _syncSourcesFromRegistry(context.read<PluginRegistryCubit>().state.plugins);
+    _syncSourcesFromRegistry(ref.read(pluginRegistryProvider).plugins);
   }
 
   @override
@@ -113,55 +115,58 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
     final c = context.calm;
     final m = context.calmMetrics;
 
-    return BlocListener<PluginRegistryCubit, PluginRegistryState>(
-      listenWhen: (previous, current) =>
-          _pluginAvailabilityRevision(previous.plugins) !=
-          _pluginAvailabilityRevision(current.plugins),
-      listener: (context, registry) {
-        _syncSourcesFromRegistry(registry.plugins);
+    // 插件可用性（启用/删除）变化才刷新书架：用 revision 做 select 去重，
+    // 等价于旧 BlocListener 的 listenWhen。
+    ref.listen(
+      pluginRegistryProvider.select(
+        (registry) => _pluginAvailabilityRevision(registry.plugins),
+      ),
+      (previous, next) {
+        _syncSourcesFromRegistry(ref.read(pluginRegistryProvider).plugins);
         _triggerRefreshAll();
       },
-      child: Scaffold(
-        backgroundColor: c.bg,
-        appBar: CalmStatusBar(color: c.surface),
-        body: SafeArea(
-          child: Column(
-            children: [
-              // 与 PluginHomeScaffold 顶栏同款：表面色 + 底部分隔线，
-              // 分类标签使用同一套下划线样式。
-              Container(
-                constraints: BoxConstraints(minHeight: m.appBarHeight),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  border: Border(bottom: BorderSide(color: c.border)),
-                ),
-                child: isDesktop ? _buildDesktopHeader() : _buildMobileHeader(),
+    );
+
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: CalmStatusBar(color: c.surface),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // 与 PluginHomeScaffold 顶栏同款：表面色 + 底部分隔线，
+            // 分类标签使用同一套下划线样式。
+            Container(
+              constraints: BoxConstraints(minHeight: m.appBarHeight),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: c.surface,
+                border: Border(bottom: BorderSide(color: c.border)),
               ),
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    FolderShelfPage(
-                      mode: ShelfPageMode.favorite,
-                      refreshSignal: _refreshSignals[0],
-                      isActive: _currentIndex == 0,
-                    ),
-                    FolderShelfPage(
-                      mode: ShelfPageMode.history,
-                      refreshSignal: _refreshSignals[1],
-                      isActive: _currentIndex == 1,
-                    ),
-                    FolderShelfPage(
-                      mode: ShelfPageMode.download,
-                      refreshSignal: _refreshSignals[2],
-                      isActive: _currentIndex == 2,
-                    ),
-                  ],
-                ),
+              child: isDesktop ? _buildDesktopHeader() : _buildMobileHeader(),
+            ),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  FolderShelfPage(
+                    mode: ShelfPageMode.favorite,
+                    refreshSignal: _refreshSignals[0],
+                    isActive: _currentIndex == 0,
+                  ),
+                  FolderShelfPage(
+                    mode: ShelfPageMode.history,
+                    refreshSignal: _refreshSignals[1],
+                    isActive: _currentIndex == 1,
+                  ),
+                  FolderShelfPage(
+                    mode: ShelfPageMode.download,
+                    refreshSignal: _refreshSignals[2],
+                    isActive: _currentIndex == 2,
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -204,14 +209,17 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
             !listEquals(before.sources, after.sources);
       },
       builder: (context, searchState) {
-        return BlocBuilder<GlobalSettingCubit, GlobalSettingState>(
-          // 只有「隐藏文件夹」会影响圆点，其余全局设置变化直接跳过。
-          buildWhen: (previous, current) =>
-              _hideFoldersOf(_currentMode(), previous) !=
-              _hideFoldersOf(_currentMode(), current),
-          builder: (context, settingState) {
+        return Consumer(
+          builder: (context, ref, _) {
+            // 只有「隐藏文件夹」会影响圆点，其余全局设置变化直接跳过。
+            final hideFolders = ref.watch(
+              globalSettingNotifierProvider.select(
+                (state) =>
+                    _hideFoldersOf(_currentMode(), state.bookshelfSetting),
+              ),
+            );
             final c = context.calm;
-            final hasActiveFilter = _hasActiveFilter(searchState, settingState);
+            final hasActiveFilter = _hasActiveFilter(searchState, hideFolders);
             return Stack(
               clipBehavior: Clip.none,
               children: [
@@ -259,27 +267,22 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
   }
 
   /// 各 tab 的「隐藏文件夹」开关；历史没有文件夹体系，恒为 false。
-  bool _hideFoldersOf(ShelfPageMode mode, GlobalSettingState settingState) {
+  bool _hideFoldersOf(ShelfPageMode mode, BookshelfSettingState setting) {
     return switch (mode) {
-      ShelfPageMode.favorite =>
-        settingState.bookshelfSetting.hideFavoriteFolders,
-      ShelfPageMode.download =>
-        settingState.bookshelfSetting.hideDownloadFolders,
+      ShelfPageMode.favorite => setting.hideFavoriteFolders,
+      ShelfPageMode.download => setting.hideDownloadFolders,
       ShelfPageMode.history => false,
     };
   }
 
   /// 非默认筛选判定：自定义排序、隐藏文件夹，或只勾选了部分漫画源。
-  bool _hasActiveFilter(
-    BookshelfSearchState searchState,
-    GlobalSettingState settingState,
-  ) {
+  bool _hasActiveFilter(BookshelfSearchState searchState, bool hideFolders) {
     final mode = _currentMode();
     final current = searchState.stateOf(mode);
     if (_effectiveSort(mode, current.sort) != 'dd') {
       return true;
     }
-    if (_hideFoldersOf(mode, settingState)) {
+    if (hideFolders) {
       return true;
     }
     final availableSources = _lastAvailableSources;
@@ -436,15 +439,15 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
   }
 
   void _maybePersistSort(ShelfPageMode mode, String sort) {
-    final cubit = context.read<GlobalSettingCubit>();
-    final setting = cubit.state.bookshelfSetting;
+    final settingNotifier = ref.read(globalSettingNotifierProvider.notifier);
+    final setting = settingNotifier.currentState.bookshelfSetting;
     final shouldPersist = switch (mode) {
       ShelfPageMode.favorite => setting.rememberFavoriteSort,
       ShelfPageMode.history => setting.rememberHistorySort,
       ShelfPageMode.download => setting.rememberDownloadSort,
     };
     if (!shouldPersist) return;
-    cubit.updateBookshelfSetting(
+    settingNotifier.updateBookshelfSetting(
       (current) => switch (mode) {
         ShelfPageMode.favorite => current.copyWith(favoriteSort: sort),
         ShelfPageMode.history => current.copyWith(historySort: sort),
@@ -493,8 +496,11 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
       return;
     }
 
-    final globalSettingState = context.read<GlobalSettingCubit>().state;
-    final initialHideFolders = _hideFoldersOf(currentMode, globalSettingState);
+    final globalSettingState = ref.read(globalSettingNotifierProvider);
+    final initialHideFolders = _hideFoldersOf(
+      currentMode,
+      globalSettingState.bookshelfSetting,
+    );
 
     var selectedSources = current.sources
         .where(availableSources.contains)
@@ -511,30 +517,35 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
       availableSources: availableSources,
       sourceOptions: sourceOptions,
       initialHideFolders: initialHideFolders,
-      initialGridColumns: context.readLocalPreference().bookshelf.gridColumns,
+      initialGridColumns: ref
+          .read(localPreferenceProvider)
+          .bookshelf
+          .gridColumns,
     );
 
     if (result == null || !mounted) return;
 
     if (context.calmMetrics.isPhone) {
       unawaited(
-        context.read<LocalPreferenceCubit>().setBookshelfGridColumns(
-          result.gridColumns,
-        ),
+        ref
+            .read(localPreferenceProvider.notifier)
+            .setBookshelfGridColumns(result.gridColumns),
       );
     }
 
-    context.read<GlobalSettingCubit>().updateBookshelfSetting(
-      (setting) => switch (currentMode) {
-        ShelfPageMode.favorite => setting.copyWith(
-          hideFavoriteFolders: result.hideFolders,
-        ),
-        ShelfPageMode.download => setting.copyWith(
-          hideDownloadFolders: result.hideFolders,
-        ),
-        ShelfPageMode.history => setting,
-      },
-    );
+    ref
+        .read(globalSettingNotifierProvider.notifier)
+        .updateBookshelfSetting(
+          (setting) => switch (currentMode) {
+            ShelfPageMode.favorite => setting.copyWith(
+              hideFavoriteFolders: result.hideFolders,
+            ),
+            ShelfPageMode.download => setting.copyWith(
+              hideDownloadFolders: result.hideFolders,
+            ),
+            ShelfPageMode.history => setting,
+          },
+        );
     searchCubit.setSort(currentMode, result.sort);
     _maybePersistSort(currentMode, result.sort);
 
@@ -544,7 +555,7 @@ class _BookshelfPageContentState extends State<_BookshelfPageContent>
   }
 
   List<BookshelfFilterSourceOption> _buildFilterSourceOptions() {
-    final registry = context.read<PluginRegistryCubit>().state;
+    final registry = ref.read(pluginRegistryProvider);
     final sourceOptions = PluginRegistryService.I.sortPlugins(
       registry.plugins.values.where(
         (plugin) => plugin.isEnabled && !plugin.isDeleted,

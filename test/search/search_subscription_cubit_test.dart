@@ -1,7 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/service/search_subscription/search_subscription_service.dart';
 import 'package:zephyr/widgets/comic_entry/models/models.dart';
 
@@ -97,6 +98,8 @@ void main() {
 
   late _FakeGateway gateway;
   late List<int> notifications;
+  late ProviderContainer container;
+  late SearchSubscriptionNotifier notifier;
 
   setUp(() async {
     await database.searchSubscriptions.removeAll();
@@ -104,33 +107,42 @@ void main() {
     notifications = <int>[];
   });
 
-  Future<SearchSubscriptionCubit> buildCubit({
+  /// 当前内存状态（等于 `ref.watch(searchSubscriptionNotifierProvider)`）。
+  SearchSubscriptionState currentState() =>
+      container.read(searchSubscriptionNotifierProvider);
+
+  /// 建一个带网关 / 通知注入的容器并显式加载一次数据库。
+  Future<void> buildNotifier({
     List<SearchSubscription> seed = const <SearchSubscription>[],
   }) async {
     for (final item in seed) {
       await database.searchSubscriptions.put(item);
     }
-    final cubit = SearchSubscriptionCubit(
-      gateway: gateway,
-      notify: (count) async => notifications.add(count),
-      loadOnCreate: false,
+    container = ProviderContainer.test(
+      overrides: [
+        searchSubscriptionGatewayProvider.overrideWithValue(gateway),
+        searchSubscriptionUpdateCallbackProvider.overrideWithValue(
+          (count) async => notifications.add(count),
+        ),
+        // 用例里显式 loadFromDatabase，关掉构造期的自动加载避免竞争。
+        searchSubscriptionLoadOnCreateProvider.overrideWithValue(false),
+      ],
     );
-    addTearDown(cubit.close);
-    await cubit.loadFromDatabase();
-    return cubit;
+    notifier = container.read(searchSubscriptionNotifierProvider.notifier);
+    await notifier.loadFromDatabase();
   }
 
   group('checkUpdates 检测口径', () {
     test('第一本换人：标红并落库，返回 1 且通知一次', () async {
-      final cubit = await buildCubit(seed: [_subscription()]);
+      await buildNotifier(seed: [_subscription()]);
       gateway.page = [_comic(id: 'c9', title: 'Brand new')];
       gateway.chapterCount = 3;
 
-      final count = await cubit.checkUpdates();
+      final count = await notifier.checkUpdates();
 
       expect(count, 1);
       expect(notifications, <int>[1]);
-      final item = cubit.state.items.single;
+      final item = currentState().items.single;
       expect(item.hasUpdate, isTrue);
       expect(item.detectedFirstComicId, 'c9');
       expect(item.detectedFirstChapterCount, 3);
@@ -146,35 +158,35 @@ void main() {
     });
 
     test('章节数变大：标红；再检测一次不重复计数', () async {
-      final cubit = await buildCubit(seed: [_subscription()]);
+      await buildNotifier(seed: [_subscription()]);
       gateway.page = [_comic()];
       gateway.chapterCount = 12;
 
-      expect(await cubit.checkUpdates(), 1);
-      expect(cubit.state.items.single.hasUpdate, isTrue);
+      expect(await notifier.checkUpdates(), 1);
+      expect(currentState().items.single.hasUpdate, isTrue);
       // 已红着，第二次不算新更新。
-      expect(await cubit.checkUpdates(), 0);
+      expect(await notifier.checkUpdates(), 0);
       expect(notifications, <int>[1]);
     });
 
     test('章节数 <= 基线：不标红', () async {
-      final cubit = await buildCubit(seed: [_subscription(lastCount: 10)]);
+      await buildNotifier(seed: [_subscription(lastCount: 10)]);
       gateway.page = [_comic()];
       gateway.chapterCount = 10;
 
-      expect(await cubit.checkUpdates(), 0);
-      expect(cubit.state.items.single.hasUpdate, isFalse);
-      expect(cubit.state.items.single.detectedFirstChapterCount, 10);
+      expect(await notifier.checkUpdates(), 0);
+      expect(currentState().items.single.hasUpdate, isFalse);
+      expect(currentState().items.single.detectedFirstChapterCount, 10);
     });
 
     test('过滤后第 1 页为空：标记失败并保留基线', () async {
-      final cubit = await buildCubit(
+      await buildNotifier(
         seed: [_subscription(detectedCount: 12, hasUpdate: true)],
       );
       gateway.page = const <UnifiedComicListItem>[];
 
-      expect(await cubit.checkUpdates(), 0);
-      final item = cubit.state.items.single;
+      expect(await notifier.checkUpdates(), 0);
+      final item = currentState().items.single;
       expect(item.lastCheckFailed, isTrue);
       expect(item.hasUpdate, isTrue);
       expect(item.detectedFirstChapterCount, 12);
@@ -182,37 +194,37 @@ void main() {
     });
 
     test('第一本没换但详情失败：标记失败并保留基线', () async {
-      final cubit = await buildCubit(
+      await buildNotifier(
         seed: [_subscription(detectedCount: 12, hasUpdate: true)],
       );
       gateway.page = [_comic()];
       gateway.chapterCount = null;
 
-      await cubit.checkUpdates();
-      final item = cubit.state.items.single;
+      await notifier.checkUpdates();
+      final item = currentState().items.single;
       expect(item.lastCheckFailed, isTrue);
       expect(item.hasUpdate, isTrue);
       expect(item.detectedFirstChapterCount, 12);
     });
 
     test('拉取抛异常也不写坏基线', () async {
-      final cubit = await buildCubit(seed: [_subscription()]);
+      await buildNotifier(seed: [_subscription()]);
       gateway.throwOnPage = true;
 
-      expect(await cubit.checkUpdates(), 0);
-      final item = cubit.state.items.single;
+      expect(await notifier.checkUpdates(), 0);
+      final item = currentState().items.single;
       expect(item.lastCheckFailed, isTrue);
       expect(item.hasUpdate, isFalse);
       expect(item.lastFirstComicId, 'c1');
     });
 
     test('插件不可用：整条跳过，基线不变', () async {
-      final cubit = await buildCubit(seed: [_subscription(hasUpdate: false)]);
+      await buildNotifier(seed: [_subscription(hasUpdate: false)]);
       gateway.available = false;
       gateway.page = [_comic(id: 'c9', title: 'Brand new')];
 
-      expect(await cubit.checkUpdates(), 0);
-      final item = cubit.state.items.single;
+      expect(await notifier.checkUpdates(), 0);
+      final item = currentState().items.single;
       expect(item.lastCheckFailed, isFalse);
       expect(item.hasUpdate, isFalse);
       expect(item.detectedFirstComicId, 'c1');
@@ -224,10 +236,10 @@ void main() {
 
   group('进结果页确认与已读', () {
     test('syncSubscriptionFromSearchPage 清红点并对齐基线', () async {
-      final cubit = await buildCubit(
+      await buildNotifier(
         seed: [_subscription(detectedCount: 12, hasUpdate: true)],
       );
-      final sync = await cubit.syncSubscriptionFromSearchPage(
+      final sync = await notifier.syncSubscriptionFromSearchPage(
         source: 'bika',
         keyword: 'keyword',
         inputExtern: const {'sort': 'new'},
@@ -237,7 +249,7 @@ void main() {
       expect(sync, isNotNull);
       expect(sync!.hasUpdate, isFalse);
       expect(sync.lastFirstChapterCount, 12);
-      final item = cubit.state.items.single;
+      final item = currentState().items.single;
       expect(item.hasUpdate, isFalse);
       expect(item.lastFirstChapterCount, 12);
       final stored = await database.searchSubscriptions.getByKey(
@@ -247,36 +259,38 @@ void main() {
     });
 
     test('没有订阅时 sync 不动任何东西', () async {
-      final cubit = await buildCubit(seed: [_subscription()]);
-      final sync = await cubit.syncSubscriptionFromSearchPage(
+      await buildNotifier(seed: [_subscription()]);
+      final sync = await notifier.syncSubscriptionFromSearchPage(
         source: 'bika',
         keyword: '别的关键词',
         inputExtern: const {'sort': 'new'},
         firstFilteredComic: _comic(),
       );
       expect(sync, isNull);
-      expect(cubit.state.items.single.hasUpdate, isFalse);
+      expect(currentState().items.single.hasUpdate, isFalse);
     });
 
     test('markAllAsRead 把基线对齐到检测值', () async {
-      final cubit = await buildCubit(
+      await buildNotifier(
         seed: [
           _subscription(keyword: 'a', detectedCount: 15, hasUpdate: true),
           _subscription(keyword: 'b', detectedCount: 8, hasUpdate: false),
         ],
       );
 
-      await cubit.markAllAsRead();
+      await notifier.markAllAsRead();
 
-      expect(cubit.state.updateCount, 0);
-      final updated = cubit.state.items.firstWhere(
+      expect(currentState().updateCount, 0);
+      final updated = currentState().items.firstWhere(
         (item) => item.keyword == 'a',
       );
       expect(updated.hasUpdate, isFalse);
       expect(updated.lastFirstChapterCount, 15);
       expect(updated.detectedFirstChapterCount, 15);
       // 没有更新的那条基线不动：detected 比基线小也不能把已确认数写小。
-      final quiet = cubit.state.items.firstWhere((item) => item.keyword == 'b');
+      final quiet = currentState().items.firstWhere(
+        (item) => item.keyword == 'b',
+      );
       expect(quiet.lastFirstChapterCount, 10);
       expect(quiet.hasUpdate, isFalse);
     });
@@ -284,13 +298,13 @@ void main() {
 
   group('订阅与删除', () {
     test('addOrUpdate 用干净输入算键，重复订阅复用同一条记录', () async {
-      final cubit = await buildCubit();
+      await buildNotifier();
       final extern = <String, dynamic>{
         'sort': 'new',
         'tags': <String>['a', 'b'],
       };
 
-      final first = await cubit.addOrUpdate(
+      final first = await notifier.addOrUpdate(
         source: 'bika',
         keyword: 'k',
         extern: extern,
@@ -298,7 +312,7 @@ void main() {
         firstComicTitle: 'First',
         chapterCount: 5,
       );
-      final second = await cubit.addOrUpdate(
+      final second = await notifier.addOrUpdate(
         source: 'bika',
         keyword: 'k',
         // 键顺序不同但内容等价：必须映射到同一条订阅。
@@ -320,17 +334,17 @@ void main() {
     });
 
     test('removeSubscription 软删除：列表里消失但库里留墓碑', () async {
-      final cubit = await buildCubit(seed: [_subscription()]);
-      final item = cubit.state.items.single;
+      await buildNotifier(seed: [_subscription()]);
+      final item = currentState().items.single;
 
-      await cubit.removeSubscription(item);
+      await notifier.removeSubscription(item);
 
       expect(await database.searchSubscriptions.listActive(), isEmpty);
       final stored = await database.searchSubscriptions.getByKey(
         item.uniqueKey,
       );
       expect(stored?.deleted, isTrue);
-      expect(cubit.isSubscribed(item.uniqueKey), isFalse);
+      expect(notifier.isSubscribed(item.uniqueKey), isFalse);
     });
   });
 

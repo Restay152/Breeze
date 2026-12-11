@@ -4,8 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
 import 'package:zephyr/page/comic_read/controller/reader_action_controller.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/method/key.dart';
@@ -20,6 +21,7 @@ import 'package:zephyr/util/platform/platform_compat.dart';
 /// 把具体动作委托给 [ReaderActionController]，把页面级回调交回 State。
 class ReaderInputController {
   ReaderInputController({
+    required this.ref,
     required this.context,
     required this.readerCubit,
     required this.pageController,
@@ -34,6 +36,7 @@ class ReaderInputController {
     required this.buildRowMode,
   });
 
+  final WidgetRef ref;
   final BuildContext context;
   final ReaderCubit readerCubit;
   late ReaderActionController actionController;
@@ -80,7 +83,7 @@ class ReaderInputController {
 
   /// 条漫放大后连续滚动是否生效：仅条漫模式且设置开启。
   bool get zoomedContinuousScrollActive {
-    final setting = context.readEffectiveReadSetting();
+    final setting = ref.readEffectiveReadSetting();
     return setting.zoomedContinuousScroll && isColumnReadMode(setting.readMode);
   }
 
@@ -90,7 +93,7 @@ class ReaderInputController {
 
   /// 构建阅读核心交互层：键盘、手势、缩放、多指锁滚动。
   Widget buildInteractiveViewer() {
-    final readSetting = context.watchEffectiveReadSetting();
+    final readSetting = ref.watchEffectiveReadSetting();
     final isDoubleTapActionEnabled =
         readSetting.doubleTapZoom || readSetting.doubleTapOpenMenu;
     final continuousScroll = zoomedContinuousScrollActive;
@@ -158,7 +161,7 @@ class ReaderInputController {
     final handled = handleGlobalKeyEvent(
       event,
       actionController,
-      reverseHorizontal: context
+      reverseHorizontal: ref
           .readEffectiveReadSetting()
           .reverseHorizontalPageTurn,
     );
@@ -170,11 +173,12 @@ class ReaderInputController {
     await Future.delayed(Duration.zero);
     if (_tapDownDetails == null || !context.mounted) return;
 
-    final readSetting = context.readEffectiveReadSetting();
+    final readSetting = ref.readEffectiveReadSetting();
     ReaderGestureLogic.handleTap(
       actionController: actionController,
       controller: pageController,
       context: context,
+      readSetting: readSetting,
       details: _tapDownDetails!,
       onToggleMenu: readSetting.doubleTapOpenMenu
           ? () {
@@ -192,7 +196,7 @@ class ReaderInputController {
   void _onDoubleTap() {
     if (!context.mounted) return;
     _tapDownDetails = null;
-    final readSetting = context.readEffectiveReadSetting();
+    final readSetting = ref.readEffectiveReadSetting();
     if (readSetting.doubleTapZoom) {
       _onDoubleTapZoom();
       return;
@@ -276,7 +280,7 @@ class ReaderInputController {
       onRefreshState();
     }
 
-    final readMode = context.readEffectiveReadMode();
+    final readMode = ref.readEffectiveReadMode();
     if (!newCtrlPressed && readMode != 0) {
       if (event.scrollDelta.dy > 0) {
         actionController.onPageActionNext();

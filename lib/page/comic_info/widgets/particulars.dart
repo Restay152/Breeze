@@ -5,6 +5,7 @@ import 'package:zephyr/widgets/comic_cover_transition.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:zephyr/cubit/string_select.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -13,7 +14,7 @@ import 'package:zephyr/network/http/plugin/qjs_download_runtime.dart';
 import 'package:zephyr/page/comic_info/comic_info.dart';
 import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart'
     show ComicInfo, ComicInfoActionItem;
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/src/rust/api/simple.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/type/pipe.dart';
@@ -370,7 +371,7 @@ class _InfoColumnState extends State<_InfoColumn> {
   }
 }
 
-class _InfoHeading extends StatelessWidget {
+class _InfoHeading extends ConsumerWidget {
   const _InfoHeading({
     required this.from,
     required this.title,
@@ -383,9 +384,11 @@ class _InfoHeading extends StatelessWidget {
   final String? storageLabel;
 
   @override
-  Widget build(BuildContext context) {
-    final displaySource = context.select<PluginRegistryCubit, String>(
-      (cubit) => cubit.state.pluginName(_normalizePluginId(from)),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final displaySource = ref.watch(
+      pluginRegistryProvider.select(
+        (registry) => registry.pluginName(_normalizePluginId(from)),
+      ),
     );
     final c = context.calm;
     final m = context.calmMetrics;

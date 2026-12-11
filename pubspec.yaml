@@ -20,6 +20,8 @@ dependencies:
   bloc: ^9.0.0 # 状态: 管理核心
   flutter_bloc: ^9.0.0 # 状态: Flutter BLoC 组件
   bloc_concurrency: ^0.3.0 # 状态: 事件并发策略
+  flutter_riverpod: ^3.5.0 # 状态: Riverpod 响应式状态管理
+  riverpod_annotation: ^4.0.8 # 状态: Riverpod 3 注解
   event_bus: ^2.0.1 # 事件: 全局事件总线
 
   # UI 组件与交互
@@ -127,6 +129,7 @@ dev_dependencies:
   auto_route_generator: ^10.0.0 # 生成: 路由代码生成
   freezed: ^4.0.1 # 生成: Freezed 代码生成
   json_serializable: ^6.14.0 # 生成: JSON 序列化生成
+  riverpod_generator: ^4.0.10 # 生成: Riverpod 3 Provider 生成
 
   # 构建与发布辅助
   sentry_dart_plugin: ^3.2.1 # 发布: Sentry 构建上传

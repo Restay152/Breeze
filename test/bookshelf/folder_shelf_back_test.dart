@@ -1,8 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/object_box/model.dart';
@@ -13,6 +12,7 @@ import 'package:zephyr/page/bookshelf/service/comic_folder_service.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_shelf_item.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_shelf_page.dart';
 
+import '../support/global_setting_test_helper.dart';
 import '../test_helper.dart';
 
 /// 书架文件夹返回：进子文件夹后按系统返回逐级回退，到根放行。
@@ -92,20 +92,19 @@ void main() {
   }) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
     addTearDown(() => LocaleSettings.useDeviceLocale());
+    resetGlobalSettingForTest();
 
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<GlobalSettingCubit>(create: (_) => GlobalSettingCubit()),
-          BlocProvider<BookshelfSearchCubit>(
-            create: (_) => BookshelfSearchCubit(),
+      ProviderScope(
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider<BookshelfSearchCubit>(
+              create: (_) => BookshelfSearchCubit(),
+            ),
+          ],
+          child: MaterialApp(
+            home: Scaffold(body: FolderShelfPage(mode: mode, isActive: true)),
           ),
-          BlocProvider<LocalPreferenceCubit>.value(
-            value: LocalPreferenceCubit.instance,
-          ),
-        ],
-        child: MaterialApp(
-          home: Scaffold(body: FolderShelfPage(mode: mode, isActive: true)),
         ),
       ),
     );

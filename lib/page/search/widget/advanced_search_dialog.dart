@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 import 'package:zephyr/plugin/local_comic_plugin.dart';
@@ -13,7 +13,7 @@ import 'package:zephyr/util/text/chinese_convert.dart';
 ///
 /// 外部通过 `showDialog` 挂载时请用透明 `Dialog` 包一层，
 /// 本组件自带 [CalmDialogSurface] 卡片（标题 / 主体 / 底部按钮齐全）。
-class AdvancedSearchDialog extends StatefulWidget {
+class AdvancedSearchDialog extends ConsumerStatefulWidget {
   final SearchStates initialState;
   final bool allowSourceSwitch;
 
@@ -24,10 +24,11 @@ class AdvancedSearchDialog extends StatefulWidget {
   });
 
   @override
-  State<AdvancedSearchDialog> createState() => _AdvancedSearchDialogState();
+  ConsumerState<AdvancedSearchDialog> createState() =>
+      _AdvancedSearchDialogState();
 }
 
-class _AdvancedSearchDialogState extends State<AdvancedSearchDialog> {
+class _AdvancedSearchDialogState extends ConsumerState<AdvancedSearchDialog> {
   late SearchStates _tempState;
 
   @override
@@ -80,7 +81,7 @@ class _AdvancedSearchDialogState extends State<AdvancedSearchDialog> {
   }
 
   Widget _buildSourceRow() {
-    final registry = context.watch<PluginRegistryCubit>().state;
+    final registry = ref.watch(pluginRegistryProvider);
     final sources = PluginRegistryService.I.sortPlugins(
       registry.plugins.values.where(
         (plugin) =>

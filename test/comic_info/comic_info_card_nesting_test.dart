@@ -1,7 +1,6 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart';
 import 'package:zephyr/page/comic_info/widgets/comic_operation.dart';
@@ -9,12 +8,7 @@ import 'package:zephyr/page/comic_info/widgets/creator_info.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/creator_link_card.dart';
 
-class _TestGlobalSettingCubit extends GlobalSettingCubit {
-  @override
-  void updateState(GlobalSettingState Function(GlobalSettingState) updates) {
-    emit(updates(state));
-  }
-}
+import '../support/global_setting_test_helper.dart';
 
 void main() {
   testWidgets('CreatorInfoWidget 不存在 CalmCard 嵌套，且左侧零外边距对齐', (tester) async {
@@ -48,8 +42,7 @@ void main() {
 
   testWidgets('ComicOperationWidget 桌面内联模式左对齐且无多余卡片嵌套', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
-    final cubit = _TestGlobalSettingCubit();
-    addTearDown(cubit.close);
+    resetGlobalSettingForTest();
 
     final info = NormalComicAllInfo(
       comicInfo: const ComicInfo(
@@ -69,8 +62,7 @@ void main() {
     );
 
     await tester.pumpWidget(
-      BlocProvider<GlobalSettingCubit>.value(
-        value: cubit,
+      ProviderScope(
         child: MaterialApp(
           theme: CalmTheme.build(
             brightness: Brightness.light,

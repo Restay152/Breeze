@@ -1,7 +1,9 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/config/global/global_setting.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
 
@@ -9,7 +11,7 @@ import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/widgets/picture_bloc/bloc/picture_bloc.dart';
 import 'package:zephyr/util/io/local_image.dart';
 
-class Cover extends StatefulWidget {
+class Cover extends ConsumerStatefulWidget {
   final PictureInfo pictureInfo;
   final Widget? preview;
   final double height;
@@ -26,10 +28,10 @@ class Cover extends StatefulWidget {
   });
 
   @override
-  State<Cover> createState() => _CoverState();
+  ConsumerState<Cover> createState() => _CoverState();
 }
 
-class _CoverState extends State<Cover> {
+class _CoverState extends ConsumerState<Cover> {
   late final PictureBloc _bloc;
 
   @override
@@ -63,8 +65,10 @@ class _CoverState extends State<Cover> {
   /// 墨水屏模式：不驱动任何持续动画（骨架/转圈都会留下残影）。
   bool _removeLoadingAnimation() {
     try {
-      return context.select<GlobalSettingCubit, bool>(
-        (cubit) => cubit.state.eInkSetting.shouldRemoveLoadingSpinner,
+      return ref.watch(
+        globalSettingNotifierProvider.select(
+          (state) => state.eInkSetting.shouldRemoveLoadingSpinner,
+        ),
       );
     } catch (_) {
       // 没有全局设置作用域时（预览/单测）按普通模式处理。

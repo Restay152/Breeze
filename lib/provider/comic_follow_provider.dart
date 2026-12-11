@@ -1,36 +1,50 @@
-import 'package:bloc/bloc.dart';
+import 'dart:async';
+
+import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart'
-    as normal;
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_state.dart';
 import 'package:zephyr/page/comic_follow/cubit/comic_follow_sync.dart';
+import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart'
+    as normal;
 import 'package:zephyr/service/comic_follow/comic_follow_service.dart';
 
 export 'package:zephyr/page/comic_follow/cubit/comic_follow_state.dart';
 
-class ComicFollowCubit extends Cubit<ComicFollowState> {
-  ComicFollowCubit() : super(const ComicFollowState()) {
-    loadFromDatabase();
+part 'comic_follow_provider.g.dart';
+
+/// 全局追更状态：追更列表 + 阅读历史 + 筛选/排序。
+///
+/// 显式指定 provider 名：riverpod_generator 会把类名里的 `Notifier` 后缀
+/// 剥掉，不写 `name` 生成的是 `comicFollowProvider`。
+@Riverpod(keepAlive: true, name: 'comicFollowNotifierProvider')
+class ComicFollowNotifier extends _$ComicFollowNotifier {
+  @override
+  ComicFollowState build() {
+    // 构造期不直接改 state：先返回初始状态，加载放到微任务里触发。
+    unawaited(Future.microtask(loadFromDatabase));
+    return const ComicFollowState();
   }
 
   /// 从数据库加载到全局内存状态
   Future<void> loadFromDatabase() async {
-    emit(state.copyWith(status: ComicFollowStatus.loading));
+    if (!ref.mounted) return;
+    state = state.copyWith(status: ComicFollowStatus.loading);
     try {
       final data = await ComicFollowService.instance.loadActiveInWorker();
-      emit(
-        state.copyWith(
-          status: ComicFollowStatus.success,
-          items: data.follows,
-          histories: data.histories,
-          revision: state.revision + 1,
-        ),
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        status: ComicFollowStatus.success,
+        items: data.follows,
+        histories: data.histories,
+        revision: state.revision + 1,
       );
     } catch (e, s) {
       logger.e('加载追更列表失败', error: e, stackTrace: s);
-      emit(
-        state.copyWith(status: ComicFollowStatus.failure, result: e.toString()),
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        status: ComicFollowStatus.failure,
+        result: e.toString(),
       );
     }
   }
@@ -55,16 +69,19 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
   }
 
   void setFilter(ComicFollowFilter filter) {
-    emit(state.copyWith(filter: filter));
+    if (!ref.mounted) return;
+    state = state.copyWith(filter: filter);
   }
 
   void setSort(ComicFollowSort sort) {
-    emit(state.copyWith(sort: sort));
+    if (!ref.mounted) return;
+    state = state.copyWith(sort: sort);
   }
 
   Future<void> refreshHistories() async {
     final histories = await ComicFollowService.instance.listActiveHistories();
-    emit(state.copyWith(histories: histories));
+    if (!ref.mounted) return;
+    state = state.copyWith(histories: histories);
   }
 
   Future<void> addOrUpdateFollow({
@@ -133,6 +150,7 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
     }
 
     await ComicFollowService.instance.putFollow(follow);
+    if (!ref.mounted) return;
 
     final newItems = List<ComicFollow>.from(state.items);
     final index = newItems.indexWhere(
@@ -143,12 +161,10 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
     } else {
       newItems.add(follow);
     }
-    emit(
-      state.copyWith(
-        status: ComicFollowStatus.success,
-        items: newItems,
-        revision: state.revision + 1,
-      ),
+    state = state.copyWith(
+      status: ComicFollowStatus.success,
+      items: newItems,
+      revision: state.revision + 1,
     );
   }
 
@@ -172,6 +188,7 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
     );
     if (updated == null) return null;
     await ComicFollowService.instance.putFollow(updated);
+    if (!ref.mounted) return updated;
     final newItems = List<ComicFollow>.from(state.items);
     final index = newItems.indexWhere(
       (item) => item.uniqueKey == updated.uniqueKey,
@@ -181,7 +198,7 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
     } else {
       newItems.add(updated);
     }
-    emit(state.copyWith(items: newItems, revision: state.revision + 1));
+    state = state.copyWith(items: newItems, revision: state.revision + 1);
     return updated;
   }
 
@@ -193,11 +210,12 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
     final now = DateTime.now().toUtc();
     final removed = existing.copyWith(deleted: true, updatedAt: now);
     await ComicFollowService.instance.putFollow(removed);
+    if (!ref.mounted) return;
 
     final newItems = state.items
         .where((item) => item.uniqueKey != removed.uniqueKey || item.deleted)
         .toList();
-    emit(state.copyWith(items: newItems, revision: state.revision + 1));
+    state = state.copyWith(items: newItems, revision: state.revision + 1);
   }
 
   /// 全部标为已读：把每条的 lastChapterCount 对齐到 detectedChapterCount，
@@ -218,14 +236,15 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
       await ComicFollowService.instance.putFollow(marked);
       newItems.add(marked);
     }
-    emit(state.copyWith(items: newItems, revision: state.revision + 1));
+    if (!ref.mounted) return;
+    state = state.copyWith(items: newItems, revision: state.revision + 1);
   }
 
   Future<int> checkUpdates() async {
     if (state.isCheckingUpdates) {
       return 0;
     }
-    emit(state.copyWith(isCheckingUpdates: true));
+    state = state.copyWith(isCheckingUpdates: true);
 
     int updateCount = 0;
     final follows = state.items.where((e) => !e.deleted).toList();
@@ -237,7 +256,8 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
       }
     }
 
-    emit(state.copyWith(isCheckingUpdates: false));
+    if (!ref.mounted) return updateCount;
+    state = state.copyWith(isCheckingUpdates: false);
 
     if (updateCount > 0) {
       await ComicFollowService.instance.notifyUpdate(updateCount);
@@ -294,6 +314,7 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
     }
 
     await ComicFollowService.instance.putFollow(updated);
+    if (!ref.mounted) return false;
 
     final newItems = List<ComicFollow>.from(state.items);
     final index = newItems.indexWhere(
@@ -304,7 +325,7 @@ class ComicFollowCubit extends Cubit<ComicFollowState> {
     } else {
       newItems.add(updated);
     }
-    emit(state.copyWith(items: newItems, revision: state.revision + 1));
+    state = state.copyWith(items: newItems, revision: state.revision + 1);
 
     return state.hasUnreadUpdate(updated) && !wasUnread;
   }

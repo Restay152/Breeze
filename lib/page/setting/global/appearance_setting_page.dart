@@ -1,6 +1,6 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/i18n_helper.dart';
@@ -9,6 +9,7 @@ import 'package:zephyr/i18n/system_locale_service.dart';
 import 'package:zephyr/page/font_setting/view/font_setting_page.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/setting/global/widgets.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/util/device/responsive.dart';
 import 'package:zephyr/util/ohos/platform.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
@@ -16,13 +17,13 @@ import 'package:zephyr/widgets/fluent_dropdown.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 @RoutePage()
-class AppearanceSettingPage extends StatelessWidget {
+class AppearanceSettingPage extends ConsumerWidget {
   const AppearanceSettingPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final cubit = context.watch<GlobalSettingCubit>();
-    final state = cubit.state;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(globalSettingNotifierProvider);
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
 
     return SettingPageShell(
       title: t.settings.appearance,
@@ -35,9 +36,9 @@ class AppearanceSettingPage extends StatelessWidget {
             icon: Icons.palette_outlined,
           ),
           settingCardGroup([
-            _languageTile(context, state, cubit),
-            _systemTheme(state, cubit),
-            if (!isOhos) _dynamicColor(state, cubit),
+            _languageTile(context, state, notifier),
+            _systemTheme(state, notifier),
+            if (!isOhos) _dynamicColor(state, notifier),
             if (isOhos || !state.dynamicColor) changeThemeColor(context),
             _fontSettings(context),
           ]),
@@ -47,22 +48,22 @@ class AppearanceSettingPage extends StatelessWidget {
             icon: Icons.view_list_outlined,
           ),
           settingCardGroup([
-            _comicReadTopContainer(state, cubit),
-            _isAMOLED(state, cubit),
-            _detailLayout(state, cubit),
-            _showFavoriteBadge(state, cubit),
+            _comicReadTopContainer(state, notifier),
+            _isAMOLED(state, notifier),
+            _detailLayout(state, notifier),
+            _showFavoriteBadge(state, notifier),
             _comicDetail(context),
-            _showPluginHome(state, cubit),
-            _showPluginCloudFavorite(state, cubit),
+            _showPluginHome(state, notifier),
+            _showPluginCloudFavorite(state, notifier),
             if (!BreezePlatform.isDesktop && !isTablet(context))
-              _useLegacyNavigationBar(state, cubit),
-            _showSearchBookmark(state, cubit),
-            _showSearchSubscription(state, cubit),
+              _useLegacyNavigationBar(state, notifier),
+            _showSearchBookmark(state, notifier),
+            _showSearchSubscription(state, notifier),
             // 滚动条两项不再单独分组：分组标题与条目标题同名会让同一屏
             // 连出现两次「显示滚动条」，并入同一张卡片更紧凑也不再重名。
-            _showScrollbar(state, cubit),
+            _showScrollbar(state, notifier),
             if (state.effectiveShowScrollbar)
-              _alwaysShowScrollbar(state, cubit),
+              _alwaysShowScrollbar(state, notifier),
           ]),
           const SizedBox(height: 32),
         ],
@@ -73,7 +74,7 @@ class AppearanceSettingPage extends StatelessWidget {
   Widget _languageTile(
     BuildContext context,
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     final labels = {
       null: t.settings.followSystemLanguage,
@@ -98,9 +99,9 @@ class AppearanceSettingPage extends StatelessWidget {
           if (value == currentValue) return;
           if (value == null) {
             final systemInfo = await SystemLocaleService.getInfo();
-            await cubit.setSystemLocale(systemInfo.locale);
+            await notifier.setSystemLocale(systemInfo.locale);
           } else {
-            await cubit.setLocale(value, followsSystem: false);
+            await notifier.setLocale(value, followsSystem: false);
           }
           if (context.mounted) {
             showInfoToast(t.settings.languageChangedRestartHint);
@@ -110,7 +111,10 @@ class AppearanceSettingPage extends StatelessWidget {
     );
   }
 
-  Widget _systemTheme(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _systemTheme(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     final themeItems = <ThemeMode, String>{
       ThemeMode.system: t.common.followSystem,
       ThemeMode.light: t.common.lightMode,
@@ -126,20 +130,25 @@ class AppearanceSettingPage extends StatelessWidget {
         displayValue: themeItems[state.themeMode]!,
         items: themeItems,
         onChanged: (ThemeMode value) {
-          cubit.updateState((current) => current.copyWith(themeMode: value));
+          notifier.updateState((current) => current.copyWith(themeMode: value));
         },
       ),
     );
   }
 
-  Widget _dynamicColor(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _dynamicColor(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.color_lens_outlined,
       title: t.settings.dynamicColor,
       subtitle: t.settings.dynamicColorSubtitle,
       value: state.dynamicColor,
       onChanged: (bool value) {
-        cubit.updateState((current) => current.copyWith(dynamicColor: value));
+        notifier.updateState(
+          (current) => current.copyWith(dynamicColor: value),
+        );
       },
     );
   }
@@ -156,21 +165,21 @@ class AppearanceSettingPage extends StatelessWidget {
     );
   }
 
-  Widget _isAMOLED(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _isAMOLED(GlobalSettingState state, GlobalSettingNotifier notifier) {
     return settingSwitchTile(
       icon: Icons.contrast_outlined,
       title: t.settings.amoled,
       subtitle: t.settings.amoledSubtitle,
       value: state.isAMOLED,
       onChanged: (bool value) {
-        cubit.updateState((current) => current.copyWith(isAMOLED: value));
+        notifier.updateState((current) => current.copyWith(isAMOLED: value));
       },
     );
   }
 
   Widget _comicReadTopContainer(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.smartphone_outlined,
@@ -178,21 +187,24 @@ class AppearanceSettingPage extends StatelessWidget {
       subtitle: t.settings.notchAdaptationSubtitle,
       value: state.readSetting.comicReadTopContainer,
       onChanged: (bool value) {
-        cubit.updateReadSetting(
+        notifier.updateReadSetting(
           (current) => current.copyWith(comicReadTopContainer: value),
         );
       },
     );
   }
 
-  Widget _detailLayout(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _detailLayout(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.view_list_outlined,
       title: t.settings.detailLayout,
       subtitle: t.settings.detailLayoutSubtitle,
       value: state.bookshelfSetting.detailLayout,
       onChanged: (bool value) {
-        cubit.updateBookshelfSetting(
+        notifier.updateBookshelfSetting(
           (current) => current.copyWith(detailLayout: value),
         );
         showSuccessToast(t.common.settingSaved);
@@ -202,7 +214,7 @@ class AppearanceSettingPage extends StatelessWidget {
 
   Widget _showFavoriteBadge(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.star_outline_rounded,
@@ -210,7 +222,7 @@ class AppearanceSettingPage extends StatelessWidget {
       subtitle: t.settings.showFavoriteBadgeSubtitle,
       value: state.bookshelfSetting.showFavoriteBadge,
       onChanged: (bool value) {
-        cubit.updateBookshelfSetting(
+        notifier.updateBookshelfSetting(
           (current) => current.copyWith(showFavoriteBadge: value),
         );
         showSuccessToast(t.common.settingSaved);
@@ -227,21 +239,26 @@ class AppearanceSettingPage extends StatelessWidget {
     );
   }
 
-  Widget _showPluginHome(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _showPluginHome(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.home_outlined,
       title: t.settings.showPluginHome,
       subtitle: t.settings.showPluginHomeSubtitle,
       value: state.showPluginHome,
       onChanged: (bool value) {
-        cubit.updateState((current) => current.copyWith(showPluginHome: value));
+        notifier.updateState(
+          (current) => current.copyWith(showPluginHome: value),
+        );
       },
     );
   }
 
   Widget _showPluginCloudFavorite(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.cloud_outlined,
@@ -249,7 +266,7 @@ class AppearanceSettingPage extends StatelessWidget {
       subtitle: t.settings.showPluginCloudFavoriteSubtitle,
       value: state.showPluginCloudFavorite,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(showPluginCloudFavorite: value),
         );
       },
@@ -258,7 +275,7 @@ class AppearanceSettingPage extends StatelessWidget {
 
   Widget _useLegacyNavigationBar(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.dock_outlined,
@@ -266,7 +283,7 @@ class AppearanceSettingPage extends StatelessWidget {
       subtitle: t.settings.useLegacyNavigationBarSubtitle,
       value: state.useLegacyNavigationBar,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(useLegacyNavigationBar: value),
         );
       },
@@ -275,7 +292,7 @@ class AppearanceSettingPage extends StatelessWidget {
 
   Widget _showSearchBookmark(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.bookmark_outline,
@@ -283,7 +300,7 @@ class AppearanceSettingPage extends StatelessWidget {
       subtitle: t.settings.showSearchBookmarkSubtitle,
       value: state.showSearchBookmark,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(showSearchBookmark: value),
         );
       },
@@ -292,7 +309,7 @@ class AppearanceSettingPage extends StatelessWidget {
 
   Widget _showSearchSubscription(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.manage_search_rounded,
@@ -300,28 +317,33 @@ class AppearanceSettingPage extends StatelessWidget {
       subtitle: t.settings.showSearchSubscriptionSubtitle,
       value: state.showSearchSubscription,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(showSearchSubscription: value),
         );
       },
     );
   }
 
-  Widget _showScrollbar(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _showScrollbar(
+    GlobalSettingState state,
+    GlobalSettingNotifier notifier,
+  ) {
     return settingSwitchTile(
       icon: Icons.swap_vert,
       title: t.settings.showScrollbar,
       subtitle: t.settings.showScrollbarSubtitle,
       value: state.effectiveShowScrollbar,
       onChanged: (bool value) {
-        cubit.updateState((current) => current.copyWith(showScrollbar: value));
+        notifier.updateState(
+          (current) => current.copyWith(showScrollbar: value),
+        );
       },
     );
   }
 
   Widget _alwaysShowScrollbar(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.push_pin_outlined,
@@ -329,7 +351,7 @@ class AppearanceSettingPage extends StatelessWidget {
       subtitle: t.settings.alwaysShowScrollbarSubtitle,
       value: state.alwaysShowScrollbar,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(alwaysShowScrollbar: value),
         );
       },

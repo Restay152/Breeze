@@ -11,7 +11,7 @@ import 'package:event_bus/event_bus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:logger/logger.dart';
@@ -23,10 +23,8 @@ import 'package:worker_manager/worker_manager.dart';
 import 'package:zephyr/config/global/global.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
-import 'package:zephyr/cubit/favorite_keys_cubit.dart';
-import 'package:zephyr/cubit/local_preference_cubit.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/i18n/i18n_helper.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/i18n/system_locale_service.dart';
@@ -42,8 +40,6 @@ import 'package:zephyr/network/sync/sync_device_id.dart';
 import 'package:zephyr/database/database.dart';
 import 'package:zephyr/database/database_errors.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/platform/desktop/desktop_window.dart';
 import 'package:zephyr/platform/desktop/system_tray.dart';
 import 'package:zephyr/platform/desktop/window_logic.dart';
@@ -80,6 +76,9 @@ export 'package:zephyr/network/http/wind_http.dart'
 Database? _database;
 Database get database => _database!;
 set database(Database value) => _database = value;
+
+/// 数据库是否已打开；启动早期与纯内存单测里为 false。
+bool get isDatabaseOpen => _database != null;
 
 final appRouter = AppRouter();
 
@@ -309,28 +308,10 @@ Future<void> _runNativeClient(List<String> args) async {
     _startupStage = '初始化应用';
     try {
       // 2. 执行业务初始化
-      final (globalSettingCubit, pluginRegistryCubit) = await _initServices();
-
-      final comicFollowCubit = ComicFollowCubit();
-      final searchSubscriptionCubit = SearchSubscriptionCubit();
-      final comicReadPreferenceCubit = ComicReadPreferenceCubit();
-      final favoriteKeysCubit = FavoriteKeysCubit();
+      await _initServices();
 
       _startupStage = '构建界面';
-      runApp(
-        MultiBlocProvider(
-          providers: [
-            BlocProvider.value(value: globalSettingCubit),
-            BlocProvider.value(value: pluginRegistryCubit),
-            BlocProvider.value(value: comicFollowCubit),
-            BlocProvider.value(value: searchSubscriptionCubit),
-            BlocProvider.value(value: comicReadPreferenceCubit),
-            BlocProvider.value(value: favoriteKeysCubit),
-            BlocProvider.value(value: LocalPreferenceCubit.instance),
-          ],
-          child: const MyApp(),
-        ),
-      );
+      runApp(const ProviderScope(child: MyApp()));
     } on DatabaseIncompatibleException {
       await _runDatabaseIncompatibleApp();
     } catch (e, stack) {
@@ -388,32 +369,12 @@ Future<void> _runNativeClient(List<String> args) async {
       appRunner: () async {
         _startupStage = '初始化应用';
         try {
-          final (globalSettingCubit, pluginRegistryCubit) =
-              await _initServices();
-          final comicFollowCubit = ComicFollowCubit();
-          final searchSubscriptionCubit = SearchSubscriptionCubit();
-          final comicReadPreferenceCubit = ComicReadPreferenceCubit();
-          final favoriteKeysCubit = FavoriteKeysCubit();
+          await _initServices();
 
           await addArchitectureTagsToSentry();
 
           _startupStage = '构建界面';
-          runApp(
-            SentryWidget(
-              child: MultiBlocProvider(
-                providers: [
-                  BlocProvider.value(value: globalSettingCubit),
-                  BlocProvider.value(value: pluginRegistryCubit),
-                  BlocProvider.value(value: comicFollowCubit),
-                  BlocProvider.value(value: searchSubscriptionCubit),
-                  BlocProvider.value(value: comicReadPreferenceCubit),
-                  BlocProvider.value(value: favoriteKeysCubit),
-                  BlocProvider.value(value: LocalPreferenceCubit.instance),
-                ],
-                child: MyApp(),
-              ),
-            ),
-          );
+          runApp(SentryWidget(child: ProviderScope(child: MyApp())));
         } on DatabaseIncompatibleException {
           await _runDatabaseIncompatibleApp();
         } catch (exception, stackTrace) {
@@ -516,28 +477,10 @@ Future<void> _runWebClient() async {
 Future<void> _startWebClient() async {
   _startupStage = '连接 breeze-server';
   try {
-    final (globalSettingCubit, pluginRegistryCubit) = await _initWebServices();
-
-    final comicFollowCubit = ComicFollowCubit();
-    final searchSubscriptionCubit = SearchSubscriptionCubit();
-    final comicReadPreferenceCubit = ComicReadPreferenceCubit();
-    final favoriteKeysCubit = FavoriteKeysCubit();
+    await _initWebServices();
 
     _startupStage = '构建界面';
-    runApp(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider.value(value: globalSettingCubit),
-          BlocProvider.value(value: pluginRegistryCubit),
-          BlocProvider.value(value: comicFollowCubit),
-          BlocProvider.value(value: searchSubscriptionCubit),
-          BlocProvider.value(value: comicReadPreferenceCubit),
-          BlocProvider.value(value: favoriteKeysCubit),
-          BlocProvider.value(value: LocalPreferenceCubit.instance),
-        ],
-        child: const MyApp(),
-      ),
-    );
+    runApp(const ProviderScope(child: MyApp()));
   } on RemoteServerUnavailable catch (error) {
     _startupStage = '等待服务器设置';
     runApp(
@@ -559,34 +502,29 @@ Future<void> _startWebClient() async {
 /// 动态库、不开 worker isolate、不读本地字体文件、不清理本地缓存、不应用
 /// Rust 侧的代理 / DoH / 日志转发设置。数据读写经 `RemoteDatabase` 走 HTTP，
 /// 实时变更来自 `RemoteDatabase.connect` 启动的 `/api/v1/ws` 订阅。
-Future<(GlobalSettingCubit, PluginRegistryCubit)> _initWebServices() async {
+Future<void> _initWebServices() async {
   // 本机偏好（书架列数、条漫滑动限速、RealSR、窗口、字体、同步块元数据）
   // 统一存一个 JSON 键，首次启动时把历史散落键一次性迁移进来。
   _startupStage = '初始化本机偏好';
-  await LocalPreferenceCubit.ensureLoaded();
+  await LocalPreferenceStore.ensureLoaded();
 
   _startupStage = '打开远端数据库';
   // path / legacyObjectBoxDir 在 Web 实现里被忽略（见 database_opener_web.dart）。
   database = await Database.open(path: '', legacyObjectBoxDir: '');
 
   _startupStage = '加载设置';
-  final globalSettingCubit = GlobalSettingCubit();
   // getOrCreate 会从服务端拉取用户设置（含插件配置与阅读偏好）。
-  await globalSettingCubit.initBox();
+  final globalSettingStore = await GlobalSettingStore.ensureLoaded();
 
   _startupStage = '初始化应用语言';
-  if (globalSettingCubit.state.localeFollowsSystem) {
+  if (globalSettingStore.state.localeFollowsSystem) {
     final systemInfo = await SystemLocaleService.getInfo();
-    await globalSettingCubit.setSystemLocale(systemInfo.locale);
+    await globalSettingStore.setSystemLocale(systemInfo.locale);
   } else {
-    await globalSettingCubit.setLocale(globalSettingCubit.state.locale);
+    await globalSettingStore.setLocale(globalSettingStore.state.locale);
   }
 
-  _startupStage = '初始化插件注册';
-  final pluginRegistryCubit = PluginRegistryCubit();
-
   _startupStage = '启动完成';
-  return (globalSettingCubit, pluginRegistryCubit);
 }
 
 /// 数据库版本高于当前代码时，用最小应用提示用户升级，而不是直接崩溃。
@@ -603,7 +541,7 @@ Future<void> _runDatabaseIncompatibleApp() async {
   runApp(const DatabaseIncompatibleApp());
 }
 
-Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
+Future<void> _initServices() async {
   // 初始化rust
   _startupStage = '初始化 Rust';
   await initRustLib();
@@ -616,9 +554,9 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
   // 统一存一个 JSON 键，首次启动时把历史散落键一次性迁移进来。
   // 必须在 FontProfileController.init() 之前完成，它要从这里读自定义字体。
   _startupStage = '初始化本机偏好';
-  await LocalPreferenceCubit.ensureLoaded();
+  await LocalPreferenceStore.ensureLoaded();
 
-  // 初始化 i18n：先设置默认中文，待 GlobalSettingCubit 加载后再根据用户设置或系统语言切换。
+  // 初始化 i18n：先设置默认英文，待 GlobalSettingStore 加载后再根据用户设置或系统语言切换。
   _startupStage = '初始化国际化';
   LocaleSettings.setLocale(AppLocale.enUs);
   I18nHelper.setRustErrorLanguage(AppLocale.enUs);
@@ -697,42 +635,38 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
   }
 
   _startupStage = '加载设置';
-  final globalSettingCubit = GlobalSettingCubit();
-  await globalSettingCubit.initBox();
+  final globalSettingStore = await GlobalSettingStore.ensureLoaded();
   setHttpRequestsBlocked(
-    blocked: globalSettingCubit.state.blockRustHttpRequests,
+    blocked: globalSettingStore.state.blockRustHttpRequests,
   );
 
   // 根据用户设置或系统语言初始化应用语言
   _startupStage = '初始化应用语言';
-  if (globalSettingCubit.state.localeFollowsSystem) {
+  if (globalSettingStore.state.localeFollowsSystem) {
     final systemInfo = await SystemLocaleService.getInfo();
-    await globalSettingCubit.setSystemLocale(systemInfo.locale);
+    await globalSettingStore.setSystemLocale(systemInfo.locale);
   } else {
-    await globalSettingCubit.setLocale(globalSettingCubit.state.locale);
+    await globalSettingStore.setLocale(globalSettingStore.state.locale);
   }
 
   _startupStage = '初始化字体';
   await FontProfileController.instance.init();
 
-  _startupStage = '初始化插件注册';
-  final pluginRegistryCubit = PluginRegistryCubit();
-
   _startupStage = '清理缓存';
-  if (globalSettingCubit.state.needCleanCache) {
+  if (globalSettingStore.state.needCleanCache) {
     await clearCache(await getCachePath());
   }
 
   _startupStage = '应用网络设置';
-  applyProxySetting(globalSettingCubit.state.proxySetting);
-  applyDohSetting(globalSettingCubit.state.dohSetting);
+  applyProxySetting(globalSettingStore.state.proxySetting);
+  applyDohSetting(globalSettingStore.state.dohSetting);
   applyPrivateNetworkPolicy(
-    blockPrivateNetwork: globalSettingCubit.state.blockPrivateNetwork,
+    blockPrivateNetwork: globalSettingStore.state.blockPrivateNetwork,
   );
 
   // 设置日志转发（包含flutter和qjs的日志）
   _startupStage = '配置日志转发';
-  final logAddress = globalSettingCubit.state.logAddress;
+  final logAddress = globalSettingStore.state.logAddress;
 
   if (logAddress.trim().isNotEmpty) {
     if (!kDebugMode) {
@@ -758,7 +692,7 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
   setTlsVerifyEnabled(enabled: false);
 
   _startupStage = '检测墨水屏';
-  await applyEinkAutoDetection(globalSettingCubit);
+  await applyEinkAutoDetection(globalSettingStore);
 
   _startupStage = '启动完成';
   // Rust 已在本函数开头初始化；快照查询和 Brotli 压缩都在后台 isolate 执行，
@@ -771,8 +705,6 @@ Future<(GlobalSettingCubit, PluginRegistryCubit)> _initServices() async {
       saveStartupDatabaseSnapshot,
     ).ignore();
   });
-
-  return (globalSettingCubit, pluginRegistryCubit);
 }
 
 Future<void> _tryApplyHttpProxyFromEnv() async {
@@ -887,14 +819,14 @@ Future<void> addArchitectureTagsToSentry() async {
 /// 桌面关闭确认框的两个出口；取消用 null 表示。
 enum _CloseConfirmAction { hide, close }
 
-class MyApp extends StatefulWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
   @override
-  State<MyApp> createState() => _MyAppState();
+  ConsumerState<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   /// 主窗口事件监听句柄，dispose 时注销。
   ListenerId? _windowListenerId;
 
@@ -906,7 +838,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         BreezePlatform.isMacOS ||
         BreezePlatform.isLinux) {
       _attachWindowEvents();
-      WindowLogic.initWindow(context);
+      WindowLogic.initWindow();
     }
     initSystemTray(
       onShowWindow: showMainWindow,
@@ -970,11 +902,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     switch (event) {
       case WindowResizedEvent():
       case WindowMovedEvent():
-        WindowLogic.saveWindowState(context);
+        WindowLogic.saveWindowState();
       // 最大化/还原（含从最小化恢复）都会影响保存的尺寸，立即落盘。
       case WindowMaximizedEvent():
       case WindowRestoredEvent():
-        WindowLogic.saveWindowStateImmediately(context);
+        WindowLogic.saveWindowStateImmediately();
       case WindowFocusedEvent():
         if (mounted) setState(() {});
       // 关闭请求一律先拦下，由 _handleCloseRequest 决定隐藏还是退出。
@@ -993,14 +925,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (BreezePlatform.isWindows ||
         BreezePlatform.isMacOS ||
         BreezePlatform.isLinux) {
-      await WindowLogic.saveWindowStateImmediately(context);
+      await WindowLogic.saveWindowStateImmediately();
     }
     return AppExitResponse.exit;
   }
 
   /// 立即隐藏窗口再退出，让用户感知不到 Dart VM 清理的延迟
   Future<void> _forceExit() async {
-    await WindowLogic.saveWindowStateImmediately(context);
+    await WindowLogic.saveWindowStateImmediately();
     // 先隐藏窗口（同步 FFI 调用，零延迟），再强杀进程，
     // 让用户感知不到 Dart VM 回收的延迟。
     mainWindow?.hide();
@@ -1091,7 +1023,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   /// 隐藏窗口到任务栏托盘，不退出程序
   Future<void> _hideWindow() async {
-    await WindowLogic.saveWindowStateImmediately(context);
+    await WindowLogic.saveWindowStateImmediately();
     mainWindow?.hide();
   }
 
@@ -1105,7 +1037,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       child: AnimatedBuilder(
         animation: FontProfileController.instance,
         builder: (context, _) {
-          final globalSettingState = context.watch<GlobalSettingCubit>().state;
+          final globalSettingState = ref.watch(globalSettingNotifierProvider);
 
           return _buildDynamicColor(
             builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {

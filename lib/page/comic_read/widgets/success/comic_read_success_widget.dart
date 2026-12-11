@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/page/comic_read/cubit/image_size_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_seamless_cubit.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_seamless_state.dart';
@@ -14,7 +16,7 @@ import 'package:zephyr/page/comic_read/model/normal_comic_ep_info.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 
-class ComicReadSuccessWidget extends StatefulWidget {
+class ComicReadSuccessWidget extends ConsumerStatefulWidget {
   final String comicId;
   final String from;
   final NormalComicEpInfo epInfo;
@@ -50,10 +52,12 @@ class ComicReadSuccessWidget extends StatefulWidget {
   });
 
   @override
-  State<ComicReadSuccessWidget> createState() => _ComicReadSuccessWidgetState();
+  ConsumerState<ComicReadSuccessWidget> createState() =>
+      _ComicReadSuccessWidgetState();
 }
 
-class _ComicReadSuccessWidgetState extends State<ComicReadSuccessWidget> {
+class _ComicReadSuccessWidgetState
+    extends ConsumerState<ComicReadSuccessWidget> {
   late final List<String> _pageKeys;
   late final Future<Map<int, Size>> _persistedSizeFuture;
   bool _initialPrefetchStarted = false;
@@ -71,6 +75,7 @@ class _ComicReadSuccessWidgetState extends State<ComicReadSuccessWidget> {
   @override
   Widget build(BuildContext context) {
     final width = context.screenWidth;
+    final readSetting = ref.watchEffectiveReadSetting();
     return FutureBuilder<Map<int, Size>>(
       future: _persistedSizeFuture,
       builder: (context, snapshot) {
@@ -92,7 +97,6 @@ class _ComicReadSuccessWidgetState extends State<ComicReadSuccessWidget> {
             builder: (innerContext) {
               _scheduleInitialPrefetch(innerContext);
               final cubit = innerContext.read<ReaderCubit>();
-              final readSetting = innerContext.watchEffectiveReadSetting();
               final readMode = readSetting.readMode;
               final backgroundColor = readSetting.resolveReaderBackgroundColor(
                 Theme.of(innerContext).brightness,
@@ -165,10 +169,7 @@ class _ComicReadSuccessWidgetState extends State<ComicReadSuccessWidget> {
     _initialPrefetchStarted = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !innerContext.mounted) return;
-      final readSetting = innerContext
-          .read<GlobalSettingCubit>()
-          .state
-          .readSetting;
+      final readSetting = ref.read(globalSettingNotifierProvider).readSetting;
       unawaited(
         prefetchChapterImageSizes(
           imageSizeCubit: innerContext.read<ImageSizeCubit>(),
@@ -189,7 +190,7 @@ class _ComicReadSuccessWidgetState extends State<ComicReadSuccessWidget> {
     ReaderSeamlessState state,
   ) {
     final imageSizeCubit = context.read<ImageSizeCubit>();
-    final readSetting = context.read<GlobalSettingCubit>().state.readSetting;
+    final readSetting = ref.read(globalSettingNotifierProvider).readSetting;
     final contentWidth = _resolveContentWidth(context, readSetting);
     for (final chapter in state.loadedChapters) {
       unawaited(

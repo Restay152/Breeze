@@ -1,29 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
 import 'package:zephyr/network/server/server_session.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
-import 'package:zephyr/page/comic_follow/cubit/search_subscription_cubit.dart';
 import 'package:zephyr/page/setting/data_backup/data_backup_page.dart';
 import 'package:zephyr/page/setting/data_backup/server_backup.dart';
 import 'package:zephyr/ui/ui.dart';
 
 import '../network/server/support/fake_breeze_server.dart';
-
-class _TestGlobalSettingCubit extends GlobalSettingCubit {
-  @override
-  void updateState(GlobalSettingState Function(GlobalSettingState) updates) {
-    emit(updates(state));
-  }
-}
+import '../support/global_setting_test_helper.dart';
 
 /// 内存版文件适配层：不弹文件对话框，也不写真实磁盘。
 class _FakeServerBackupFiles extends ServerBackupFiles {
@@ -85,22 +75,9 @@ void main() {
   });
 
   Future<void> pumpPage(WidgetTester tester) async {
+    resetGlobalSettingForTest();
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<GlobalSettingCubit>.value(
-            value: _TestGlobalSettingCubit(),
-          ),
-          BlocProvider<ComicFollowCubit>(create: (_) => ComicFollowCubit()),
-          BlocProvider<SearchSubscriptionCubit>(
-            create: (_) => SearchSubscriptionCubit(loadOnCreate: false),
-          ),
-          BlocProvider<PluginRegistryCubit>(
-            create: (_) => PluginRegistryCubit(),
-          ),
-        ],
-        child: const MaterialApp(home: DataBackupPage()),
-      ),
+      const ProviderScope(child: MaterialApp(home: DataBackupPage())),
     );
     await tester.pumpAndSettle();
   }

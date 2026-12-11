@@ -1,9 +1,10 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 import 'package:zephyr/plugin/local_comic_plugin.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
@@ -35,33 +36,38 @@ class SearchAggregateResultPage extends StatelessWidget
 
   @override
   Widget wrappedRoute(BuildContext context) {
-    final registry = context.read<PluginRegistryCubit>().state;
-    final visiblePlugins = PluginRegistryService.I.sortPlugins(
-      registry.plugins.values.where(
-        (state) => state.isActive && !isLocalComicPluginId(state.uuid),
-      ),
-    );
-    final visibleIds = {for (final plugin in visiblePlugins) plugin.uuid};
-    final initial = selectedSources.isNotEmpty
-        ? {
-            for (final entry in selectedSources.entries)
-              if (visibleIds.contains(entry.key)) entry.key: entry.value,
-          }
-        : {for (final plugin in visiblePlugins) plugin.uuid: true};
-    return MultiBlocProvider(
-      providers: [
-        searchCubit != null
-            ? BlocProvider.value(value: searchCubit!)
-            : BlocProvider(
-                create: (_) => SearchCubit(searchEvent.searchStates),
-              ),
-        BlocProvider(
-          create: (_) =>
-              AggregateSearchCubit(searchEvent, initialSelectedSources: initial)
-                ..search(),
-        ),
-      ],
-      child: this,
+    return Consumer(
+      builder: (context, ref, _) {
+        final registry = ref.watch(pluginRegistryProvider);
+        final visiblePlugins = PluginRegistryService.I.sortPlugins(
+          registry.plugins.values.where(
+            (state) => state.isActive && !isLocalComicPluginId(state.uuid),
+          ),
+        );
+        final visibleIds = {for (final plugin in visiblePlugins) plugin.uuid};
+        final initial = selectedSources.isNotEmpty
+            ? {
+                for (final entry in selectedSources.entries)
+                  if (visibleIds.contains(entry.key)) entry.key: entry.value,
+              }
+            : {for (final plugin in visiblePlugins) plugin.uuid: true};
+        return MultiBlocProvider(
+          providers: [
+            searchCubit != null
+                ? BlocProvider.value(value: searchCubit!)
+                : BlocProvider(
+                    create: (_) => SearchCubit(searchEvent.searchStates),
+                  ),
+            BlocProvider(
+              create: (_) => AggregateSearchCubit(
+                searchEvent,
+                initialSelectedSources: initial,
+              )..search(),
+            ),
+          ],
+          child: this,
+        );
+      },
     );
   }
 
@@ -71,18 +77,18 @@ class SearchAggregateResultPage extends StatelessWidget
   }
 }
 
-class _SearchAggregateResultPage extends StatefulWidget {
+class _SearchAggregateResultPage extends ConsumerStatefulWidget {
   const _SearchAggregateResultPage({required this.searchEvent});
 
   final SearchEvent searchEvent;
 
   @override
-  State<_SearchAggregateResultPage> createState() =>
+  ConsumerState<_SearchAggregateResultPage> createState() =>
       _SearchAggregateResultPageState();
 }
 
 class _SearchAggregateResultPageState
-    extends State<_SearchAggregateResultPage> {
+    extends ConsumerState<_SearchAggregateResultPage> {
   @override
   void initState() {
     super.initState();
@@ -92,8 +98,8 @@ class _SearchAggregateResultPageState
         return;
       }
       final historyItem = _buildHistoryItem(widget.searchEvent);
-      final settingCubit = context.read<GlobalSettingCubit>();
-      final history = settingCubit.state.searchHistory.toList();
+      final settingNotifier = ref.read(globalSettingNotifierProvider.notifier);
+      final history = settingNotifier.currentState.searchHistory.toList();
       history
         ..remove(historyItem)
         ..insert(0, historyItem);
@@ -101,7 +107,7 @@ class _SearchAggregateResultPageState
       if (!mounted) {
         return;
       }
-      settingCubit.updateState(
+      settingNotifier.updateState(
         (current) =>
             current.copyWith(searchHistory: history.take(200).toList()),
       );
@@ -162,13 +168,13 @@ class _SearchAggregateResultPageState
   }
 }
 
-class _SearchBarTrigger extends StatelessWidget {
+class _SearchBarTrigger extends ConsumerWidget {
   const _SearchBarTrigger({required this.searchEvent});
 
   final SearchEvent searchEvent;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.only(left: 10, right: 10),
       child: Row(
@@ -192,7 +198,7 @@ class _SearchBarTrigger extends StatelessWidget {
           CalmIconButton(
             icon: Icons.tune_rounded,
             tooltip: t.search.selectSourceTooltip,
-            onPressed: () => _showSourceDialog(context),
+            onPressed: () => _showSourceDialog(context, ref),
           ),
         ],
       ),
@@ -215,9 +221,13 @@ class _SearchBarTrigger extends StatelessWidget {
     );
   }
 
-  Future<void> _showSourceDialog(BuildContext context) async {
+  Future<void> _showSourceDialog(BuildContext context, WidgetRef ref) async {
     final cubit = context.read<AggregateSearchCubit>();
-    final options = _sourceOptions(context, cubit.state.selectedSources.keys);
+    final options = _sourceOptions(
+      context,
+      ref,
+      cubit.state.selectedSources.keys,
+    );
     final selected = await showSourceSelectDialog(
       context,
       initial: cubit.state.selectedSources,
@@ -230,9 +240,10 @@ class _SearchBarTrigger extends StatelessWidget {
 
   List<({String pluginId, String title})> _sourceOptions(
     BuildContext context,
+    WidgetRef ref,
     Iterable<String> selectedKeys,
   ) {
-    final registry = context.read<PluginRegistryCubit>().state;
+    final registry = ref.read(pluginRegistryProvider);
     final ordered = PluginRegistryService.I.sortPlugins(
       registry.plugins.values.where(
         (state) => state.isActive && !isLocalComicPluginId(state.uuid),
@@ -292,18 +303,18 @@ class _FilterChipsRow extends StatelessWidget {
   }
 }
 
-class _ResultList extends StatelessWidget {
+class _ResultList extends ConsumerWidget {
   const _ResultList({required this.searchEvent, required this.state});
 
   final SearchEvent searchEvent;
   final AggregateSearchState state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.calm;
     final m = context.calmMetrics;
     final children = <Widget>[];
-    final registry = context.watch<PluginRegistryCubit>().state;
+    final registry = ref.watch(pluginRegistryProvider);
     final selectedIds = state.selectedSources.keys.toSet();
     final pluginIds = PluginRegistryService.I
         .sortPlugins(
@@ -343,7 +354,7 @@ class _ResultList extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _openSourceSearch(context, pluginId),
                   child: CalmSectionHeader(
-                    title: _sourceTitle(context, pluginId),
+                    title: _sourceTitle(ref, pluginId),
                     countText: t.search.resultCount(count: items.length),
                     actionLabel: t.common.more,
                     onActionTap: () => _openSourceSearch(context, pluginId),
@@ -374,7 +385,7 @@ class _ResultList extends StatelessWidget {
               children: [
                 CalmStatusBanner(
                   title: t.search.loadFailedForSource(
-                    source: _sourceTitle(context, pluginId),
+                    source: _sourceTitle(ref, pluginId),
                   ),
                   tone: CalmTone.danger,
                   trailing: refreshing
@@ -420,9 +431,11 @@ class _ResultList extends StatelessWidget {
     return ListView(children: children).withWindowsWheel();
   }
 
-  String _sourceTitle(BuildContext context, String pluginId) {
-    return context.select<PluginRegistryCubit, String>(
-      (cubit) => cubit.state.pluginName(pluginId),
+  String _sourceTitle(WidgetRef ref, String pluginId) {
+    return ref.watch(
+      pluginRegistryProvider.select(
+        (registry) => registry.pluginName(pluginId),
+      ),
     );
   }
 
