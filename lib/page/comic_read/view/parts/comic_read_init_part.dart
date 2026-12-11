@@ -131,37 +131,158 @@ extension _ComicReadInitPart on _ComicReadPageState {
         });
   }
 
-  /// 衔接卡片开关变化时重算当前章节起始槽位并保持停留在同一页。
-  void _initTransitionCardSubscription() {
-    _transitionCardSubscription = context
+  /// 统一监听全局与本漫有效阅读设置变化（阅读模式、双页、首页留白、衔接卡片），
+  /// 切换前后按条目身份映射并锁定视口自动观察，避免位置归零或偏移。
+  void _initEffectiveReadSettingSubscription() {
+    _effectiveGlobalSettingSubscription = context
         .read<GlobalSettingCubit>()
         .stream
-        .map((state) => state.readSetting.showChapterTransitionCard)
-        .distinct()
-        .listen((_) {
-          if (!mounted || !_lifecycleController.hasBootstrappedReadState) {
-            return;
-          }
-          final readSetting = context.readEffectiveReadSetting();
-          final seamlessCubit = context.read<ReaderSeamlessCubit>();
-          if (!seamlessCubit.isSeamlessEnabled() ||
-              seamlessCubit.state.loadedChapters.isEmpty) {
-            return;
-          }
-          final currentSlot = context.read<ReaderCubit>().state.currentSlot;
-          final localSlot = seamlessCubit.mapGlobalToLocalSlot(currentSlot);
-          final newStartSlot = seamlessCubit.syncCurrentChapterContext(
-            readSetting,
-          );
-          if (newStartSlot == null) return;
-          final totalSlots = seamlessCubit.resolveTotalSlots(readSetting);
-          final maxSlot = (totalSlots - 1).clamp(0, 999999999);
-          final targetGlobalSlot = (newStartSlot + localSlot).clamp(0, maxSlot);
-          unawaited(_jumpToGlobalSlot(targetGlobalSlot));
-        });
+        .listen((_) => _handleEffectiveReadSettingMaybeChanged());
+    _effectivePerComicSettingSubscription = context
+        .read<ComicReadPreferenceCubit>()
+        .stream
+        .listen((_) => _handleEffectiveReadSettingMaybeChanged());
   }
 
-  /// 屏幕方向翻转：自动双页开启时切换模式并粗略保持阅读位置。
+  void _handleEffectiveReadSettingMaybeChanged() {
+    if (!mounted) return;
+    final nextSetting = context.readEffectiveReadSetting();
+    final prevSetting = _lastEffectiveReadSetting;
+    _lastEffectiveReadSetting = nextSetting;
+    if (prevSetting == null) return;
+
+    final layoutChanged =
+        prevSetting.readMode != nextSetting.readMode ||
+        prevSetting.doublePageMode != nextSetting.doublePageMode ||
+        prevSetting.doublePageLeadingBlank !=
+            nextSetting.doublePageLeadingBlank ||
+        prevSetting.showChapterTransitionCard !=
+            nextSetting.showChapterTransitionCard;
+    if (!layoutChanged) return;
+
+    if (!_lifecycleController.hasBootstrappedReadState) return;
+    final seamlessCubit = context.read<ReaderSeamlessCubit>();
+    if (seamlessCubit.state.loadedChapters.isEmpty) return;
+
+    // 首次历史恢复尚未落位且仍在第 0 槽时，交给 handleHistoryScroll 按最新设置恢复，
+    // 避免本漫覆盖异步 bind() 完成时抢先钉死在 0 槽。
+    final readerCubit = context.read<ReaderCubit>();
+    final currentSlot = readerCubit.state.currentSlot;
+    if (_isHistory &&
+        !_historyController.isSkipped &&
+        currentSlot == 0 &&
+        _historyController.getHistoryPageIndex() > 1) {
+      return;
+    }
+
+    final targetSlot = seamlessCubit.remapGlobalSlot(
+      currentGlobalSlot: currentSlot,
+      fromSetting: prevSetting,
+      toSetting: nextSetting,
+    );
+    _applyRemappedSlotAfterSettingChange(
+      targetGlobalSlot: targetSlot,
+      readSetting: nextSetting,
+    );
+  }
+
+  void _applyRemappedSlotAfterSettingChange({
+    required int targetGlobalSlot,
+    required ReadSettingState readSetting,
+  }) {
+    if (!mounted) return;
+    final cubit = context.read<ReaderCubit>();
+    final seamlessCubit = context.read<ReaderSeamlessCubit>();
+    final totalSlots = seamlessCubit.resolveTotalSlots(readSetting);
+    final maxSlot = (totalSlots - 1).clamp(0, 999999999);
+    final safeTarget = totalSlots > 0 ? targetGlobalSlot.clamp(0, maxSlot) : 0;
+
+    final generation = ++_slotSyncGeneration;
+    _suppressViewportSlotSync = true;
+
+    cubit.updateTotalSlots(totalSlots);
+    cubit.updateCurrentSlot(safeTarget);
+    cubit.updateSliderChanged(safeTarget.toDouble());
+    seamlessCubit.applyCurrentChapterByGlobalSlot(safeTarget, readSetting);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _slotSyncGeneration) return;
+      unawaited(
+        _performPostLayoutSlotJump(
+          safeTarget: safeTarget,
+          readSetting: readSetting,
+          generation: generation,
+        ),
+      );
+    });
+  }
+
+  Future<void> _waitPostFrame() {
+    final completer = Completer<void>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!completer.isCompleted) completer.complete();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+    return completer.future;
+  }
+
+  Future<void> _performPostLayoutSlotJump({
+    required int safeTarget,
+    required ReadSettingState readSetting,
+    required int generation,
+  }) async {
+    if (!mounted || generation != _slotSyncGeneration) return;
+
+    if (!isColumnReadMode(readSetting.readMode)) {
+      try {
+        if (_pageController.hasClients) {
+          _pageController.jumpToPage(safeTarget);
+        }
+        await _waitPostFrame();
+      } finally {
+        if (mounted && generation == _slotSyncGeneration) {
+          _suppressViewportSlotSync = false;
+          _prefetchImagesAroundSlot(safeTarget, readSetting);
+        }
+      }
+      return;
+    }
+
+    try {
+      // 布局/分槽变化后旧缓存的索引像素偏移已失效，必须清空后再跳。
+      observerController.clearScrollIndexCache();
+      if (!scrollController.hasClients) return;
+
+      _jumpColumnRoughOffset(safeTarget, readSetting);
+      if (safeTarget <= 0) {
+        await _waitPostFrame();
+        return;
+      }
+
+      // 等一帧让 ListView 在粗略偏移处完成子节点布局，
+      // 否则 observerController.jumpTo 会基于旧视口子项步进并覆盖粗略偏移。
+      await _waitPostFrame();
+      if (!mounted ||
+          generation != _slotSyncGeneration ||
+          !scrollController.hasClients ||
+          _isUserScrollActive) {
+        return;
+      }
+
+      await observerController.jumpTo(
+        index: safeTarget,
+        offset: (offset) => getReaderTopOffset(context),
+      );
+      await _waitPostFrame();
+    } finally {
+      if (mounted && generation == _slotSyncGeneration) {
+        _suppressViewportSlotSync = false;
+        _prefetchImagesAroundSlot(safeTarget, readSetting);
+      }
+    }
+  }
+
+  /// 屏幕方向翻转：自动双页开启时切换模式，位置保持交由设置变更监听统一处理。
   void _handleOrientationMetrics() {
     if (!_isMobilePlatform) return;
     final landscape = isLandscapeWithOutContext();
@@ -178,39 +299,13 @@ extension _ComicReadInitPart on _ComicReadPageState {
     if (!setting.autoDoublePageInLandscape) return;
     if (setting.doublePageMode == enable) return;
 
-    final currentSlot = context.read<ReaderCubit>().state.currentSlot;
-    final canJump = jump && context.read<ReaderCubit>().state.totalSlots > 0;
-
     _setAutoDoublePageMode(enable);
-    if (!mounted) return;
-    // 本漫覆盖钉死了双页模式时，自动切换不生效，也不能按新模式换算槽位。
-    if (context.readEffectiveReadSetting().doublePageMode != enable) return;
-    if (!canJump) return;
-    await _jumpToGlobalSlot(
-      mapSlotForDoublePageToggle(
-        currentSlot: currentSlot,
-        toDoublePage: enable,
-      ),
-    );
   }
 
   void _setAutoDoublePageMode(bool enable) {
     if (!mounted) return;
     context.read<GlobalSettingCubit>().updateReadSetting(
       (current) => current.copyWith(doublePageMode: enable),
-    );
-  }
-
-  /// 设置面板手动切换双页后，按新模式的槽位语义重新定位。
-  void _handleDoublePageModeChanged(bool enable) {
-    final currentSlot = context.read<ReaderCubit>().state.currentSlot;
-    unawaited(
-      _jumpToGlobalSlot(
-        mapSlotForDoublePageToggle(
-          currentSlot: currentSlot,
-          toDoublePage: enable,
-        ),
-      ),
     );
   }
 

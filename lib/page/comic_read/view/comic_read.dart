@@ -181,8 +181,13 @@ class _ComicReadPageState extends State<_ComicReadPage>
   StreamSubscription<bool>? _showStatusBarSubscription;
   StreamSubscription<dynamic>? _perComicShowStatusBarSubscription;
   StreamSubscription<bool>? _autoDoublePageSubscription;
-  StreamSubscription<bool>? _transitionCardSubscription;
+  StreamSubscription<GlobalSettingState>? _effectiveGlobalSettingSubscription;
+  StreamSubscription<ComicReadPreferenceState>?
+  _effectivePerComicSettingSubscription;
   StreamSubscription<ReaderState>? _einkRefreshSubscription;
+  ReadSettingState? _lastEffectiveReadSetting;
+  bool _suppressViewportSlotSync = false;
+  int _slotSyncGeneration = 0;
   bool _lastLandscape = false;
   int _einkLastSlot = -1;
   int _einkTurnCount = 0;
@@ -217,7 +222,7 @@ class _ComicReadPageState extends State<_ComicReadPage>
     _initVolumeKeyPageTurnSubscription();
     _initShowStatusBarSubscription();
     _initAutoDoublePageSubscription();
-    _initTransitionCardSubscription();
+    _initEffectiveReadSettingSubscription();
     _initEinkAutoRefresh();
 
     WidgetsBinding.instance.addObserver(this);
@@ -250,7 +255,8 @@ class _ComicReadPageState extends State<_ComicReadPage>
     _showStatusBarSubscription?.cancel();
     _perComicShowStatusBarSubscription?.cancel();
     _autoDoublePageSubscription?.cancel();
-    _transitionCardSubscription?.cancel();
+    _effectiveGlobalSettingSubscription?.cancel();
+    _effectivePerComicSettingSubscription?.cancel();
     _einkRefreshSubscription?.cancel();
     _inputController.dispose();
     _imagePrefetchController.dispose();
@@ -307,6 +313,7 @@ class _ComicReadPageState extends State<_ComicReadPage>
                 epInfo = state.epInfo!;
                 _initialEpInfo = state.epInfo!;
                 final readSetting = context.readEffectiveReadSetting();
+                _lastEffectiveReadSetting = readSetting;
                 context.read<ReaderSeamlessCubit>().bootstrap(
                   epInfo,
                   widget.order,
@@ -363,6 +370,40 @@ class _ComicReadPageState extends State<_ComicReadPage>
     setState(fn);
   }
 
+  void _jumpColumnRoughOffset(int safeTarget, ReadSettingState readSetting) {
+    if (!mounted || !scrollController.hasClients) return;
+    if (safeTarget <= 0) {
+      scrollController.jumpTo(0.0);
+      return;
+    }
+
+    final imageContext = _imageSizeContext;
+    if (imageContext == null || !imageContext.mounted) return;
+    final imageSizeCubit = imageContext.read<ImageSizeCubit>();
+    final seamlessCubit = context.read<ReaderSeamlessCubit>();
+    final containerWidth = MediaQuery.sizeOf(context).width;
+    final contentWidth = getConstrainedImageWidth(
+      containerWidth: containerWidth,
+      enableSidePadding: readSetting.sidePaddingEnabled,
+      sidePaddingPercent: readSetting.sidePaddingPercent,
+    );
+    final estimatedHeight = seamlessCubit.estimateColumnHeightBeforeGlobalSlot(
+      safeTarget,
+      readSetting,
+      imageSizeCubit,
+      contentWidth,
+    );
+    if (estimatedHeight > 0) {
+      final newOffset = estimatedHeight + getReaderTopOffset(context);
+      scrollController.jumpTo(
+        newOffset.clamp(
+          scrollController.position.minScrollExtent,
+          scrollController.position.maxScrollExtent,
+        ),
+      );
+    }
+  }
+
   Future<void> _jumpToGlobalSlot(
     int targetGlobalSlot, {
     int prependedSlotCount = 0,
@@ -380,44 +421,28 @@ class _ComicReadPageState extends State<_ComicReadPage>
 
     final readMode = readSetting.readMode;
     if (isColumnReadMode(readMode)) {
-      if (!scrollController.hasClients) return;
-
-      // 列模式：先根据已缓存/默认尺寸做粗略同步偏移，
-      // 再由 observerController.jumpTo 在 postFrame 做精确修正，
-      // 减弱历史恢复、滑动条跳转、章节拼接等场景的视觉跳变。
-      final imageContext = _imageSizeContext;
-      if (imageContext != null && imageContext.mounted) {
-        final imageSizeCubit = imageContext.read<ImageSizeCubit>();
-        final containerWidth = MediaQuery.sizeOf(context).width;
-        final contentWidth = getConstrainedImageWidth(
-          containerWidth: containerWidth,
-          enableSidePadding: readSetting.sidePaddingEnabled,
-          sidePaddingPercent: readSetting.sidePaddingPercent,
-        );
-        final estimatedHeight = seamlessCubit
-            .estimateColumnHeightBeforeGlobalSlot(
-              safeTarget,
-              readSetting,
-              imageSizeCubit,
-              contentWidth,
-            );
-        if (estimatedHeight > 0) {
-          final newOffset = estimatedHeight + getReaderTopOffset(context);
-          scrollController.jumpTo(
-            newOffset.clamp(
-              scrollController.position.minScrollExtent,
-              scrollController.position.maxScrollExtent,
-            ),
-          );
-        }
+      observerController.clearScrollIndexCache();
+      final hadClients = scrollController.hasClients;
+      if (hadClients) {
+        // 列模式：先根据已缓存/默认尺寸做粗略同步偏移，
+        // 再在布局落地后由 observerController.jumpTo 做精确修正，
+        // 减弱历史恢复、滑动条跳转、章节拼接等场景的视觉跳变。
+        _jumpColumnRoughOffset(safeTarget, readSetting);
       }
 
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted || !scrollController.hasClients) return;
-        observerController.jumpTo(
-          index: safeTarget,
-          offset: (offset) => getReaderTopOffset(context),
-        );
+        if (!hadClients) {
+          _jumpColumnRoughOffset(safeTarget, readSetting);
+          await _waitPostFrame();
+          if (!mounted || !scrollController.hasClients) return;
+        }
+        if (safeTarget > 0) {
+          await observerController.jumpTo(
+            index: safeTarget,
+            offset: (offset) => getReaderTopOffset(context),
+          );
+        }
       });
       return;
     }

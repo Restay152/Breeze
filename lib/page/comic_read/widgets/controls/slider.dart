@@ -143,6 +143,7 @@ class _SliderWidgetState extends State<SliderWidget> {
     int targetGlobalSlot,
     ReadSettingState readSetting,
   ) {
+    widget.observerController.clearScrollIndexCache();
     var jumpedByOffset = false;
     final scrollController = widget.observerController.controller;
     if (scrollController != null && scrollController.hasClients) {

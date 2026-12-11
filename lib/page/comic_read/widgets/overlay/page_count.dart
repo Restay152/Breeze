@@ -20,6 +20,7 @@ class PageCountWidget extends StatefulWidget {
   final int Function()? getCurrentChapterSlotCount;
   final bool Function(int globalSlot)? isTransitionSlot;
   final String transitionText;
+  final ReadSettingState? effectiveReadSetting;
 
   const PageCountWidget({
     super.key,
@@ -28,6 +29,7 @@ class PageCountWidget extends StatefulWidget {
     this.getCurrentChapterSlotCount,
     this.isTransitionSlot,
     this.transitionText = '',
+    this.effectiveReadSetting,
   });
 
   @override
@@ -264,9 +266,11 @@ class _PageCountWidgetState extends State<PageCountWidget> {
     final pageIndex = context.select<ReaderCubit, int>(
       (value) => value.state.currentSlot,
     );
-    final readSetting = context.select<GlobalSettingCubit, ReadSettingState>(
-      (cubit) => cubit.state.readSetting,
-    );
+    final readSetting =
+        widget.effectiveReadSetting ??
+        context.select<GlobalSettingCubit, ReadSettingState>(
+          (cubit) => cubit.state.readSetting,
+        );
 
     final showPage = readSetting.pageInfoShowPage;
     final showNetwork = readSetting.pageInfoShowNetwork;

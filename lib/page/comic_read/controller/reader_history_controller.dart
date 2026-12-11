@@ -42,6 +42,8 @@ class ReaderHistoryController {
   final _service = ReaderHistoryService.instance;
   StreamSubscription<String>? _statusSubscription;
   bool isSkipped = false;
+  bool _historyLoadCompleted = false;
+  bool _isHandlingHistoryScroll = false;
 
   Future<void> init() async {
     await _service.loadHistory(
@@ -49,6 +51,7 @@ class ReaderHistoryController {
       comicId: comicId,
       comicInfo: comicInfo,
     );
+    _historyLoadCompleted = true;
     _statusSubscription = _service.statusStream.listen((status) {
       if (!stringSelectCubit.isClosed) {
         stringSelectCubit.setDate(status);
@@ -77,14 +80,26 @@ class ReaderHistoryController {
 
   /// 章节成功加载后恢复历史阅读位置，仅执行一次。
   Future<void> handleHistoryScroll(BuildContext context) async {
-    var shouldScroll = isHistoryEntry() && !isSkipped;
+    if (isSkipped || _isHandlingHistoryScroll) return;
+
+    if (context.read<ReaderCubit>().state.currentSlot > 0) {
+      isSkipped = true;
+      return;
+    }
+
+    var shouldScroll = isHistoryEntry();
     final historyIndex = getHistoryPageIndex();
     if (shouldScroll) {
       shouldScroll &= (historyIndex - 1 != 0);
     }
 
     if (!shouldScroll) {
-      if (isHistoryEntry() || isSkipped) return;
+      if (isHistoryEntry()) {
+        if (_historyLoadCompleted) {
+          isSkipped = true;
+        }
+        return;
+      }
       final readSetting = context.readEffectiveReadSetting();
       final seamlessCubit = context.read<ReaderSeamlessCubit>();
       if (!seamlessCubit.isSeamlessEnabled()) {
@@ -102,42 +117,52 @@ class ReaderHistoryController {
         return;
       }
 
+      _isHandlingHistoryScroll = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await Future.delayed(Duration.zero);
-        if (!context.mounted) return;
-        await jumpToGlobalSlot(targetIndex);
-        isSkipped = true;
+        try {
+          await Future.delayed(Duration.zero);
+          if (!context.mounted) return;
+          await jumpToGlobalSlot(targetIndex);
+          isSkipped = true;
+        } finally {
+          _isHandlingHistoryScroll = false;
+        }
       });
       return;
     }
 
+    _isHandlingHistoryScroll = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // 延迟到下一事件循环，确保列表/分页容器完成首次布局。
-      await Future.delayed(Duration.zero);
-      if (!context.mounted) return;
+      try {
+        // 延迟到下一事件循环，确保列表/分页容器完成首次布局。
+        await Future.delayed(Duration.zero);
+        if (!context.mounted) return;
 
-      final cubit = context.read<ReaderCubit>();
-      final readSetting = context.readEffectiveReadSetting();
-      final totalSlots = cubit.state.totalSlots;
-      if (totalSlots <= 0) return;
+        final cubit = context.read<ReaderCubit>();
+        final readSetting = context.readEffectiveReadSetting();
+        final totalSlots = cubit.state.totalSlots;
+        if (totalSlots <= 0) return;
 
-      final enableDoublePage = readSetting.doublePageMode;
-      var targetIndex = getSlotIndexFromStoredHistoryPage(
-        storedHistoryPage: historyIndex,
-        enableDoublePage: enableDoublePage,
-        insertLeadingBlank:
-            enableDoublePage && readSetting.doublePageLeadingBlank,
-      );
-      final seamlessCubit = context.read<ReaderSeamlessCubit>();
-      if (seamlessCubit.isSeamlessEnabled()) {
-        targetIndex = seamlessCubit.resolveHistoryGlobalSlot(
-          targetIndex,
-          readSetting,
+        final enableDoublePage = readSetting.doublePageMode;
+        var targetIndex = getSlotIndexFromStoredHistoryPage(
+          storedHistoryPage: historyIndex,
+          enableDoublePage: enableDoublePage,
+          insertLeadingBlank:
+              enableDoublePage && readSetting.doublePageLeadingBlank,
         );
+        final seamlessCubit = context.read<ReaderSeamlessCubit>();
+        if (seamlessCubit.isSeamlessEnabled()) {
+          targetIndex = seamlessCubit.resolveHistoryGlobalSlot(
+            targetIndex,
+            readSetting,
+          );
+        }
+        targetIndex = targetIndex.clamp(0, totalSlots - 1);
+        await jumpToGlobalSlot(targetIndex);
+        isSkipped = true;
+      } finally {
+        _isHandlingHistoryScroll = false;
       }
-      targetIndex = targetIndex.clamp(0, totalSlots - 1);
-      await jumpToGlobalSlot(targetIndex);
-      isSkipped = true;
     });
   }
 }

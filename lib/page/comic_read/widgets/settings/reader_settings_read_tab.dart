@@ -1,16 +1,12 @@
 part of 'reader_settings_sheet.dart';
 
 class _ReaderSettingsReadTab extends StatelessWidget {
-  final ValueChanged<int> changePageIndex;
   final ValueChanged<bool>? onLandscapeChanged;
-  final ValueChanged<bool>? onDoublePageModeChanged;
   final String source;
   final String comicId;
 
   const _ReaderSettingsReadTab({
-    required this.changePageIndex,
     this.onLandscapeChanged,
-    this.onDoublePageModeChanged,
     this.source = '',
     this.comicId = '',
   });
@@ -21,11 +17,7 @@ class _ReaderSettingsReadTab extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _ReadModeSection(
-            changePageIndex: changePageIndex,
-            onLandscapeChanged: onLandscapeChanged,
-            onDoublePageModeChanged: onDoublePageModeChanged,
-          ),
+          _ReadModeSection(onLandscapeChanged: onLandscapeChanged),
           const SizedBox(height: 18),
           const _ThemeModeSection(),
           const SizedBox(height: 18),
@@ -49,15 +41,9 @@ class _ReaderSettingsReadTab extends StatelessWidget {
 /// 读目标值、显示有效值（本漫 tab 无覆盖时显示的即全局值，不搞特殊状态）；
 /// 写走 scope 路由（全局 tab 写全局，本漫 tab 写 patch）。
 class _ReadModeSection extends StatelessWidget {
-  final ValueChanged<int> changePageIndex;
   final ValueChanged<bool>? onLandscapeChanged;
-  final ValueChanged<bool>? onDoublePageModeChanged;
 
-  const _ReadModeSection({
-    required this.changePageIndex,
-    this.onLandscapeChanged,
-    this.onDoublePageModeChanged,
-  });
+  const _ReadModeSection({this.onLandscapeChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +66,6 @@ class _ReadModeSection extends StatelessWidget {
         effective,
         (current) => current.copyWith(readMode: mode),
       );
-      changePageIndex(0);
     }
 
     return _SettingsSection(
@@ -98,7 +83,6 @@ class _ReadModeSection extends StatelessWidget {
               onPressed: () async {
                 HapticFeedback.selectionClick();
                 await context.read<ComicReadPreferenceCubit>().clearOverride();
-                changePageIndex(0);
               },
             ),
       children: [
@@ -155,11 +139,6 @@ class _ReadModeSection extends StatelessWidget {
               effective,
               (current) => current.copyWith(doublePageMode: value),
             );
-            if (onDoublePageModeChanged != null) {
-              onDoublePageModeChanged!(value);
-            } else {
-              changePageIndex(0);
-            }
           },
         ),
         if (isMobilePlatform && !context.isEditingPerComic)
@@ -179,13 +158,12 @@ class _ReadModeSection extends StatelessWidget {
             title: t.reader.doublePageSeamless,
             subtitle: t.reader.doublePageSeamlessSubtitle,
             value: effective.doublePageSeamless,
-            onChanged: (value) {
+            onChanged: (value) async {
               HapticFeedback.selectionClick();
-              context.updateEffectiveReadSetting(
+              await context.updateEffectiveReadSetting(
                 effective,
                 (current) => current.copyWith(doublePageSeamless: value),
               );
-              changePageIndex(0);
             },
           ),
         if (effective.doublePageMode)
@@ -193,13 +171,12 @@ class _ReadModeSection extends StatelessWidget {
             title: t.reader.doublePageLeadingBlank,
             subtitle: t.reader.doublePageLeadingBlankSubtitle,
             value: effective.doublePageLeadingBlank,
-            onChanged: (value) {
+            onChanged: (value) async {
               HapticFeedback.selectionClick();
-              context.updateEffectiveReadSetting(
+              await context.updateEffectiveReadSetting(
                 effective,
                 (current) => current.copyWith(doublePageLeadingBlank: value),
               );
-              changePageIndex(0);
             },
           ),
       ],

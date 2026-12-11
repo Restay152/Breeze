@@ -30,7 +30,6 @@ class BottomWidget extends StatefulWidget {
   final String from;
   final JumpChapter jumpChapter;
   final ValueChanged<bool>? onLandscapeChanged;
-  final ValueChanged<bool>? onDoublePageModeChanged;
 
   const BottomWidget({
     super.key,
@@ -43,7 +42,6 @@ class BottomWidget extends StatefulWidget {
     required this.from,
     required this.jumpChapter,
     this.onLandscapeChanged,
-    this.onDoublePageModeChanged,
   });
 
   @override
@@ -274,15 +272,9 @@ class _BottomWidgetState extends State<BottomWidget> {
   }
 
   void _openSettingsPanel() {
-    final readerCubit = context.read<ReaderCubit>();
     showReaderSettingsSheet(
       context,
-      changePageIndex: (int value) {
-        readerCubit.updateCurrentSlot(value);
-        readerCubit.updateSliderChanged(0.0);
-      },
       onLandscapeChanged: widget.onLandscapeChanged,
-      onDoublePageModeChanged: widget.onDoublePageModeChanged,
       source: widget.from,
       comicId: widget.comicId,
     );

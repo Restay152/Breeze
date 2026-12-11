@@ -21,9 +21,7 @@ part 'reader_settings_per_comic_tab.dart';
 
 Future<void> showReaderSettingsSheet(
   BuildContext context, {
-  ValueChanged<int>? changePageIndex,
   ValueChanged<bool>? onLandscapeChanged,
-  ValueChanged<bool>? onDoublePageModeChanged,
   String source = '',
   String comicId = '',
 }) {
@@ -40,9 +38,7 @@ Future<void> showReaderSettingsSheet(
       return _PerComicScope(
         perComic: false,
         child: _ReaderSettingsSheet(
-          changePageIndex: changePageIndex ?? (_) {},
           onLandscapeChanged: onLandscapeChanged,
-          onDoublePageModeChanged: onDoublePageModeChanged,
           source: source,
           comicId: comicId,
         ),
@@ -52,16 +48,12 @@ Future<void> showReaderSettingsSheet(
 }
 
 class _ReaderSettingsSheet extends StatelessWidget {
-  final ValueChanged<int> changePageIndex;
   final ValueChanged<bool>? onLandscapeChanged;
-  final ValueChanged<bool>? onDoublePageModeChanged;
   final String source;
   final String comicId;
 
   const _ReaderSettingsSheet({
-    required this.changePageIndex,
     this.onLandscapeChanged,
-    this.onDoublePageModeChanged,
     this.source = '',
     this.comicId = '',
   });
@@ -94,10 +86,8 @@ class _ReaderSettingsSheet extends StatelessWidget {
                 child: SizedBox(
                   height: maxHeight,
                   child: _ReaderSettingsCard(
-                    changePageIndex: changePageIndex,
                     isAndroidPhone: isAndroidPhone,
                     onLandscapeChanged: onLandscapeChanged,
-                    onDoublePageModeChanged: onDoublePageModeChanged,
                     source: source,
                     comicId: comicId,
                   ),
@@ -112,18 +102,14 @@ class _ReaderSettingsSheet extends StatelessWidget {
 }
 
 class _ReaderSettingsCard extends StatelessWidget {
-  final ValueChanged<int> changePageIndex;
   final bool isAndroidPhone;
   final ValueChanged<bool>? onLandscapeChanged;
-  final ValueChanged<bool>? onDoublePageModeChanged;
   final String source;
   final String comicId;
 
   const _ReaderSettingsCard({
-    required this.changePageIndex,
     required this.isAndroidPhone,
     this.onLandscapeChanged,
-    this.onDoublePageModeChanged,
     this.source = '',
     this.comicId = '',
   });
@@ -154,9 +140,7 @@ class _ReaderSettingsCard extends StatelessWidget {
               child: TabBarView(
                 children: [
                   _ReaderSettingsReadTab(
-                    changePageIndex: changePageIndex,
                     onLandscapeChanged: onLandscapeChanged,
-                    onDoublePageModeChanged: onDoublePageModeChanged,
                     source: source,
                     comicId: comicId,
                   ),
@@ -164,9 +148,7 @@ class _ReaderSettingsCard extends StatelessWidget {
                   const _ReaderSettingsInfoTab(),
                   if (perComicAvailable)
                     _ReaderSettingsPerComicTab(
-                      changePageIndex: changePageIndex,
                       onLandscapeChanged: onLandscapeChanged,
-                      onDoublePageModeChanged: onDoublePageModeChanged,
                       source: source,
                       comicId: comicId,
                       isAndroidPhone: isAndroidPhone,

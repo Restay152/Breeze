@@ -35,11 +35,12 @@ extension _ComicReadViewPart on _ComicReadPageState {
   }
 
   Widget _pageCountWidget() {
-    final readSetting = context.readEffectiveReadSetting();
+    final readSetting = context.watchEffectiveReadSetting();
     final seamlessCubit = context.read<ReaderSeamlessCubit>();
     final seamlessEnabled = seamlessCubit.isSeamlessEnabled();
     return PageCountWidget(
       epPages: epInfo.epPages,
+      effectiveReadSetting: readSetting,
       getCurrentChapterStartSlot: seamlessEnabled
           ? () => seamlessCubit.currentChapterStartSlot
           : null,
@@ -103,7 +104,6 @@ extension _ComicReadViewPart on _ComicReadPageState {
       from: widget.from,
       jumpChapter: _jumpChapter,
       onLandscapeChanged: _setReaderLandscape,
-      onDoublePageModeChanged: _handleDoublePageModeChanged,
     );
   }
 }

@@ -28,6 +28,7 @@ class ColumnModeWidget extends StatefulWidget {
   final ValueChanged<bool> onUserScrollActiveChanged;
   final ValueChanged<int> onGlobalSlotChanged;
   final ValueChanged<int> onTransitionAction;
+  final bool Function()? shouldIgnoreSlotSync;
 
   const ColumnModeWidget({
     super.key,
@@ -45,6 +46,7 @@ class ColumnModeWidget extends StatefulWidget {
     required this.onUserScrollActiveChanged,
     required this.onGlobalSlotChanged,
     required this.onTransitionAction,
+    this.shouldIgnoreSlotSync,
   });
 
   @override
@@ -169,6 +171,7 @@ class _ColumnModeWidgetState extends State<ColumnModeWidget> {
               child: ListViewObserver(
                 controller: widget.observerController,
                 onObserve: (resultMap) {
+                  if (widget.shouldIgnoreSlotSync?.call() ?? false) return;
                   final all = resultMap.displayingChildIndexList;
                   if (all.isEmpty) return;
 

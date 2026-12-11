@@ -53,6 +53,9 @@ extension _ComicReadInteractionPart on _ComicReadPageState {
       },
       builder: (context, physics) {
         return ColumnModeWidget(
+          key: ValueKey(
+            'col_${enableDoublePage}_${readSetting.doublePageLeadingBlank}',
+          ),
           comicId: comicId,
           entries: entries,
           enableDoublePage: enableDoublePage,
@@ -64,6 +67,7 @@ extension _ComicReadInteractionPart on _ComicReadPageState {
           disableScroll: _isScrollLockedByMultiTouch,
           preserveScrollPhysics: _inputController.zoomedContinuousScrollActive,
           volumeController: _volumeController,
+          shouldIgnoreSlotSync: () => _suppressViewportSlotSync,
           onUserScrollActiveChanged: (active) => _isUserScrollActive = active,
           onGlobalSlotChanged: seamlessEnabled
               ? (globalSlot) async {
@@ -131,6 +135,7 @@ extension _ComicReadInteractionPart on _ComicReadPageState {
       from: widget.from,
       jumpChapter: _jumpChapter,
       volumeController: _volumeController,
+      shouldIgnoreSlotSync: () => _suppressViewportSlotSync,
       havePrev: canLoadPrev,
       haveNext: canLoadNext,
       onGlobalSlotChanged: seamlessEnabled

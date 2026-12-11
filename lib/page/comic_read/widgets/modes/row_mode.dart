@@ -31,6 +31,7 @@ class RowModeWidget extends StatefulWidget {
   final Future<void> Function()? onEdgePrevious;
   final Future<void> Function()? onEdgeNext;
   final ValueChanged<int> onTransitionAction;
+  final bool Function()? shouldIgnoreSlotSync;
 
   const RowModeWidget({
     super.key,
@@ -48,6 +49,7 @@ class RowModeWidget extends StatefulWidget {
     this.onEdgePrevious,
     this.onEdgeNext,
     required this.onTransitionAction,
+    this.shouldIgnoreSlotSync,
   });
 
   @override
@@ -223,6 +225,7 @@ class _RowModeWidgetState extends State<RowModeWidget> {
   }
 
   void _onPageChanged(int page) {
+    if (widget.shouldIgnoreSlotSync?.call() ?? false) return;
     final cubit = context.read<ReaderCubit>();
     cubit.updateCurrentSlot(page);
     widget.onGlobalSlotChanged(page);
