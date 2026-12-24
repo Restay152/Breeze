@@ -282,6 +282,7 @@ class PluginSettingsContent extends StatelessWidget {
   ) {
     final current = value == true;
     return settingSwitchTile(
+      icon: current ? Icons.toggle_on_outlined : Icons.toggle_off_outlined,
       title: label,
       subtitle: current ? t.common.enabled : t.common.disabled,
       value: current,

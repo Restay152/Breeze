@@ -43,4 +43,50 @@ void main() {
     await tester.tap(delete);
     expect(confirmations, 1);
   });
+
+  testWidgets('插件设置开关项在开启与关闭状态下均渲染前置图标', (tester) async {
+    Future<void> pumpWithSwitch(bool enabled) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PluginSettingsContent(
+              from: 'test',
+              pluginRuntimeName: 'Test',
+              state: PluginSettingsState(
+                loading: false,
+                sections: const [
+                  {
+                    'title': '通用',
+                    'fields': [
+                      {'key': 'autoLogin', 'kind': 'switch', 'label': '自动登录'},
+                    ],
+                  },
+                ],
+                values: {'autoLogin': enabled},
+              ),
+              debugEnabled: false,
+              debugUrl: '',
+              deleted: false,
+              pluginVersion: '1.0',
+              onUpdateDebugConfig: ({required enabled, required url}) async {},
+              onConfirmDeletePlugin: () async {},
+              onUpdatePlugin: () async {},
+              onOpenLoginPage: () async {},
+              onOpenDetailPage: () async {},
+              onCommitField: (_, _) async {},
+              onRunAction: (_) async {},
+            ),
+          ),
+        ),
+      );
+    }
+
+    await pumpWithSwitch(true);
+    expect(find.byIcon(Icons.toggle_on_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.toggle_off_outlined), findsNothing);
+
+    await pumpWithSwitch(false);
+    expect(find.byIcon(Icons.toggle_off_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.toggle_on_outlined), findsNothing);
+  });
 }
