@@ -75,7 +75,7 @@ Future<Map<String, bool>?> showCategoryDialog(
                     },
                   );
                 },
-              ),
+              ).withWindowsWheel(),
             ),
           ],
         );

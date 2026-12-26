@@ -1,8 +1,9 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
 import 'package:zephyr/page/comic_read/comic_read.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
@@ -11,7 +12,7 @@ import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/widgets/picture_bloc/bloc/picture_bloc.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
 
-class ReadImageWidget extends StatefulWidget {
+class ReadImageWidget extends ConsumerStatefulWidget {
   final PictureInfo pictureInfo;
   final int index;
   final bool isColumn;
@@ -30,17 +31,17 @@ class ReadImageWidget extends StatefulWidget {
   });
 
   @override
-  State<ReadImageWidget> createState() => _ReadImageWidgetState();
+  ConsumerState<ReadImageWidget> createState() => _ReadImageWidgetState();
 }
 
-class _ReadImageWidgetState extends State<ReadImageWidget> {
+class _ReadImageWidgetState extends ConsumerState<ReadImageWidget> {
   int get displayIndex => widget.displayNumber ?? widget.index + 1;
   int get cacheIndex => widget.cacheIndex ?? widget.index;
   bool get isColumn => widget.isColumn;
 
   @override
   Widget build(BuildContext context) {
-    final readSetting = context.watchEffectiveReadSetting();
+    final readSetting = ref.watchEffectiveReadSetting();
     final brightness = Theme.of(context).brightness;
     final backgroundColor = readSetting.resolveReaderBackgroundColor(
       brightness,

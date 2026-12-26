@@ -1,6 +1,6 @@
 # Breeze 搜图个人版
 
-这是 `Restay152/Breeze` 的 Android 个人功能，基于上游 v3.1.3。搜图服务来自 [soutubot.moe](https://soutubot.moe/)，图片直接由手机上传到该网站，无需电脑或 Telegram 机器人持续在线。
+这是 `Restay152/Breeze` 的 Android 个人功能，基于上游 v3.1.5。搜图服务来自 [soutubot.moe](https://soutubot.moe/)，图片直接由手机上传到该网站，无需电脑或 Telegram 机器人持续在线。
 
 ## 使用
 
@@ -70,7 +70,7 @@ $env:ORG_GRADLE_PROJECT_personalBuild = 'true'
 # BREEZE_PERSONAL_KEYSTORE：密钥文件路径
 # BREEZE_PERSONAL_KEY_ALIAS / BREEZE_PERSONAL_KEY_PASSWORD / BREEZE_PERSONAL_STORE_PASSWORD
 flutter build apk --release --target-platform android-arm64 `
-  --build-name 3.1.3-soutu.1 --build-number 1000001 `
+  --build-name 3.1.5-soutu.1 --build-number 1000001 `
   --dart-define=BREEZE_UPDATE_REPOSITORY=Restay152/Breeze
 ```
 

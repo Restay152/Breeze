@@ -42,7 +42,7 @@ class SettingPageShell extends StatelessWidget {
       badge: badge,
       actions: actions,
       maxContentWidth: maxContentWidth,
-      body: child,
+      body: child.withWindowsWheel(),
     );
   }
 }

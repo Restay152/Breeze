@@ -1,10 +1,13 @@
 /// C/S 模式的 [Database] 实现：数据活在 `breeze-server` 上。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// Web 瘦客户端恒用它；原生切到 `AppClientMode.server` 后也用它。
 ///
 /// 设计要点：
-/// - 九张用户数据表（收藏 / 历史 / 文件夹 / 链接 / 追更 / 阅读偏好 / 已读章节 /
-///   搜索书签 / 用户设置）直接复用服务端的通用集合端点
+/// - 十张用户数据表（收藏 / 历史 / 文件夹 / 链接 / 追更 / 阅读偏好 / 已读章节 /
+///   搜索书签 / 搜索订阅 / 用户设置）直接复用服务端的通用集合端点
 ///   `GET|PUT|DELETE /api/v1/{collection}[/{key}]`；
 /// - 插件元数据走 `/api/v1/plugins`；下载库走 `/api/v1/downloads/comics`；
 /// - `changes` 由 WebSocket 的 `db.change` 事件驱动（`data.tables` 就是被写过的
@@ -25,6 +28,7 @@ import 'package:zephyr/database/repositories/legacy_comic_repository.dart';
 import 'package:zephyr/database/repositories/plugin_repository.dart';
 import 'package:zephyr/database/repositories/reader_repository.dart';
 import 'package:zephyr/database/repositories/search_bookmark_repository.dart';
+import 'package:zephyr/database/repositories/search_subscription_repository.dart';
 import 'package:zephyr/database/repositories/unified_comic_repository.dart';
 import 'package:zephyr/database/repositories/user_setting_repository.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
@@ -32,6 +36,7 @@ import 'package:zephyr/network/server/breeze_server_ws.dart';
 import 'package:zephyr/network/server/remote_database_repositories.dart';
 import 'package:zephyr/network/server/server_bootstrap.dart';
 import 'package:zephyr/network/server/server_session.dart';
+import 'package:zephyr/model/comic_info_meta.dart';
 import 'package:zephyr/object_box/model.dart';
 
 /// 远端数据库：把 [Database] 的语义翻译成 `breeze-server` 的 HTTP 调用。
@@ -142,6 +147,9 @@ class RemoteDatabase implements Database {
   late final SearchBookmarkRepository bookmarks =
       RemoteSearchBookmarkRepository(this);
   @override
+  late final SearchSubscriptionRepository searchSubscriptions =
+      RemoteSearchSubscriptionRepository(this);
+  @override
   late final DownloadTaskRepository downloadTasks =
       RemoteDownloadTaskRepository(this);
   @override
@@ -155,10 +163,22 @@ class RemoteDatabase implements Database {
   Stream<Set<String>> get changes => _changes;
 
   @override
+  Future<UnifiedComicDownload> saveEditedDownload({
+    required UnifiedComicDownload original,
+    required String chapters,
+    required String detailJson,
+    String? titleOverride,
+    ComicImage? coverOverride,
+  }) async {
+    throw UnsupportedError('服务端下载记录由 breeze-server 管理，无法编辑本地文件');
+  }
+
+  @override
   Future<void> replaceSyncedComicData({
     required List<UnifiedComicFavorite> favorites,
     required List<UnifiedComicHistory> histories,
     required List<ComicFollow> follows,
+    required List<SearchSubscription> searchSubscriptions,
     required List<ComicReadPreference> readPreferences,
     required List<ComicReadChapter> readChapters,
     required List<ComicFolder> folders,
@@ -193,6 +213,12 @@ class RemoteDatabase implements Database {
     await _replaceCollection<ComicFollow>(
       ServerCollections.follows,
       follows,
+      toJson: (value) => value.toJson(),
+      keyOf: (value) => value.uniqueKey,
+    );
+    await _replaceCollection<SearchSubscription>(
+      ServerCollections.searchSubscriptions,
+      searchSubscriptions,
       toJson: (value) => value.toJson(),
       keyOf: (value) => value.uniqueKey,
     );
@@ -246,6 +272,7 @@ class RemoteDatabase implements Database {
       ServerCollections.readPreferences: 'readPreference',
       ServerCollections.readChapters: 'readChapter',
       ServerCollections.searchBookmarks: 'searchBookmark',
+      ServerCollections.searchSubscriptions: 'searchSubscription',
     };
     for (final entry in collections.entries) {
       final rows = await client.listCollection(entry.key, includeDeleted: true);

@@ -12,6 +12,9 @@
 /// 完整 C/S 模式（Web，或原生切到 [AppClientMode.server]）下没有第二选择：
 /// [mode] 恒为 [DownloadTargetMode.server]，地址取设备本地的运行模式配置，
 /// 与设置里那份「下载目标」不冲突（UI 会同步隐藏该选项）。
+///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 远端下载相关分支暂作保留。
 library;
 
 import 'dart:async';
@@ -34,6 +37,8 @@ import 'package:zephyr/service/download/download_delete_service.dart'
     show DeleteDownloadedChapterResult;
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ios_background_keep_alive_service.dart';
+import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
 /// 选了「下载到服务器」但没配置服务器地址时抛出。
@@ -149,23 +154,63 @@ class DownloadServiceManager {
   }
 
   /// 取消某章的下载（两种模式都支持）。
+  ///
+  /// 注意：本地取消必须直接查询下载任务表，不能以 `_local.hasComic`（已落库的
+  /// `UnifiedComicDownload`）作为前置条件——否则首章尚未下完的漫画无法取消。
   Future<void> cancelChapter({
     required String from,
     required String comicId,
     required String chapterKey,
   }) async {
-    if (await _local.hasComic(from: from, comicId: comicId)) {
-      await _local.cancelChapter(
-        from: from,
-        comicId: comicId,
-        chapterKey: chapterKey,
-      );
-    }
+    await _local.cancelChapter(
+      from: from,
+      comicId: comicId,
+      chapterKey: chapterKey,
+    );
     await _remote?.cancelChapter(
       from: from,
       comicId: comicId,
       chapterKey: chapterKey,
     );
+  }
+
+  /// 批量取消同一本漫画下的多个章节下载任务。
+  Future<int> cancelChapters({
+    required String from,
+    required String comicId,
+    required Iterable<String> chapterKeys,
+  }) async {
+    final keys = chapterKeys
+        .map((key) => key.trim())
+        .where((key) => key.isNotEmpty)
+        .toList();
+    if (keys.isEmpty) return 0;
+    final cancelled = await DownloadQueueManager.instance.cancelChapterTasks(
+      from: from,
+      comicId: comicId,
+      chapterKeys: keys,
+    );
+    if (_remote != null) {
+      await _remote!.cancelChapter(
+        from: from,
+        comicId: comicId,
+        chapterKey: keys.first,
+      );
+    }
+    return cancelled;
+  }
+
+  /// 取消某本漫画的全部未完成下载任务（本地 + 服务端）。
+  Future<int> cancelComicDownloads({
+    required String from,
+    required String comicId,
+  }) async {
+    final cancelled = await DownloadQueueManager.instance.cancelComicTasks(
+      from: from,
+      comicId: comicId,
+    );
+    await _remote?.cancelChapter(from: from, comicId: comicId, chapterKey: '');
+    return cancelled;
   }
 
   // ---------------- 读取 ----------------
@@ -463,15 +508,47 @@ class DownloadServiceManager {
     return remoteBackend.refreshTasks();
   }
 
-  /// 按任务 id 取消：负数 id 是服务端合成任务，其余走本地队列。
+  /// 按任务 id 取消：负数 id 是服务端合成任务，其余走本地队列按指定 ID 取消。
   Future<void> cancelTaskById(int taskId) async {
     if (taskId < 0) {
       final key = serverTaskKeyOfId(taskId);
       if (key != null) await cancelServerTaskByKey(key);
       return;
     }
-    // 本地队列串行执行，取消按钮作用于当前正在下载的那一个任务。
-    DownloadQueueManager.instance.cancelCurrentTask();
+    await DownloadQueueManager.instance.cancelTasksByIds(<int>[taskId]);
+  }
+
+  /// 按任务 id 列表批量取消（自动区分本地任务与服务端合成任务）。
+  Future<int> cancelTasksByIds(Iterable<int> taskIds) async {
+    final localIds = <int>[];
+    final serverKeys = <String>{};
+    for (final id in taskIds) {
+      if (id < 0) {
+        final key = serverTaskKeyOfId(id);
+        if (key != null && key.isNotEmpty) serverKeys.add(key);
+      } else if (id > 0) {
+        localIds.add(id);
+      }
+    }
+    var count = 0;
+    if (localIds.isNotEmpty) {
+      count += await DownloadQueueManager.instance.cancelTasksByIds(localIds);
+    }
+    for (final key in serverKeys) {
+      await cancelServerTaskByKey(key);
+      count += 1;
+    }
+    return count;
+  }
+
+  /// 取消所有未完成下载任务（本地全部队列 + 服务端活跃任务）。
+  Future<int> cancelAllTasks() async {
+    var count = await DownloadQueueManager.instance.cancelAllTasks();
+    final remoteBackend = _remote;
+    if (remoteBackend != null) {
+      count += await remoteBackend.cancelAllActiveTasks();
+    }
+    return count;
   }
 
   /// 按任务 id 重试：负数 id 是服务端合成任务，其余走本地队列。
@@ -546,7 +623,19 @@ Future<void> startDownloadTasks(List<DownloadTaskJson> tasks) async {
 
 Future<void> _ensureForegroundService(List<DownloadTaskJson> tasks) async {
   if (tasks.isEmpty) return;
-  if (!BreezePlatform.isAndroid) return;
+  if (!BreezePlatform.isAndroid &&
+      !BreezePlatform.isOhos &&
+      !BreezePlatform.isIOS) {
+    return;
+  }
   if (DownloadServiceManager.instance.mode != DownloadTargetMode.local) return;
+  if (BreezePlatform.isIOS) {
+    await IosBackgroundKeepAliveService.instance.start();
+    return;
+  }
+  if (BreezePlatform.isOhos) {
+    await OhosBackgroundTaskService.instance.start();
+    return;
+  }
   await ForegroundTaskService.instance.start();
 }

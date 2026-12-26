@@ -15,6 +15,8 @@ class _ReaderSettingsGestureTab extends StatelessWidget {
           const SizedBox(height: 18),
           const _WebtoonTapPageTurnSection(),
           const SizedBox(height: 18),
+          const _WebtoonScrollSection(),
+          const SizedBox(height: 18),
           const _DoubleTapSection(),
           if (isAndroidPhone) const SizedBox(height: 18),
           if (isAndroidPhone) const _VolumeKeyPageTurnSection(),
@@ -30,12 +32,12 @@ class _ReaderSettingsGestureTab extends StatelessWidget {
 ///
 /// 只影响条漫模式；列表锁定滚动时仍保留父级物理，
 /// 由 ReaderInputController 内的转交逻辑手动驱动。
-class _ZoomedScrollSection extends StatelessWidget {
+class _ZoomedScrollSection extends ConsumerWidget {
   const _ZoomedScrollSection();
 
   @override
-  Widget build(BuildContext context) {
-    final effective = context.watchTargetReadSetting();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effective = ref.watchTargetReadSetting();
 
     return _SettingsSection(
       title: t.reader.experimentalFeatures,
@@ -45,7 +47,7 @@ class _ZoomedScrollSection extends StatelessWidget {
           subtitle: t.reader.zoomedContinuousScrollSubtitle,
           value: effective.zoomedContinuousScroll,
           onChanged: (value) {
-            context.updateEffectiveReadSetting(
+            ref.updateEffectiveReadSetting(
               effective,
               (current) => current.copyWith(zoomedContinuousScroll: value),
             );
@@ -56,12 +58,12 @@ class _ZoomedScrollSection extends StatelessWidget {
   }
 }
 
-class _TapPageTurnModeSection extends StatelessWidget {
+class _TapPageTurnModeSection extends ConsumerWidget {
   const _TapPageTurnModeSection();
 
   @override
-  Widget build(BuildContext context) {
-    final effective = context.watchTargetReadSetting();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effective = ref.watchTargetReadSetting();
     final mode = effective.tapPageTurnMode;
 
     return _SettingsSection(
@@ -75,7 +77,7 @@ class _TapPageTurnModeSection extends StatelessWidget {
               if (mode == ReaderTapPageTurnMode.fullScreen) {
                 return;
               }
-              context.updateEffectiveReadSetting(
+              ref.updateEffectiveReadSetting(
                 effective,
                 (current) => current.copyWith(
                   tapPageTurnMode: ReaderTapPageTurnMode.fullScreen,
@@ -90,7 +92,7 @@ class _TapPageTurnModeSection extends StatelessWidget {
               if (mode == ReaderTapPageTurnMode.leftHand) {
                 return;
               }
-              context.updateEffectiveReadSetting(
+              ref.updateEffectiveReadSetting(
                 effective,
                 (current) => current.copyWith(
                   tapPageTurnMode: ReaderTapPageTurnMode.leftHand,
@@ -105,7 +107,7 @@ class _TapPageTurnModeSection extends StatelessWidget {
               if (mode == ReaderTapPageTurnMode.rightHand) {
                 return;
               }
-              context.updateEffectiveReadSetting(
+              ref.updateEffectiveReadSetting(
                 effective,
                 (current) => current.copyWith(
                   tapPageTurnMode: ReaderTapPageTurnMode.rightHand,
@@ -119,7 +121,7 @@ class _TapPageTurnModeSection extends StatelessWidget {
           subtitle: t.reader.reverseHorizontalPageTurnSubtitle,
           value: effective.reverseHorizontalPageTurn,
           onChanged: (value) {
-            context.updateEffectiveReadSetting(
+            ref.updateEffectiveReadSetting(
               effective,
               (current) => current.copyWith(reverseHorizontalPageTurn: value),
             );
@@ -130,12 +132,12 @@ class _TapPageTurnModeSection extends StatelessWidget {
   }
 }
 
-class _WebtoonTapPageTurnSection extends StatelessWidget {
+class _WebtoonTapPageTurnSection extends ConsumerWidget {
   const _WebtoonTapPageTurnSection();
 
   @override
-  Widget build(BuildContext context) {
-    final effective = context.watchTargetReadSetting();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effective = ref.watchTargetReadSetting();
 
     return _SettingsSection(
       title: t.reader.webtoonTapPageTurn,
@@ -145,7 +147,7 @@ class _WebtoonTapPageTurnSection extends StatelessWidget {
           subtitle: t.reader.webtoonTapPageTurnSubtitle,
           value: effective.tapPageTurnInWebtoon,
           onChanged: (value) {
-            context.updateEffectiveReadSetting(
+            ref.updateEffectiveReadSetting(
               effective,
               (current) => current.copyWith(tapPageTurnInWebtoon: value),
             );
@@ -156,12 +158,60 @@ class _WebtoonTapPageTurnSection extends StatelessWidget {
   }
 }
 
-class _DoubleTapSection extends StatelessWidget {
+/// 仅保存在本机偏好（[localPreferenceProvider]）的条漫滑动限速设置，不随配置同步。
+class _WebtoonScrollSection extends ConsumerWidget {
+  const _WebtoonScrollSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final webtoon = ref.watch(
+      localPreferenceProvider.select((state) => state.webtoon),
+    );
+
+    return _SettingsSection(
+      title: t.reader.webtoonScrollSection,
+      children: [
+        _SettingsSwitchTile(
+          title: t.reader.webtoonScrollLimit,
+          subtitle: t.reader.webtoonScrollLimitSubtitle,
+          value: webtoon.limitEnabled,
+          onChanged: (value) {
+            HapticFeedback.selectionClick();
+            unawaited(
+              ref
+                  .read(localPreferenceProvider.notifier)
+                  .setWebtoonScroll(limitEnabled: value),
+            );
+          },
+        ),
+        if (webtoon.limitEnabled)
+          _SettingsSliderCard(
+            title: t.reader.webtoonScrollSpeed,
+            value: webtoon.speedPercent,
+            min: minWebtoonScrollSpeedPercent,
+            max: maxWebtoonScrollSpeedPercent,
+            divisions:
+                maxWebtoonScrollSpeedPercent - minWebtoonScrollSpeedPercent,
+            suffix: t.reader.percent,
+            onChanged: (value) {
+              unawaited(
+                ref
+                    .read(localPreferenceProvider.notifier)
+                    .setWebtoonScroll(speedPercent: value),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class _DoubleTapSection extends ConsumerWidget {
   const _DoubleTapSection();
 
   @override
-  Widget build(BuildContext context) {
-    final effective = context.watchTargetReadSetting();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effective = ref.watchTargetReadSetting();
 
     return _SettingsSection(
       title: t.reader.doubleTapAction,
@@ -171,7 +221,7 @@ class _DoubleTapSection extends StatelessWidget {
           subtitle: t.reader.doubleTapZoomSubtitle,
           value: effective.doubleTapZoom,
           onChanged: (value) {
-            context.updateEffectiveReadSetting(
+            ref.updateEffectiveReadSetting(
               effective,
               (current) => current.copyWith(
                 doubleTapZoom: value,
@@ -185,7 +235,7 @@ class _DoubleTapSection extends StatelessWidget {
           subtitle: t.reader.doubleTapOpenMenuSubtitle,
           value: effective.doubleTapOpenMenu,
           onChanged: (value) {
-            context.updateEffectiveReadSetting(
+            ref.updateEffectiveReadSetting(
               effective,
               (current) => current.copyWith(
                 doubleTapOpenMenu: value,
@@ -199,12 +249,12 @@ class _DoubleTapSection extends StatelessWidget {
   }
 }
 
-class _VolumeKeyPageTurnSection extends StatelessWidget {
+class _VolumeKeyPageTurnSection extends ConsumerWidget {
   const _VolumeKeyPageTurnSection();
 
   @override
-  Widget build(BuildContext context) {
-    final effective = context.watchTargetReadSetting();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final effective = ref.watchTargetReadSetting();
 
     return _SettingsSection(
       title: t.reader.volumeKeyPageTurn,
@@ -214,7 +264,7 @@ class _VolumeKeyPageTurnSection extends StatelessWidget {
           subtitle: t.reader.volumeKeyPageTurnSubtitle,
           value: effective.volumeKeyPageTurn,
           onChanged: (value) {
-            context.updateEffectiveReadSetting(
+            ref.updateEffectiveReadSetting(
               effective,
               (current) => current.copyWith(volumeKeyPageTurn: value),
             );
@@ -230,7 +280,7 @@ class _VolumeKeyPageTurnSection extends StatelessWidget {
             suffix: t.reader.screenHeightPercent,
             onChanged: (value) {
               final percent = value.clamp(10, 100);
-              context.updateEffectiveReadSetting(
+              ref.updateEffectiveReadSetting(
                 effective,
                 (current) =>
                     current.copyWith(volumeKeyPageTurnDistancePercent: percent),

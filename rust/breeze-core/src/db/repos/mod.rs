@@ -24,6 +24,7 @@ pub mod links;
 pub mod objectbox;
 pub mod plugins;
 pub mod reader;
+pub mod search_subscriptions;
 pub mod sync_backup;
 pub mod user_settings;
 
@@ -467,6 +468,7 @@ mod tests {
             "comicReadPreference",
             "comicReadChapter",
             "searchBookmark",
+            "searchSubscription",
         ] {
             assert!(exported.get(key).is_some(), "missing {key}");
         }
@@ -477,6 +479,113 @@ mod tests {
             exported_folders[0].get("id").is_none(),
             "removeIds 必须去掉主键"
         );
+        close(handle, path);
+    }
+
+    #[test]
+    fn search_subscription_round_trip_and_list_ordering() {
+        let (handle, path) = temp_database("search_subscriptions");
+        let subscription = |key: &str, has_update: bool, update_time: &str| {
+            json!({
+                "uniqueKey": key,
+                "source": "bika",
+                "keyword": "kw",
+                "externJson": "{\"sort\":\"new\"}",
+                "lastFirstComicId": "c1",
+                "lastFirstComicTitle": "First",
+                "lastFirstChapterCount": 3,
+                "detectedFirstComicId": "c1",
+                "detectedFirstComicTitle": "First",
+                "detectedFirstChapterCount": 5,
+                "cover": "{\"id\":\"c1\",\"url\":\"u\",\"name\":\"n\"}",
+                "hasUpdate": has_update,
+                "updateTime": update_time,
+                "deleted": false,
+                "createdAt": "2026-01-02T03:04:05.000Z",
+                "updatedAt": "2026-01-02T03:04:05.000Z",
+                "schemaVersion": 1,
+            })
+        };
+
+        search_subscriptions::put(
+            handle,
+            &subscription("sub:a", false, "2026-01-02T03:04:05.000Z"),
+        )
+        .unwrap();
+        search_subscriptions::put(
+            handle,
+            &subscription("sub:b", false, "2026-01-03T03:04:05.000Z"),
+        )
+        .unwrap();
+        search_subscriptions::put(
+            handle,
+            &subscription("sub:c", true, "2026-01-01T03:04:05.000Z"),
+        )
+        .unwrap();
+
+        let stored = search_subscriptions::get_by_key(handle, "sub:a")
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored["hasUpdate"], json!(false));
+        assert_eq!(stored["externJson"], json!("{\"sort\":\"new\"}"));
+        assert_eq!(stored["detectedFirstChapterCount"], json!(5));
+        assert_eq!(stored["updateTime"], json!("2026-01-02T03:04:05.000Z"));
+
+        // hasUpdate 优先，其次 updateTime 倒序。
+        let active = search_subscriptions::list_active(handle).unwrap();
+        let keys: Vec<String> = active
+            .iter()
+            .map(|row| row["uniqueKey"].as_str().unwrap_or_default().to_string())
+            .collect();
+        assert_eq!(keys, vec!["sub:c", "sub:b", "sub:a"]);
+        assert_eq!(search_subscriptions::count(handle).unwrap(), 3);
+
+        // 软删除后不再出现在 list_active 里。
+        let mut deleted = search_subscriptions::get_by_key(handle, "sub:c")
+            .unwrap()
+            .unwrap();
+        deleted["deleted"] = json!(true);
+        search_subscriptions::put(handle, &deleted).unwrap();
+        assert_eq!(search_subscriptions::list_active(handle).unwrap().len(), 2);
+
+        assert_eq!(search_subscriptions::remove_all(handle).unwrap(), 3);
+        assert_eq!(search_subscriptions::count(handle).unwrap(), 0);
+        close(handle, path);
+    }
+
+    #[test]
+    fn replace_synced_comic_data_defaults_missing_sections() {
+        let (handle, path) = temp_database("replace_synced");
+        let subscription = json!({
+            "uniqueKey": "sub:a",
+            "source": "bika",
+            "keyword": "kw",
+            "externJson": "{}",
+            "lastFirstComicId": "",
+            "lastFirstComicTitle": "",
+            "lastFirstChapterCount": 0,
+            "detectedFirstComicId": "",
+            "detectedFirstComicTitle": "",
+            "detectedFirstChapterCount": 4,
+            "cover": "",
+            "hasUpdate": true,
+            "updateTime": "2026-01-02T03:04:05.000Z",
+            "deleted": false,
+            "createdAt": "2026-01-02T03:04:05.000Z",
+            "updatedAt": "2026-01-02T03:04:05.000Z",
+            "schemaVersion": 1,
+        });
+        sync_backup::replace_synced_comic_data(
+            handle,
+            &json!({ "searchSubscriptions": [subscription] }),
+        )
+        .unwrap();
+        assert_eq!(search_subscriptions::count(handle).unwrap(), 1);
+        assert!(favorites::get_all(handle).unwrap().is_empty());
+
+        // 旧负载没有 searchSubscriptions 这一段：按空数组处理，整表清空。
+        sync_backup::replace_synced_comic_data(handle, &json!({ "favorites": [] })).unwrap();
+        assert_eq!(search_subscriptions::count(handle).unwrap(), 0);
         close(handle, path);
     }
 

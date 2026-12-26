@@ -1,17 +1,20 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/page/comic_read/controller/reader_volume_controller.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
+import 'package:zephyr/page/comic_read/method/webtoon_scroll_physics.dart';
 import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_slot_builder.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_transition_style.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_utils.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 
-class ColumnModeWidget extends StatefulWidget {
+class ColumnModeWidget extends ConsumerStatefulWidget {
   final List<ReadModeEntry> entries;
   final bool enableDoublePage;
   final bool isRtl;
@@ -26,6 +29,7 @@ class ColumnModeWidget extends StatefulWidget {
   final ValueChanged<bool> onUserScrollActiveChanged;
   final ValueChanged<int> onGlobalSlotChanged;
   final ValueChanged<int> onTransitionAction;
+  final bool Function()? shouldIgnoreSlotSync;
 
   const ColumnModeWidget({
     super.key,
@@ -43,20 +47,38 @@ class ColumnModeWidget extends StatefulWidget {
     required this.onUserScrollActiveChanged,
     required this.onGlobalSlotChanged,
     required this.onTransitionAction,
+    this.shouldIgnoreSlotSync,
   });
 
   @override
-  State<ColumnModeWidget> createState() => _ColumnModeWidgetState();
+  ConsumerState<ColumnModeWidget> createState() => _ColumnModeWidgetState();
 }
 
-class _ColumnModeWidgetState extends State<ColumnModeWidget> {
+class _ColumnModeWidgetState extends ConsumerState<ColumnModeWidget> {
   bool get _isDoublePage => widget.enableDoublePage;
 
   @override
+  void dispose() {
+    widget.onUserScrollActiveChanged(false);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final basePhysics = widget.parentPhysics != null
+    final scrollConfig = ref.watch(
+      localPreferenceProvider.select(
+        (state) => (state.webtoon.limitEnabled, state.webtoon.speedPercent),
+      ),
+    );
+    final rawBasePhysics = widget.parentPhysics != null
         ? widget.parentPhysics!.applyTo(const AlwaysScrollableScrollPhysics())
         : const AlwaysScrollableScrollPhysics();
+    final basePhysics = scrollConfig.$1
+        ? WebtoonDampedScrollPhysics(
+            speedPercent: scrollConfig.$2,
+            parent: rawBasePhysics,
+          )
+        : rawBasePhysics;
     // 锁定时仍挂父级物理：列表自身不接手势，但手工 drag 进来的
     // 滚动需要父级的边界回弹和松手惯性。
     final physics = !widget.disableScroll
@@ -67,12 +89,10 @@ class _ColumnModeWidgetState extends State<ColumnModeWidget> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final hideTop = !context
-            .watchEffectiveReadSetting()
-            .comicReadTopContainer;
+        final hideTop = !ref.watchEffectiveReadSetting().comicReadTopContainer;
         final padding = MediaQuery.paddingOf(context);
         final viewPadding = MediaQuery.viewPaddingOf(context);
-        final readSetting = context.watchEffectiveReadSetting();
+        final readSetting = ref.watchEffectiveReadSetting();
         final backgroundColor = readSetting.resolveReaderBackgroundColor(
           Theme.of(context).brightness,
         );
@@ -151,6 +171,7 @@ class _ColumnModeWidgetState extends State<ColumnModeWidget> {
           child: ListViewObserver(
             controller: widget.observerController,
             onObserve: (resultMap) {
+              if (widget.shouldIgnoreSlotSync?.call() ?? false) return;
               final all = resultMap.displayingChildIndexList;
               if (all.isEmpty) return;
 

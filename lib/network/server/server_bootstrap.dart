@@ -1,5 +1,8 @@
 /// `breeze-server` 连接引导（Web 与原生 C/S 模式共用）。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 启动时按下面的顺序决定 `serverUrl`：
 /// 1. `SharedPreferences` 里保存的地址（用户在设置页填过）；
 /// 2. `Uri.base.origin`（页面由 `breeze-server --web-dir` 提供时的同源地址）；

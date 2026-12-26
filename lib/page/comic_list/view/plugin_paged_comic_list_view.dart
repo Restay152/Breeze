@@ -26,6 +26,7 @@ class PluginPagedComicListView extends StatelessWidget {
     this.collectionTargetName,
     this.suppressNeedLoginEvent = false,
     this.detailed = false,
+    this.bottomPadding = 0,
   });
 
   final String pluginId;
@@ -40,6 +41,7 @@ class PluginPagedComicListView extends StatelessWidget {
   final String? collectionTargetName;
   final bool suppressNeedLoginEvent;
   final bool detailed;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +61,7 @@ class PluginPagedComicListView extends StatelessWidget {
         collectionTargetId: collectionTargetId,
         collectionTargetName: collectionTargetName,
         detailed: detailed,
+        bottomPadding: bottomPadding,
       ),
     );
   }
@@ -71,6 +74,7 @@ class _PluginPagedComicListBody extends StatefulWidget {
     this.collectionTargetId,
     this.collectionTargetName,
     this.detailed = false,
+    this.bottomPadding = 0,
   });
 
   final bool shrinkWrap;
@@ -78,6 +82,7 @@ class _PluginPagedComicListBody extends StatefulWidget {
   final String? collectionTargetId;
   final String? collectionTargetName;
   final bool detailed;
+  final double bottomPadding;
 
   @override
   State<_PluginPagedComicListBody> createState() =>
@@ -86,7 +91,7 @@ class _PluginPagedComicListBody extends StatefulWidget {
 
 class _PluginPagedComicListBodyState extends State<_PluginPagedComicListBody>
     with AutomaticKeepAliveClientMixin {
-  final ScrollController scrollController = ScrollController();
+  final ScrollController scrollController = CalmScrollController();
 
   @override
   bool get wantKeepAlive => true;
@@ -121,7 +126,7 @@ class _PluginPagedComicListBodyState extends State<_PluginPagedComicListBody>
                     child: Center(child: CalmLoading(size: 22)),
                   ),
                 ],
-              );
+              ).withWindowsWheel();
             case PluginPagedComicListStatus.failure:
               return CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -138,7 +143,7 @@ class _PluginPagedComicListBodyState extends State<_PluginPagedComicListBody>
                     ),
                   ),
                 ],
-              );
+              ).withWindowsWheel();
             case PluginPagedComicListStatus.loadingMore:
             case PluginPagedComicListStatus.loadingMoreFailure:
             case PluginPagedComicListStatus.success:
@@ -171,7 +176,7 @@ class _PluginPagedComicListBodyState extends State<_PluginPagedComicListBody>
             ),
           ),
         ],
-      );
+      ).withWindowsWheel();
     }
 
     final list = mapToUnifiedComicSimplifyEntryInfoList(state.list);
@@ -191,6 +196,7 @@ class _PluginPagedComicListBodyState extends State<_PluginPagedComicListBody>
       collectionTargetId: widget.collectionTargetId,
       collectionTargetName: widget.collectionTargetName,
       detailed: widget.detailed,
+      bottomPadding: widget.bottomPadding,
     );
   }
 

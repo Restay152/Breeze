@@ -13,7 +13,7 @@ extension _ComicReadSystemUiPart on _ComicReadPageState {
   void _syncVolumeInterception() {
     if (!_isAndroid) return;
     final isMenuVisible = context.read<ReaderCubit>().state.isMenuVisible;
-    _volumeController.sync(context.readEffectiveReadSetting(), isMenuVisible);
+    _volumeController.sync(ref.readEffectiveReadSetting(), isMenuVisible);
   }
 
   void _syncSystemUi({bool force = false}) {
@@ -26,7 +26,7 @@ extension _ComicReadSystemUiPart on _ComicReadPageState {
     bool force = false,
   }) async {
     final keepStatusBar =
-        context.readEffectiveReadSetting().showStatusBar && !_isDesktopPlatform;
+        ref.readEffectiveReadSetting().showStatusBar && !_isDesktopPlatform;
     await _systemUiController.applyVisibility(
       isMenuVisible,
       force: force,

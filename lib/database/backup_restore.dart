@@ -9,7 +9,7 @@ import 'package:zephyr/src/rust/api/database.dart' as rust;
 /// 清表与恢复全部由 Rust（`breeze_core::db::repos::sync_backup`）在单个
 /// SQLite 事务里完成；这里只读备份文件并把结果翻回强类型。
 ///
-/// 返回备份里的全局设置（供调用方推回 `GlobalSettingCubit`），备份没有全局
+/// 返回备份里的全局设置（供调用方推回 `GlobalSettingStore`），备份没有全局
 /// 设置时返回 null。
 Future<GlobalSettingState?> restoreBackupDataInTransaction(
   int handle, {

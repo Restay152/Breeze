@@ -1,19 +1,13 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/global/content_network_setting_page.dart';
 import 'package:zephyr/page/setting/global/doh_setting_page.dart';
 
-class _TestGlobalSettingCubit extends GlobalSettingCubit {
-  @override
-  void updateState(GlobalSettingState Function(GlobalSettingState) updates) {
-    emit(updates(state));
-  }
-}
+import '../support/global_setting_test_helper.dart';
 
 /// 网络设置页按运行模式分区：纯本地只显示客户端网络。
 void main() {
@@ -23,17 +17,13 @@ void main() {
     await LocaleSettings.setLocale(AppLocale.zhCn);
     SharedPreferences.setMockInitialValues(<String, Object>{});
     AppClientModeStore.debugReset();
+    resetGlobalSettingForTest();
   });
 
   tearDown(AppClientModeStore.debugReset);
 
   Future<void> pumpPage(WidgetTester tester, Widget page) async {
-    await tester.pumpWidget(
-      BlocProvider<GlobalSettingCubit>.value(
-        value: _TestGlobalSettingCubit(),
-        child: MaterialApp(home: page),
-      ),
-    );
+    await tester.pumpWidget(ProviderScope(child: MaterialApp(home: page)));
     await tester.pumpAndSettle();
   }
 

@@ -11,5 +11,6 @@ abstract class ReaderState with _$ReaderState {
     @Default(0.0) double sliderValue, // 滑块进度
     @Default(false) bool isSliderRolling, // 是否正在拖动滑块
     @Default(false) bool isComicRolling, // 漫画本身是否在滚动
+    @Default(false) bool isZoomed, // 当前阅读器是否处于放大状态
   }) = _ReaderState;
 }

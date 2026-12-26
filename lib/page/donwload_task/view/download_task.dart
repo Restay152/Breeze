@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:auto_route/annotations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Page;
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
+import 'package:zephyr/page/search/widget/searchable_list_scaffold.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/page/donwload_task/bloc/dowload_task_bloc.dart';
 import 'package:zephyr/page/donwload_task/models/download_task_group.dart';
+import 'package:zephyr/service/download/download_queue_manager.dart';
 import 'package:zephyr/service/download/download_task_progress.dart';
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -25,14 +31,447 @@ class DownloadTaskPage extends StatelessWidget {
   }
 }
 
-class _DownloadTaskView extends StatefulWidget {
+enum _TaskSort {
+  oldest(Icons.arrow_upward_rounded),
+  newest(Icons.arrow_downward_rounded),
+  title(Icons.sort_by_alpha_rounded);
+
+  const _TaskSort(this.icon);
+  final IconData icon;
+}
+
+// 本地取消流程会临时置位 isCompleted，服务端失败、取消也会结束任务。
+bool _isCompleted(DownloadTask task) {
+  final payload = readTaskPayload(task);
+  return task.isCompleted &&
+      payload?.stateCode == 'completed' &&
+      payload?.phaseCode != 'cancelled';
+}
+
+bool _isCancelled(DownloadTask task) {
+  final payload = readTaskPayload(task);
+  return payload?.phaseCode == 'cancelled';
+}
+
+class _DownloadTaskView extends ConsumerStatefulWidget {
   const _DownloadTaskView();
 
   @override
-  State<_DownloadTaskView> createState() => _DownloadTaskViewState();
+  ConsumerState<_DownloadTaskView> createState() => _DownloadTaskViewState();
 }
 
-class _DownloadTaskViewState extends State<_DownloadTaskView> {
+class _DownloadTaskViewState extends ConsumerState<_DownloadTaskView> {
+  _TaskSort _queueSort = _TaskSort.oldest;
+  _TaskSort _historySort = _TaskSort.newest;
+  int _tab = 0;
+
+  StreamSubscription<List<DownloadTask>>? _completedSubscription;
+  List<DownloadTask> _localCompleted = const <DownloadTask>[];
+  bool _completedLoaded = false;
+  bool _completedHasError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _completedSubscription = database.downloadTasks.watchCompleted().listen(
+      (tasks) {
+        if (!mounted) return;
+        setState(() {
+          _localCompleted = tasks.where(_isCompleted).toList();
+          _completedLoaded = true;
+          _completedHasError = false;
+        });
+      },
+      onError: (_) {
+        if (!mounted) return;
+        setState(() {
+          _completedLoaded = true;
+          _completedHasError = true;
+        });
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _completedSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _confirmCancelAll(
+    BuildContext context, {
+    required int count,
+  }) async {
+    final bloc = context.read<DowloadTaskBloc>();
+    final confirmed = await showCalmDialog<bool>(
+      context,
+      title: t.download.cancelAll,
+      icon: Icons.cancel_outlined,
+      tone: CalmTone.danger,
+      bodyBuilder: (dialogContext) => Text(
+        t.download.cancelAllConfirm(count: count),
+        style: TextStyle(
+          fontSize: dialogContext.calmMetrics.body,
+          color: dialogContext.calm.text2,
+          height: 1.5,
+        ),
+      ),
+      actionsBuilder: (dialogContext) => [
+        CalmButton(
+          label: t.common.cancel,
+          variant: CalmButtonVariant.ghost,
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+        ),
+        CalmButton(
+          label: t.common.ok,
+          variant: CalmButtonVariant.danger,
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+      ],
+    );
+    if (confirmed == true) {
+      bloc.add(const DowloadTaskEvent.cancelAll());
+      showInfoToast(t.download.tasksCancelled);
+    }
+  }
+
+  Future<void> _confirmClearCompleted(BuildContext context) async {
+    final bloc = context.read<DowloadTaskBloc>();
+    final confirmed = await showCalmDialog<bool>(
+      context,
+      title: t.download.clearCompleted,
+      icon: Icons.delete_sweep_outlined,
+      tone: CalmTone.danger,
+      bodyBuilder: (dialogContext) => Text(
+        t.download.clearCompletedConfirm,
+        style: TextStyle(
+          fontSize: dialogContext.calmMetrics.body,
+          color: dialogContext.calm.text2,
+          height: 1.5,
+        ),
+      ),
+      actionsBuilder: (dialogContext) => [
+        CalmButton(
+          label: t.common.cancel,
+          variant: CalmButtonVariant.ghost,
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+        ),
+        CalmButton(
+          label: t.common.delete,
+          variant: CalmButtonVariant.danger,
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+      ],
+    );
+    if (confirmed == true) {
+      bloc.add(const DowloadTaskEvent.clearCompleted());
+      showInfoToast(t.download.completedCleared);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _buildScaffold(
+      context,
+      keepDownloadHistory: ref.watch(
+        globalSettingNotifierProvider.select(
+          (state) => state.keepDownloadHistory,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScaffold(
+    BuildContext context, {
+    required bool keepDownloadHistory,
+  }) {
+    final labels = {
+      _TaskSort.oldest: t.searchBookmark.sortOldest,
+      _TaskSort.newest: t.searchBookmark.sortNewest,
+      _TaskSort.title: t.download.sortComicName,
+    };
+
+    return BlocBuilder<DowloadTaskBloc, DowloadTaskState>(
+      builder: (context, state) {
+        final queueTasks = state.when(
+          initial: () => const <DownloadTask>[],
+          loaded: (tasks, _) => tasks
+              .where((task) => !_isCompleted(task) && !_isCancelled(task))
+              .toList(),
+        );
+        final serverCompleted = state.when(
+          initial: () => const <DownloadTask>[],
+          loaded: (tasks, _) => tasks.where(_isCompleted).toList(),
+        );
+        final hasCompleted =
+            _localCompleted.isNotEmpty || serverCompleted.isNotEmpty;
+
+        return SearchableListScaffold(
+          title: t.download.title,
+          maxContentWidth: 768,
+          actions: [
+            if (_tab == 0)
+              CalmIconButton(
+                icon: Icons.cancel_outlined,
+                tooltip: t.download.cancelAll,
+                onPressed: queueTasks.isNotEmpty
+                    ? () => _confirmCancelAll(context, count: queueTasks.length)
+                    : null,
+              ),
+            if (_tab == 1)
+              CalmIconButton(
+                icon: Icons.delete_sweep_outlined,
+                tooltip: t.download.clearCompleted,
+                onPressed: hasCompleted
+                    ? () => _confirmClearCompleted(context)
+                    : null,
+              ),
+          ],
+          builder: (context, query) => CalmControlledTabs(
+            length: 2,
+            index: _tab,
+            builder: (context, controller) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        CalmSegmentedTabBar<int>(
+                          controller: controller,
+                          options: [
+                            (
+                              value: 0,
+                              label: t.download.queue,
+                              icon: Icons.download_rounded,
+                            ),
+                            (
+                              value: 1,
+                              label: t.download.completed,
+                              icon: Icons.history_rounded,
+                            ),
+                          ],
+                          onChanged: (index) => setState(() => _tab = index),
+                        ),
+                        CalmSortMenu<_TaskSort>(
+                          label: labels[_tab == 0 ? _queueSort : _historySort]!,
+                          entries: [
+                            for (final sort in _TaskSort.values)
+                              CalmPopupMenuEntry.item(
+                                value: sort,
+                                label: labels[sort]!,
+                                icon: sort.icon,
+                              ),
+                          ],
+                          onSelected: (sort) => setState(() {
+                            if (_tab == 0) {
+                              _queueSort = sort;
+                            } else {
+                              _historySort = sort;
+                            }
+                          }),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: state.when(
+                    initial: () => const Center(child: CalmLoading()),
+                    loaded: (tasks, _) => TabBarView(
+                      controller: controller,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        _TaskList(
+                          key: const ValueKey('download-queue-tab'),
+                          tasks: tasks
+                              .where(
+                                (task) =>
+                                    !_isCompleted(task) && !_isCancelled(task),
+                              )
+                              .toList(),
+                          sort: _queueSort,
+                          query: query,
+                        ),
+                        _CompletedTab(
+                          key: const ValueKey('download-completed-tab'),
+                          loaded: _completedLoaded,
+                          hasError: _completedHasError,
+                          tasks: <DownloadTask>[
+                            ..._localCompleted,
+                            ...serverCompleted,
+                          ],
+                          sort: _historySort,
+                          query: query,
+                          keepDownloadHistory: keepDownloadHistory,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 已完成标签页：顶部「保留下载历史」快捷开关 + 已完成任务列表。
+class _CompletedTab extends StatefulWidget {
+  const _CompletedTab({
+    super.key,
+    required this.loaded,
+    required this.hasError,
+    required this.tasks,
+    required this.sort,
+    required this.query,
+    required this.keepDownloadHistory,
+  });
+
+  final bool loaded;
+  final bool hasError;
+  final List<DownloadTask> tasks;
+  final _TaskSort sort;
+  final String query;
+  final bool keepDownloadHistory;
+
+  @override
+  State<_CompletedTab> createState() => _CompletedTabState();
+}
+
+class _CompletedTabState extends State<_CompletedTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Column(
+      children: [
+        _KeepHistoryToggleBar(enabled: widget.keepDownloadHistory),
+        Expanded(
+          child: widget.hasError
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: CalmEmptyState(
+                        icon: Icons.error_outline_rounded,
+                        title: t.common.loadingFailed,
+                      ),
+                    ),
+                  ),
+                )
+              : !widget.loaded
+              ? const Center(child: CalmLoading())
+              : _TaskList(
+                  tasks: widget.tasks,
+                  sort: widget.sort,
+                  query: widget.query,
+                  history: true,
+                  keepDownloadHistory: widget.keepDownloadHistory,
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 「保留下载历史」快捷开关条，与设置页共享同一项配置。
+class _KeepHistoryToggleBar extends ConsumerWidget {
+  const _KeepHistoryToggleBar({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: CalmCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            Icon(
+              Icons.history_rounded,
+              size: m.isMobile ? 18 : 16,
+              color: enabled ? c.accent : c.text3,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                t.settings.keepDownloadHistory,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textHeightBehavior: kCalmTextHeightBehavior,
+                strutStyle: calmStrut(m.bodyCompact),
+                style: TextStyle(
+                  fontSize: m.bodyCompact,
+                  fontWeight: FontWeight.w500,
+                  color: c.text,
+                  height: 1.25,
+                  leadingDistribution: TextLeadingDistribution.even,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            CalmSwitch(
+              value: enabled,
+              onChanged: (value) {
+                ref
+                    .read(globalSettingNotifierProvider.notifier)
+                    .updateState(
+                      (current) => current.copyWith(keepDownloadHistory: value),
+                    );
+                if (!value) {
+                  unawaited(
+                    DownloadQueueManager.instance.clearCompletedTasks(),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskList extends StatefulWidget {
+  const _TaskList({
+    super.key,
+    required this.tasks,
+    required this.sort,
+    required this.query,
+    this.history = false,
+    this.keepDownloadHistory = true,
+  });
+
+  final List<DownloadTask> tasks;
+  final _TaskSort sort;
+  final String query;
+  final bool history;
+  final bool keepDownloadHistory;
+
+  @override
+  State<_TaskList> createState() => _TaskListState();
+}
+
+class _TaskListState extends State<_TaskList>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
   /// 展开状态按 groupKey 存，与任务列表刷新解耦：进度 tick 重建卡片时
   /// 用户展开过的组不会被收起。
   final Map<String, bool> _expanded = <String, bool>{};
@@ -48,58 +487,90 @@ class _DownloadTaskViewState extends State<_DownloadTaskView> {
 
   @override
   Widget build(BuildContext context) {
-    return CalmPageScaffold(
-      title: t.download.title,
-      maxContentWidth: 768,
-      body: BlocBuilder<DowloadTaskBloc, DowloadTaskState>(
-        builder: (context, state) {
-          return state.when(
-            initial: () => const Center(child: CalmLoading()),
-            loaded: (tasks, pendingCount) {
-              if (tasks.isEmpty) {
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: CalmEmptyState(
-                        icon: Icons.download_outlined,
-                        title: t.download.noTasks,
-                      ),
-                    ),
-                  ),
-                );
-              }
-              final groups = groupDownloadTasks(tasks);
-              return CustomScrollView(
-                slivers: [
-                  if (groups.downloadingGroups.isNotEmpty)
-                    ..._buildSection(
-                      context,
-                      title: t.download.downloading,
-                      countText: '${groups.downloadingGroups.length}',
-                      groups: groups.downloadingGroups,
-                      defaultExpanded: true,
-                    ),
-                  if (groups.pendingGroups.isNotEmpty)
-                    ..._buildSection(
-                      context,
-                      title: t.download.pending(
-                        count: groups.pendingGroups.length,
-                      ),
-                      countText: null,
-                      groups: groups.pendingGroups,
-                      defaultExpanded: false,
-                      dimHeader: true,
-                    ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                ],
-              );
-            },
+    super.build(context);
+    final query = widget.query;
+    final filtered = query.isEmpty
+        ? widget.tasks
+        : widget.tasks
+              .where(
+                (task) =>
+                    task.comicName.toLowerCase().contains(query) ||
+                    (readTaskPayload(task)?.chapterRef.title
+                            .toLowerCase()
+                            .contains(query) ??
+                        false),
+              )
+              .toList();
+    final sort = widget.sort;
+    final visible = filtered.toList()
+      ..sort((a, b) {
+        if (a.isDownloading != b.isDownloading) {
+          return a.isDownloading ? -1 : 1;
+        }
+        if (sort == _TaskSort.title) {
+          final byTitle = a.comicName.toLowerCase().compareTo(
+            b.comicName.toLowerCase(),
           );
-        },
-      ),
-    );
+          if (byTitle != 0) return byTitle;
+        }
+        // 本地任务 ID 自增为正，服务端合成 ID 递减为负。
+        if (a.id.isNegative != b.id.isNegative) return a.id.isNegative ? 1 : -1;
+        final order = a.id.abs().compareTo(b.id.abs());
+        return sort == _TaskSort.newest ? -order : order;
+      });
+
+    if (visible.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: CalmEmptyState(
+              icon: query.isEmpty
+                  ? (widget.history
+                        ? Icons.history_rounded
+                        : Icons.download_outlined)
+                  : Icons.search_off_rounded,
+              title: query.isEmpty
+                  ? (widget.history
+                        ? t.download.noCompletedTasks
+                        : t.download.noTasks)
+                  : t.search.noResults,
+              subtitle:
+                  query.isEmpty && widget.history && !widget.keepDownloadHistory
+                  ? t.download.historyDisabledHint
+                  : null,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final groups = groupDownloadTasks(visible);
+    return CustomScrollView(
+      slivers: [
+        if (groups.downloadingGroups.isNotEmpty)
+          ..._buildSection(
+            context,
+            title: t.download.downloading,
+            countText: '${groups.downloadingGroups.length}',
+            groups: groups.downloadingGroups,
+            defaultExpanded: true,
+          ),
+        if (groups.pendingGroups.isNotEmpty)
+          ..._buildSection(
+            context,
+            title: widget.history
+                ? t.download.completed
+                : t.download.pending(count: groups.pendingGroups.length),
+            countText: widget.history ? '${groups.pendingGroups.length}' : null,
+            groups: groups.pendingGroups,
+            defaultExpanded: query.isNotEmpty,
+            dimHeader: true,
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      ],
+    ).withWindowsWheel();
   }
 
   List<Widget> _buildSection(
@@ -129,6 +600,7 @@ class _DownloadTaskViewState extends State<_DownloadTaskView> {
             group: group,
             expanded: _isExpanded(group.groupKey, fallback: defaultExpanded),
             onToggle: () => _toggle(group.groupKey, fallback: defaultExpanded),
+            history: widget.history,
           );
         }, childCount: groups.length),
       ),
@@ -143,11 +615,13 @@ class _ComicDownloadGroupCard extends StatelessWidget {
     required this.group,
     required this.expanded,
     required this.onToggle,
+    this.history = false,
   });
 
   final DownloadTaskGroup group;
   final bool expanded;
   final VoidCallback onToggle;
+  final bool history;
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +645,30 @@ class _ComicDownloadGroupCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(child: _buildHeader(context)),
                   const SizedBox(width: 4),
+                  if (history)
+                    CalmIconButton(
+                      icon: Icons.delete_outline_rounded,
+                      tooltip: t.download.removeGroupRecords,
+                      size: m.isMobile ? 30 : 26,
+                      iconSize: m.isMobile ? 16 : 14,
+                      onPressed: () {
+                        final bloc = context.read<DowloadTaskBloc>();
+                        bloc.add(
+                          DowloadTaskEvent.tasksDeleted(
+                            group.tasks.map((task) => task.id).toList(),
+                          ),
+                        );
+                        showInfoToast(t.download.taskDeleted);
+                      },
+                    )
+                  else
+                    CalmIconButton(
+                      icon: Icons.close_rounded,
+                      tooltip: t.download.cancelGroup,
+                      size: m.isMobile ? 30 : 26,
+                      iconSize: m.isMobile ? 16 : 14,
+                      onPressed: () => _confirmCancelGroup(context),
+                    ),
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: AnimatedRotation(
@@ -221,10 +719,11 @@ class _ComicDownloadGroupCard extends StatelessWidget {
     final progressMessage = payload == null
         ? ''
         : downloadTaskPayloadProgressMessage(payload);
+    final completed = history || (active != null && _isCompleted(active));
     final statusMessage = progressMessage.isNotEmpty
         ? progressMessage
         : (active?.status ?? '');
-    final (badgeLabel, badgeTone) = _badgeOf();
+    final (badgeLabel, badgeTone) = _badgeOf(completed);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -270,7 +769,7 @@ class _ComicDownloadGroupCard extends StatelessWidget {
               ),
           ],
         ),
-        if (statusMessage.isNotEmpty) ...[
+        if (!completed && statusMessage.isNotEmpty) ...[
           const SizedBox(height: 3),
           Text(
             statusMessage,
@@ -287,7 +786,8 @@ class _ComicDownloadGroupCard extends StatelessWidget {
             ),
           ),
         ],
-        if (group.overallProgress != null || group.hasDownloading) ...[
+        if (!completed &&
+            (group.overallProgress != null || group.hasDownloading)) ...[
           const SizedBox(height: 7),
           CalmProgressBar(value: group.overallProgress, height: 4),
         ],
@@ -295,7 +795,10 @@ class _ComicDownloadGroupCard extends StatelessWidget {
     );
   }
 
-  (String, CalmBadgeTone) _badgeOf() {
+  (String, CalmBadgeTone) _badgeOf(bool completed) {
+    if (completed) {
+      return (t.download.completed, CalmBadgeTone.success);
+    }
     if (group.hasDownloading) {
       return (t.download.downloading, CalmBadgeTone.tonal);
     }
@@ -303,6 +806,50 @@ class _ComicDownloadGroupCard extends StatelessWidget {
       return (t.download.failed, CalmBadgeTone.danger);
     }
     return (t.download.statusWaiting, CalmBadgeTone.warning);
+  }
+
+  Future<void> _confirmCancelGroup(BuildContext context) async {
+    final bloc = context.read<DowloadTaskBloc>();
+    final title = group.comicName.trim().isEmpty
+        ? group.comicId
+        : group.comicName;
+    final confirmed = await showCalmDialog<bool>(
+      context,
+      title: t.download.cancelGroup,
+      icon: Icons.cancel_outlined,
+      tone: CalmTone.danger,
+      bodyBuilder: (dialogContext) => Text(
+        t.download.cancelGroupConfirm(
+          comicName: title,
+          count: group.chapterCount,
+        ),
+        style: TextStyle(
+          fontSize: dialogContext.calmMetrics.body,
+          color: dialogContext.calm.text2,
+          height: 1.5,
+        ),
+      ),
+      actionsBuilder: (dialogContext) => [
+        CalmButton(
+          label: t.common.cancel,
+          variant: CalmButtonVariant.ghost,
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+        ),
+        CalmButton(
+          label: t.common.ok,
+          variant: CalmButtonVariant.danger,
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+        ),
+      ],
+    );
+    if (confirmed == true) {
+      bloc.add(
+        DowloadTaskEvent.groupCancelled(
+          group.tasks.map((task) => task.id).toList(),
+        ),
+      );
+      showInfoToast(t.download.tasksCancelled);
+    }
   }
 }
 
@@ -466,7 +1013,10 @@ class _ChapterTaskRow extends StatelessWidget {
         ? (payload?.lastErrorMessage.trim() ?? '')
         : '';
     final chapterTitle = payload?.chapterRef.title.trim() ?? '';
-    final statusMessage = progressMessage.isNotEmpty
+    final completed = _isCompleted(task);
+    final statusMessage = completed
+        ? t.download.completed
+        : progressMessage.isNotEmpty
         ? progressMessage
         : task.status;
 
@@ -552,7 +1102,7 @@ class _ChapterTaskRow extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (progress != null) ...[
+                if (!completed && progress != null) ...[
                   const SizedBox(height: 5),
                   CalmProgressBar(value: progress, height: 3),
                 ],
@@ -598,6 +1148,7 @@ class _ChapterTaskRow extends StatelessWidget {
   }
 
   IconData _statusIcon() {
+    if (_isCompleted(task)) return Icons.check_rounded;
     if (task.isDownloading) return Icons.downloading_rounded;
     final payload = readTaskPayload(task);
     if (payload?.stateCode == 'failed') return Icons.error_outline_rounded;
@@ -605,6 +1156,7 @@ class _ChapterTaskRow extends StatelessWidget {
   }
 
   Color _statusColor(CalmColors c) {
+    if (_isCompleted(task)) return c.success;
     if (task.isDownloading) return c.accent;
     final payload = readTaskPayload(task);
     if (payload?.stateCode == 'failed') return c.danger;

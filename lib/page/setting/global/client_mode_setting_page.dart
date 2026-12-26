@@ -10,6 +10,9 @@ import 'package:zephyr/widgets/toast.dart';
 
 /// 运行模式与服务器连接。
 ///
+/// 注：因精力问题，Web 瘦客户端与服务端（`breeze-server`）C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 模式与服务端地址存在 `SharedPreferences`（设备本地），**不**进 SQLite：
 /// 启动时要在打开数据库之前就读到它。切换后需要重启应用才生效，
 /// 页内给出明确提示，[onRebootstrap] 允许宿主注入「原地重启」。

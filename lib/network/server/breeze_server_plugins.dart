@@ -1,5 +1,8 @@
 /// `breeze-server` 的插件相关 DTO 与用户数据集合名。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 单独成文件是为了让 `breeze_server_client.dart` 只保留请求管线，
 /// 纯数据类在 Web（`dart2wasm`）与原生平台都能直接复用。
 library;
@@ -7,7 +10,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// 用户数据集合名（九张表共用一对端点，见 `breeze-server/README.md`）。
+/// 用户数据集合名（十张表共用一对端点，见 `breeze-server/README.md`）。
 abstract final class ServerCollections {
   const ServerCollections._();
 
@@ -19,6 +22,7 @@ abstract final class ServerCollections {
   static const String readPreferences = 'read-preferences';
   static const String readChapters = 'read-chapters';
   static const String searchBookmarks = 'search-bookmarks';
+  static const String searchSubscriptions = 'search-subscriptions';
   static const String settings = 'settings';
 }
 

@@ -37,6 +37,21 @@ void main() {
     );
   }
 
+  group('localComicFavoritePickerSelection', () {
+    test('未收藏时默认勾选第一个目标（根目录）', () {
+      expect(localComicFavoritePickerSelection(const {}), {
+        kComicFolderRootPath,
+      });
+    });
+
+    test('已有归属时保留原勾选不变', () {
+      expect(localComicFavoritePickerSelection(const {'/f1', '/f2'}), {
+        '/f1',
+        '/f2',
+      });
+    });
+  });
+
   group('setLocalComicFavoriteFolders', () {
     test('未收藏时长按建收藏并挂到所选文件夹，不只挂根目录', () async {
       const from = 'test';
@@ -85,6 +100,10 @@ void main() {
         normalInfo: normalInfo,
         targetPaths: {p1},
       );
+      final original = (await database.favorites.getByKey('test:c2'))!;
+      await database.downloads.put(
+        createTestDownload('test:c2')..titleOverride = 'custom',
+      );
       await setLocalComicFavoriteFolders(
         from: from,
         normalInfo: normalInfo,
@@ -95,6 +114,8 @@ void main() {
       final stored = await database.favorites.getByKey('test:c2');
       expect(stored, isNotNull);
       expect(stored!.deleted, isFalse);
+      expect(stored.title, original.title);
+      expect(stored.updatedAt, original.updatedAt);
       expect(
         await localComicFavoriteFolderPaths(from: from, comicId: comicId),
         {p2},

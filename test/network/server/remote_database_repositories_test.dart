@@ -5,11 +5,11 @@ import 'package:zephyr/object_box/model.dart';
 
 import 'support/fake_breeze_server.dart';
 
-/// `RemoteDatabaseRepositories`：13 个仓库接口在 Web 上全部由 HTTP 集合端点支撑。
+/// `RemoteDatabaseRepositories`：14 个仓库接口在 Web 上全部由 HTTP 集合端点支撑。
 ///
 /// 这里覆盖两类断言：
 /// - 全部仓库都能构造（接口完整性没有靠空实现糊过去）；
-/// - 关键仓库的读写语义正确（用户设置、搜索书签、下载任务的内存态）。
+/// - 关键仓库的读写语义正确（用户设置、搜索书签、搜索订阅、下载任务的内存态）。
 void main() {
   late FakeBreezeServer server;
   late BreezeServerClient client;
@@ -28,7 +28,7 @@ void main() {
     await db.close();
   });
 
-  test('13 个仓库都能从 RemoteDatabase 取到', () {
+  test('14 个仓库都能从 RemoteDatabase 取到', () {
     expect(db.userSettings, isNotNull);
     expect(db.plugins, isNotNull);
     expect(db.favorites, isNotNull);
@@ -40,6 +40,7 @@ void main() {
     expect(db.readPreferences, isNotNull);
     expect(db.readChapters, isNotNull);
     expect(db.bookmarks, isNotNull);
+    expect(db.searchSubscriptions, isNotNull);
     expect(db.downloadTasks, isNotNull);
     expect(db.legacy, isNotNull);
     // late final：重复读取应返回同一个实例。
@@ -96,6 +97,64 @@ void main() {
       expect(await db.bookmarks.removeAll(), 0);
     },
   );
+
+  test('SearchSubscriptionRepository：put / getAll / getByKey / listActive / removeAll', () async {
+    final now = DateTime.utc(2026, 1, 2, 3, 4, 5);
+    final subscription = SearchSubscription(
+      uniqueKey: 'sub:src:abc',
+      source: 'src',
+      keyword: 'keyword',
+      extern: const {
+        'sort': 'new',
+        'filters': {'tag': 'x'},
+      },
+      lastFirstComicId: 'comic-1',
+      lastFirstComicTitle: 'Comic 1',
+      lastFirstChapterCount: 3,
+      detectedFirstComicId: 'comic-1',
+      detectedFirstComicTitle: 'Comic 1',
+      detectedFirstChapterCount: 5,
+      hasUpdate: true,
+      updateTime: now,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    await db.searchSubscriptions.put(subscription);
+    final all = await db.searchSubscriptions.getAll();
+    expect(all, hasLength(1));
+    expect(all.single.extern, subscription.extern);
+    expect(all.single.hasUpdate, isTrue);
+    expect(await db.searchSubscriptions.count(), 1);
+    expect(
+      (await db.searchSubscriptions.getByKey('sub:src:abc'))?.keyword,
+      'keyword',
+    );
+
+    final active = await db.searchSubscriptions.listActive();
+    expect(active.single.uniqueKey, 'sub:src:abc');
+
+    // 服务端行按 id 返回，listActive 需要自己补齐「有更新优先」的排序。
+    await db.searchSubscriptions.put(
+      SearchSubscription(
+        uniqueKey: 'sub:src:def',
+        source: 'src',
+        keyword: 'other',
+        hasUpdate: false,
+        updateTime: now.add(const Duration(days: 1)),
+        createdAt: now,
+        updatedAt: now.add(const Duration(days: 1)),
+      ),
+    );
+    final ordered = await db.searchSubscriptions.listActive();
+    expect(ordered.map((item) => item.uniqueKey).toList(), [
+      'sub:src:abc',
+      'sub:src:def',
+    ]);
+
+    expect(await db.searchSubscriptions.removeAll(), 2);
+    expect(await db.searchSubscriptions.count(), 0);
+  });
 
   test('DownloadTaskRepository 在 Web 上是内存态，不读写本地队列', () async {
     // 服务端 worker 自己排队，这里的仓库只保证 UI 读取不崩。

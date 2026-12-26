@@ -191,6 +191,8 @@ CREATE TABLE IF NOT EXISTS "DownloadTask" (
   "status" TEXT NOT NULL DEFAULT '',
   "dbTaskInfoStr" TEXT
 );
+CREATE INDEX IF NOT EXISTS "ix_DownloadTask_incomplete_id" ON "DownloadTask" ("isCompleted", "id");
+CREATE INDEX IF NOT EXISTS "ix_DownloadTask_comicId" ON "DownloadTask" ("comicId");
 
 CREATE TABLE IF NOT EXISTS "PluginConfig" (
   "id" INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -309,7 +311,8 @@ CREATE TABLE IF NOT EXISTS "ComicFolder" (
   "updatedAt" INTEGER NOT NULL DEFAULT 0,
   "syncId" TEXT NOT NULL DEFAULT '',
   "parentSyncId" TEXT,
-  "coverComicUniqueKey" TEXT
+  "coverComicUniqueKey" TEXT,
+  "sortOrder" INTEGER
 );
 CREATE UNIQUE INDEX IF NOT EXISTS "ux_ComicFolder_uniqueKey" ON "ComicFolder" ("uniqueKey");
 CREATE INDEX IF NOT EXISTS "ix_ComicFolder_syncId" ON "ComicFolder" ("syncId");
@@ -395,5 +398,28 @@ CREATE UNIQUE INDEX IF NOT EXISTS "ux_ComicReadChapter_uniqueKey" ON "ComicReadC
 CREATE INDEX IF NOT EXISTS "ix_ComicReadChapter_source" ON "ComicReadChapter" ("source");
 CREATE INDEX IF NOT EXISTS "ix_ComicReadChapter_comicId" ON "ComicReadChapter" ("comicId");
 
+CREATE TABLE IF NOT EXISTS "SearchSubscription" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "uniqueKey" TEXT NOT NULL DEFAULT '',
+  "source" TEXT NOT NULL DEFAULT '',
+  "keyword" TEXT NOT NULL DEFAULT '',
+  "externJson" TEXT NOT NULL DEFAULT '',
+  "lastFirstComicId" TEXT NOT NULL DEFAULT '',
+  "lastFirstComicTitle" TEXT NOT NULL DEFAULT '',
+  "lastFirstChapterCount" INTEGER NOT NULL DEFAULT 0,
+  "detectedFirstComicId" TEXT NOT NULL DEFAULT '',
+  "detectedFirstComicTitle" TEXT NOT NULL DEFAULT '',
+  "detectedFirstChapterCount" INTEGER NOT NULL DEFAULT 0,
+  "cover" TEXT NOT NULL DEFAULT '',
+  "hasUpdate" INTEGER NOT NULL DEFAULT 0,
+  "updateTime" INTEGER NOT NULL DEFAULT 0,
+  "deleted" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" INTEGER NOT NULL DEFAULT 0,
+  "updatedAt" INTEGER NOT NULL DEFAULT 0,
+  "schemaVersion" INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "ux_SearchSubscription_uniqueKey" ON "SearchSubscription" ("uniqueKey");
+CREATE INDEX IF NOT EXISTS "ix_SearchSubscription_hasUpdate" ON "SearchSubscription" ("hasUpdate");
+
 -- 所有表/索引创建成功后才标记版本，失败时下次启动会重试。
-PRAGMA user_version = 3;
+PRAGMA user_version = 5;

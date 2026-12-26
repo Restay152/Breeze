@@ -12,23 +12,25 @@ abstract class DownloadProgressReporter {
   /// 当前进度消息
   String message = t.foregroundTask.waitingForTask;
 
-  void Function(String comicName, String message)? _onUpdate;
+  void Function(String comicName, String message, int? percent)? _onUpdate;
 
   /// 设置进度更新回调
-  void setOnUpdate(void Function(String comicName, String message) callback) {
+  void setOnUpdate(
+    void Function(String comicName, String message, int? percent) callback,
+  ) {
     _onUpdate = callback;
   }
 
-  /// 更新进度消息
-  void updateMessage(String msg) {
+  /// 更新进度消息；[percent] 为当前章节百分比（0-100），未知时传 null。
+  void updateMessage(String msg, {int? percent}) {
     message = msg;
-    _onUpdate?.call(comicName, msg);
+    _onUpdate?.call(comicName, msg, percent);
   }
 
   /// 更新漫画名称
   void updateComicName(String name) {
     comicName = name;
-    _onUpdate?.call(name, message);
+    _onUpdate?.call(name, message, null);
   }
 
   /// 发送系统通知（下载完成/失败）

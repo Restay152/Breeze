@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/comic_list/cubit/comic_list_cubit.dart';
 import 'package:zephyr/page/comic_list/models/comic_list_scene.dart';
@@ -9,7 +9,9 @@ import 'package:zephyr/page/comic_list/scene_filter/plugin_list_filter_schema.da
 import 'package:zephyr/page/comic_list/view/plugin_paged_comic_list_view.dart';
 import 'package:zephyr/page/discover/service/discover_router.dart';
 import 'package:zephyr/page/discover/view/discover_scheme_renderer.dart';
+import 'package:zephyr/page/mobile_nav_metrics.dart';
 import 'package:zephyr/page/plugin_home/plugin_home_bundle.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/error_view.dart';
 
@@ -18,7 +20,7 @@ import 'package:zephyr/widgets/error_view.dart';
 ///
 /// 同插件内切 tab 保活（`AutomaticKeepAliveClientMixin`）；
 /// 切插件时外层 key 带 pluginId，整棵子树重建，保活状态一起扔掉。
-class PluginHomeTabBody extends StatefulWidget {
+class PluginHomeTabBody extends ConsumerStatefulWidget {
   const PluginHomeTabBody({
     super.key,
     required this.pluginId,
@@ -31,10 +33,10 @@ class PluginHomeTabBody extends StatefulWidget {
   final ComicListCubit? sceneCubit;
 
   @override
-  State<PluginHomeTabBody> createState() => _PluginHomeTabBodyState();
+  ConsumerState<PluginHomeTabBody> createState() => _PluginHomeTabBodyState();
 }
 
-class _PluginHomeTabBodyState extends State<PluginHomeTabBody>
+class _PluginHomeTabBodyState extends ConsumerState<PluginHomeTabBody>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
@@ -54,23 +56,23 @@ class _PluginHomeTabBodyState extends State<PluginHomeTabBody>
   }
 }
 
-class _PluginHomeSceneBody extends StatelessWidget {
+class _PluginHomeSceneBody extends ConsumerWidget {
   const _PluginHomeSceneBody({required this.scene, required this.cubit});
 
   final ComicListScene scene;
   final ComicListCubit cubit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return BlocProvider.value(
       value: cubit,
       child: BlocBuilder<ComicListCubit, ComicListState>(
-        builder: (context, state) => _buildBody(context, state),
+        builder: (context, state) => _buildBody(context, ref, state),
       ),
     );
   }
 
-  Widget _buildBody(BuildContext context, ComicListState state) {
+  Widget _buildBody(BuildContext context, WidgetRef ref, ComicListState state) {
     final from = state.currentFrom;
     if (from.isEmpty) {
       return _missingSource();
@@ -122,11 +124,12 @@ class _PluginHomeSceneBody extends StatelessWidget {
       coreBuilder: (page) => {...listCore, 'page': page},
       externBuilder: (_) => listExtern,
       suppressNeedLoginEvent: true,
-      detailed: context
-          .watch<GlobalSettingCubit>()
-          .state
-          .bookshelfSetting
-          .detailLayout,
+      bottomPadding: MobileNavScope.maybeInsetOf(context),
+      detailed: ref.watch(
+        globalSettingNotifierProvider.select(
+          (state) => state.bookshelfSetting.detailLayout,
+        ),
+      ),
     );
   }
 }
@@ -145,9 +148,14 @@ class _PluginHomePageBody extends StatelessWidget {
       from: pluginId,
       scheme: tab.pageScheme,
       data: tab.pageData,
+      bottomPadding: MobileNavScope.maybeInsetOf(context),
       onReachBottom: () async {},
-      onAction: (action) =>
-          DiscoverRouter.route(context, action: action, currentFrom: pluginId),
+      onAction: (action, [coverContext]) => DiscoverRouter.route(
+        context,
+        action: action,
+        currentFrom: pluginId,
+        coverContext: coverContext,
+      ),
       isLoadingMore: false,
       showLoadMoreRetry: false,
       onRetryLoadMore: () {},

@@ -10,6 +10,7 @@ import 'package:zephyr/page/bookshelf/widgets/folder_target_picker.dart';
 import 'package:zephyr/page/comic_info/cubit/episode_download_status_cubit.dart';
 import 'package:zephyr/page/comic_info/method/chapter_group.dart';
 import 'package:zephyr/page/download/models/download_chapter.dart';
+import 'package:zephyr/service/download/download_battery_hint.dart';
 import 'package:zephyr/service/download/download_service_manager.dart';
 import 'package:zephyr/service/download/models/download_task_json.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -180,6 +181,8 @@ Future<bool> runComicChapterDownloadFlow(
     showInfoToast(t.download.noDownloadableChapters);
     return false;
   }
+  await maybeShowDownloadBatteryHint(context);
+  if (!context.mounted) return false;
   final selected = await showChapterDownloadPicker(
     context,
     chapters: chapters,
@@ -583,7 +586,7 @@ class _ChapterDownloadPickerState extends State<_ChapterDownloadPicker> {
           padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
           itemCount: entries.length,
           itemBuilder: (context, index) => entries[index],
-        );
+        ).withWindowsWheel();
       },
     );
   }
@@ -805,10 +808,10 @@ class _ChapterTile extends StatelessWidget {
         ? c.surface2
         : selected
         ? c.accentSoft
-        : Colors.transparent;
+        : c.accentSoft.withValues(alpha: 0);
     final borderColor = selected
         ? c.accentBorder
-        : (dimmed ? Colors.transparent : c.border);
+        : (dimmed ? c.border.withValues(alpha: 0) : c.border);
     final titleColor = downloaded
         ? c.text3
         : busy

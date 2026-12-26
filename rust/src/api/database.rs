@@ -936,6 +936,85 @@ pub async fn db_follows_remove_all(handle: i64) -> Result<i64> {
 }
 
 // ---------------------------------------------------------------------------
+// 搜索订阅
+// ---------------------------------------------------------------------------
+
+#[frb]
+pub async fn db_search_subscriptions_get_by_id(handle: i64, id: i64) -> Result<Option<String>> {
+    run_db(move || {
+        Ok(repos::record_json(repos::search_subscriptions::get_by_id(
+            handle, id,
+        )?))
+    })
+    .await
+}
+
+#[frb]
+pub async fn db_search_subscriptions_get_by_key(
+    handle: i64,
+    unique_key: String,
+) -> Result<Option<String>> {
+    run_db(move || {
+        Ok(repos::record_json(repos::search_subscriptions::get_by_key(
+            handle,
+            &unique_key,
+        )?))
+    })
+    .await
+}
+
+#[frb]
+pub async fn db_search_subscriptions_get_all(handle: i64) -> Result<String> {
+    run_db(move || {
+        Ok(repos::records_json(repos::search_subscriptions::get_all(
+            handle,
+        )?))
+    })
+    .await
+}
+
+#[frb]
+pub async fn db_search_subscriptions_list_active(handle: i64) -> Result<String> {
+    run_db(move || {
+        Ok(repos::records_json(
+            repos::search_subscriptions::list_active(handle)?,
+        ))
+    })
+    .await
+}
+
+#[frb]
+pub async fn db_search_subscriptions_count(handle: i64) -> Result<i64> {
+    run_db(move || repos::search_subscriptions::count(handle)).await
+}
+
+#[frb]
+pub async fn db_search_subscriptions_put(handle: i64, record_json: String) -> Result<i64> {
+    run_db(move || {
+        let record = repos::parse_value(&record_json)?;
+        repos::search_subscriptions::put(handle, &record)
+    })
+    .await
+}
+
+#[frb]
+pub async fn db_search_subscriptions_put_many(
+    handle: i64,
+    records_json: String,
+) -> Result<Vec<i64>> {
+    run_db(move || {
+        let records = repos::parse_records(&records_json)?;
+        repos::search_subscriptions::put_many(handle, &records)
+    })
+    .await
+}
+
+#[frb]
+pub async fn db_search_subscriptions_remove_all(handle: i64) -> Result<i64> {
+    run_db(move || Ok(repos::search_subscriptions::remove_all(handle)? as i64)).await
+}
+
+// ---------------------------------------------------------------------------
 // 阅读偏好与已读章节
 // ---------------------------------------------------------------------------
 

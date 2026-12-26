@@ -4,18 +4,20 @@ import 'package:zephyr/page/image_search/service/image_share_service.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:persistent_bottom_nav_bar/persistent_bottom_nav_bar.dart';
+import 'package:zephyr/page/mobile_tab_scaffold.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/service/download/download_queue_manager.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ios_background_keep_alive_service.dart';
+import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
 import 'package:zephyr/service/lifecycle/notification_service.dart';
 import 'package:zephyr/service/update/check_update.dart';
 import 'package:zephyr/ui/ui.dart';
@@ -38,18 +40,17 @@ import 'package:zephyr/page/discover/view/discover_page.dart';
 import 'package:zephyr/page/more/view/more.dart';
 import 'package:zephyr/page/plugin_home/plugin_home.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 @RoutePage()
-class NavigationBar extends StatefulWidget {
+class NavigationBar extends ConsumerStatefulWidget {
   const NavigationBar({super.key});
 
   @override
-  State<NavigationBar> createState() => _NavigationBarState();
+  ConsumerState<NavigationBar> createState() => _NavigationBarState();
 }
 
-class _NavigationBarState extends State<NavigationBar> {
-  // _controller 用于控制手机底部导航栏和页面切换（下标为过滤后的可见位置）
-  late PersistentTabController _controller;
+class _NavigationBarState extends ConsumerState<NavigationBar> {
   // _selectedBaseIndex 为规范 tab 序号：0 首页，1 云收藏，2 书架，3 发现，4 更多；
   // 前两项可隐藏，实际位置由可见列表换算，切换开关时保持指向同一页面。
   int _selectedBaseIndex = 0;
@@ -58,9 +59,8 @@ class _NavigationBarState extends State<NavigationBar> {
   String? _lastLoginPluginId;
   DateTime? _lastToastShownAt;
   (ToastType, String?, String, Duration)? _lastToastEvent;
-  late HideOnScrollSettings hideOnScrollSettings;
   Timer? _autoSyncTimer;
-  StreamSubscription<GlobalSettingState>? _globalSettingSubscription;
+  ProviderSubscription<GlobalSettingState>? _globalSettingSubscription;
   StreamSubscription<BreezeServerEvent>? _serverSyncSubscription;
   StreamSubscription<NoticeSync>? _noticeSyncSubscription;
   StreamSubscription<NeedLogin>? _needLoginSubscription;
@@ -96,22 +96,23 @@ class _NavigationBarState extends State<NavigationBar> {
         checkUpdate(context);
       }
       _autoSync();
-      manageCacheSize(context);
+      manageCacheSize(ref);
       await DownloadQueueManager.instance.resetStuckTasks();
       await DownloadQueueManager.instance.watchTasks(
         startupResumeDelay: const Duration(minutes: 1),
       );
       if (BreezePlatform.isAndroid) {
         await ForegroundTaskService.instance.syncOnAppStart();
+      } else if (BreezePlatform.isOhos) {
+        await OhosBackgroundTaskService.instance.syncOnAppStart();
+      } else if (BreezePlatform.isIOS) {
+        await IosBackgroundKeepAliveService.instance.syncOnAppStart();
       }
     });
-    final globalSetting = context.read<GlobalSettingCubit>().state;
+    final globalSetting = ref.read(globalSettingNotifierProvider);
     _selectedBaseIndex = _normalizeBaseIndex(
       globalSetting.welcomePageNum,
       globalSetting,
-    );
-    _controller = PersistentTabController(
-      initialIndex: _visibleIndexOf(_selectedBaseIndex, globalSetting),
     );
     ForegroundTaskService.instance.init();
 
@@ -130,20 +131,20 @@ class _NavigationBarState extends State<NavigationBar> {
     } else {
       _restartAutoSyncTimer();
     }
-    _globalSettingSubscription = context
-        .read<GlobalSettingCubit>()
-        .stream
-        .listen((state) {
-          if (AppClientModeStore.isServerMode) return;
-          final next = state.syncSetting.syncIntervalUnit.durationFor(
-            state.syncSetting.syncInterval,
-          );
-          if (next == _autoSyncInterval) {
-            return;
-          }
-          _autoSyncInterval = next;
-          _restartAutoSyncTimer();
-        });
+    _globalSettingSubscription = ref.listenManual(
+      globalSettingNotifierProvider,
+      (previous, state) {
+        if (AppClientModeStore.isServerMode) return;
+        final next = state.syncSetting.syncIntervalUnit.durationFor(
+          state.syncSetting.syncInterval,
+        );
+        if (next == _autoSyncInterval) {
+          return;
+        }
+        _autoSyncInterval = next;
+        _restartAutoSyncTimer();
+      },
+    );
 
     // 用来手动触发同步（C/S 模式下 `_autoSync` 自己会跳过，服务端排期器负责跑）。
     _noticeSyncSubscription = eventBus.on<NoticeSync>().listen((event) {
@@ -162,19 +163,18 @@ class _NavigationBarState extends State<NavigationBar> {
   @override
   void dispose() {
     ImageShareService.instance.detach();
-    _globalSettingSubscription?.cancel();
+    _globalSettingSubscription?.close();
     _autoSyncTimer?.cancel();
     _serverSyncSubscription?.cancel();
     _noticeSyncSubscription?.cancel();
     _needLoginSubscription?.cancel();
     _toastSubscription?.cancel();
-    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final globalSettingState = context.watch<GlobalSettingCubit>().state;
+    final globalSettingState = ref.watch(globalSettingNotifierProvider);
     // 开关仅在 Android 展示；同时限制实际行为，避免同步设置后影响其他平台。
     final backPressExitEnabled =
         BreezePlatform.isAndroid && globalSettingState.backPressExitEnabled;
@@ -185,15 +185,7 @@ class _NavigationBarState extends State<NavigationBar> {
       globalSettingState,
     );
     final visibleBaseIndexes = _visibleBaseIndexes(globalSettingState);
-    final visibleIndex = _visibleIndexOf(
-      _selectedBaseIndex,
-      globalSettingState,
-    );
-    if (_controller.index != visibleIndex) {
-      _controller.index = visibleIndex;
-    }
     final pageList = _buildPageList(globalSettingState);
-    final navBarItems = _navBarItems(globalSettingState);
     final navItems = _navItems(globalSettingState);
     return MemoryOverlayWidget(
       enabled: globalSettingState.enableMemoryDebug,
@@ -210,72 +202,22 @@ class _NavigationBarState extends State<NavigationBar> {
               visibleBaseIndexes: visibleBaseIndexes,
             );
           } else {
-            return _buildMobileLayout(
-              pageList: pageList,
-              navBarItems: navBarItems,
-              backPressExitEnabled: backPressExitEnabled,
-              visibleBaseIndexes: visibleBaseIndexes,
+            final visibleIndex = visibleBaseIndexes.indexOf(_selectedBaseIndex);
+            return MobileTabScaffold(
+              key: ValueKey(Object.hashAll(visibleBaseIndexes)),
+              pages: pageList,
+              items: navItems,
+              index: visibleIndex < 0 ? 0 : visibleIndex,
+              onChanged: (index) => setState(() {
+                _selectedBaseIndex = visibleBaseIndexes[index];
+              }),
+              exitOnBack: backPressExitEnabled,
+              useLegacyNavBar: globalSettingState.useLegacyNavigationBar,
             );
           }
         },
       ),
     );
-  }
-
-  Widget _buildMobileLayout({
-    required List<Widget> pageList,
-    required List<PersistentBottomNavBarItem> navBarItems,
-    required bool backPressExitEnabled,
-    required List<int> visibleBaseIndexes,
-  }) {
-    final c = context.calm;
-    return PersistentTabView(
-      context,
-      controller: _controller,
-      // 底栏高度已包含系统底部安全区，tab 页面不应再为它留一次空白。
-      screens: [
-        for (final page in pageList)
-          Builder(
-            builder: (context) => MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: page,
-            ),
-          ),
-      ],
-      items: navBarItems,
-      backgroundColor: c.surface,
-      // 由组件自身的 PopScope 接收返回事件。此前把 PopScope 包在组件外层，
-      // 容易被每个 tab 的内部 Navigator 先消费，导致开关看起来没有效果。
-      handleAndroidBackButtonPress: !backPressExitEnabled,
-      onWillPop: backPressExitEnabled ? _handleExitOnBack : null,
-      resizeToAvoidBottomInset: false,
-      hideNavigationBarWhenKeyboardAppears: false,
-      stateManagement: true,
-      navBarStyle: NavBarStyle.style3,
-      onItemSelected: (index) {
-        setState(() {
-          _selectedBaseIndex = visibleBaseIndexes[index];
-        });
-      },
-    );
-  }
-
-  Future<bool> _handleExitOnBack(BuildContext? _) async {
-    // 子页面仍由 PersistentTabView 的内部 Navigator 正常返回；只有当前 tab
-    // 已无子页面时才会调用这里。首页隐藏时第一个可见页即视为首页。
-    final globalSetting = context.read<GlobalSettingCubit>().state;
-    if (_visibleIndexOf(_selectedBaseIndex, globalSetting) != 0) {
-      setState(() {
-        _selectedBaseIndex = _visibleBaseIndexes(globalSetting).first;
-      });
-      _controller.jumpToTab(0);
-      return false;
-    }
-
-    await SystemNavigator.pop();
-    // 已由系统关闭 Activity，不再让组件继续 pop 根路由。
-    return false;
   }
 
   // 平板 / 桌面布局：CalmUI 轻盈侧边导航轨
@@ -297,10 +239,10 @@ class _NavigationBarState extends State<NavigationBar> {
             items: navItems,
             currentIndex: selectedIndex,
             fullHeight: true,
+            instant: eInkInstantRoutes,
             onChanged: (int index) {
               setState(() {
                 _selectedBaseIndex = visibleBaseIndexes[index];
-                _controller.index = index;
               });
             },
             footer: CalmIconButton(
@@ -328,21 +270,6 @@ class _NavigationBarState extends State<NavigationBar> {
         ],
       ),
     );
-  }
-
-  // 底部导航栏的配置项（按开关过滤，只保留可见 tab）
-  List<PersistentBottomNavBarItem> _navBarItems(GlobalSettingState state) {
-    final c = context.calm;
-    return [
-      for (final item in _navItems(state))
-        PersistentBottomNavBarItem(
-          icon: Icon(item.activeIcon ?? item.icon),
-          inactiveIcon: Icon(item.icon),
-          title: item.label,
-          activeColorPrimary: c.accent,
-          inactiveColorPrimary: c.text3,
-        ),
-    ];
   }
 
   /// 规范序号转可见位置；隐藏中的序号回退到最近的可见页。
@@ -447,8 +374,8 @@ class _NavigationBarState extends State<NavigationBar> {
     }
     _autoSyncRunning = true;
     try {
-      final globalSettingCubit = context.read<GlobalSettingCubit>();
-      final globalState = globalSettingCubit.state;
+      final globalSettingStore = GlobalSettingStore.instance;
+      final globalState = globalSettingStore.state;
 
       if (!force && globalState.syncSetting.autoSync == false) {
         return;
@@ -461,8 +388,11 @@ class _NavigationBarState extends State<NavigationBar> {
       try {
         await autoSync(
           globalState,
-          globalSettingCubit: globalSettingCubit,
-          comicFollowCubit: context.read<ComicFollowCubit>(),
+          globalSettingStore: globalSettingStore,
+          comicFollowNotifier: ref.read(comicFollowNotifierProvider.notifier),
+          searchSubscriptionNotifier: ref.read(
+            searchSubscriptionNotifierProvider.notifier,
+          ),
         );
         if (globalState.syncSetting.syncNotify) {
           showSuccessToast(
@@ -516,9 +446,8 @@ class _NavigationBarState extends State<NavigationBar> {
     if (!mounted) return;
     final succeeded = event.kind == BreezeServerEventKinds.syncSucceeded;
     final manual = event.syncManual;
-    final notify = context
-        .read<GlobalSettingCubit>()
-        .state
+    final notify = ref
+        .read(globalSettingNotifierProvider)
         .syncSetting
         .syncNotify;
     if (succeeded) {
@@ -547,24 +476,35 @@ class _NavigationBarState extends State<NavigationBar> {
   /// 服务端同步 / 恢复之后重新拉一次客户端缓存（追更、插件、全局设置）。
   Future<void> _refreshAfterServerSync() async {
     if (!mounted) return;
-    final comicFollowCubit = context.read<ComicFollowCubit>();
-    final pluginRegistryCubit = context.read<PluginRegistryCubit>();
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
+    final comicFollowNotifier = ref.read(comicFollowNotifierProvider.notifier);
+    final searchSubscriptionNotifier = ref.read(
+      searchSubscriptionNotifierProvider.notifier,
+    );
+    final pluginRegistryNotifier = ref.read(pluginRegistryProvider.notifier);
+    final globalSettingNotifier = ref.read(
+      globalSettingNotifierProvider.notifier,
+    );
     try {
-      await comicFollowCubit.loadFromDatabase();
+      await comicFollowNotifier.loadFromDatabase();
     } catch (e, stackTrace) {
       logger.w('刷新追更列表失败', error: e, stackTrace: stackTrace);
     }
     try {
-      await pluginRegistryCubit.refresh();
+      await searchSubscriptionNotifier.loadFromDatabase();
+    } catch (e, stackTrace) {
+      logger.w('刷新搜索订阅列表失败', error: e, stackTrace: stackTrace);
+    }
+    try {
+      await pluginRegistryNotifier.refresh();
     } catch (e, stackTrace) {
       logger.w('刷新插件注册表失败', error: e, stackTrace: stackTrace);
     }
     try {
-      await globalSettingCubit.initBox();
+      await globalSettingNotifier.initBox();
     } catch (e, stackTrace) {
       logger.w('刷新全局设置失败', error: e, stackTrace: stackTrace);
     }
+    eventBus.fire(const NoticeComicDataChanged());
   }
 
   void _goToLoginPage(String from, {String? message}) {
@@ -725,9 +665,22 @@ class _NavigationBarState extends State<NavigationBar> {
         if (!context.mounted) {
           return;
         }
-        await context.read<ComicFollowCubit>().checkUpdates();
+        await ref.read(comicFollowNotifierProvider.notifier).checkUpdates();
       } catch (e, stackTrace) {
         logger.e('启动后追更检测失败', error: e, stackTrace: stackTrace);
+      }
+      try {
+        if (!context.mounted) {
+          return;
+        }
+        if (!ref.read(globalSettingNotifierProvider).showSearchSubscription) {
+          return;
+        }
+        await ref
+            .read(searchSubscriptionNotifierProvider.notifier)
+            .checkUpdates();
+      } catch (e, stackTrace) {
+        logger.e('启动后搜索订阅检测失败', error: e, stackTrace: stackTrace);
       }
     });
   }

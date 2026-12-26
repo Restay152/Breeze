@@ -3,6 +3,7 @@ import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/network/server/server_endpoint.dart';
 
+import '../support/global_setting_test_helper.dart';
 import '../test_helper.dart';
 
 void main() {
@@ -59,24 +60,24 @@ void main() {
     });
   });
 
-  group('GlobalSettingCubit 更新方法', () {
+  group('GlobalSettingStore 更新方法', () {
     setUpAll(TestDatabaseHelper.setUpTestDatabase);
     tearDownAll(TestDatabaseHelper.tearDownTestDatabase);
 
     test('updateServerUrl 规范化后持久化', () async {
-      final cubit = GlobalSettingCubit();
-      await cubit.initBox();
+      final store = resetGlobalSettingForTest();
+      await store.initBox();
 
-      cubit.updateServerUrl(' 192.168.1.10:8080/ ');
-      expect(cubit.state.serverUrl, 'http://192.168.1.10:8080');
-      expect(cubit.state.settingUpdatedAt['serverUrl'], greaterThan(0));
+      store.updateServerUrl(' 192.168.1.10:8080/ ');
+      expect(store.state.serverUrl, 'http://192.168.1.10:8080');
+      expect(store.state.settingUpdatedAt['serverUrl'], greaterThan(0));
 
-      cubit.updateServerUrl('https://breeze.local:9000/');
-      expect(cubit.state.serverUrl, 'https://breeze.local:9000');
+      store.updateServerUrl('https://breeze.local:9000/');
+      expect(store.state.serverUrl, 'https://breeze.local:9000');
 
       // 无效输入等同于未配置。
-      cubit.updateServerUrl('   ');
-      expect(cubit.state.serverUrl, isEmpty);
+      store.updateServerUrl('   ');
+      expect(store.state.serverUrl, isEmpty);
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
       final persisted = await database.userSettings.get();
@@ -85,21 +86,21 @@ void main() {
     });
 
     test('updateDownloadTargetMode 切换并记录修改时间', () async {
-      final cubit = GlobalSettingCubit();
-      await cubit.initBox();
-      cubit.updateServerUrl('http://127.0.0.1:8080');
+      final store = resetGlobalSettingForTest();
+      await store.initBox();
+      store.updateServerUrl('http://127.0.0.1:8080');
 
-      expect(cubit.state.downloadTargetMode, DownloadTargetMode.local);
-      cubit.updateDownloadTargetMode(DownloadTargetMode.server);
+      expect(store.state.downloadTargetMode, DownloadTargetMode.local);
+      store.updateDownloadTargetMode(DownloadTargetMode.server);
 
-      expect(cubit.state.downloadTargetMode, DownloadTargetMode.server);
-      expect(cubit.state.useServerDownload, isTrue);
+      expect(store.state.downloadTargetMode, DownloadTargetMode.server);
+      expect(store.state.useServerDownload, isTrue);
       expect(
-        cubit.state.settingUpdatedAt['downloadTargetMode'],
+        store.state.settingUpdatedAt['downloadTargetMode'],
         greaterThan(0),
       );
       // 其它无关项的修改时间不应被顺带改写。
-      expect(cubit.state.settingUpdatedAt['themeMode'], 0);
+      expect(store.state.settingUpdatedAt['themeMode'], 0);
 
       await Future<void>.delayed(const Duration(milliseconds: 100));
       final persisted = await database.userSettings.get();

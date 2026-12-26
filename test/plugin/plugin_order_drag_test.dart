@@ -1,7 +1,6 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/page/discover/view/plugin_order_dialog.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 
@@ -9,8 +8,7 @@ void main() {
   testWidgets('拖动插件保留圆角行，放下后顺序更新', (tester) async {
     final date = DateTime.utc(2026);
     await tester.pumpWidget(
-      BlocProvider(
-        create: (_) => PluginRegistryCubit(),
+      ProviderScope(
         child: MaterialApp(
           home: Scaffold(
             body: PluginOrderDialog(

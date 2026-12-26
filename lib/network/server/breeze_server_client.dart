@@ -1,5 +1,8 @@
 /// `breeze-server` 的 HTTP 客户端。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 只依赖 `package:http`，不引入 `dart:io`，因此 Phase 4 的 Web（WASM）
 /// 客户端可以直接复用同一个实现。
 library;

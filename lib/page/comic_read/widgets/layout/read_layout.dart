@@ -27,6 +27,9 @@ const double kReaderPanFriction = 0.00001;
 /// 缩放锁定阈值：超过此比例认为处于放大状态，需要锁定滚动。
 const double kScaleLockThreshold = 1.01;
 
+/// 放大高清解码阈值：超过此比例才触发当前活跃页切换为原图分辨率，避免轻微误触触发重解码。
+const double kZoomDecodeThreshold = 1.15;
+
 bool isColumnReadMode(int readMode) => readMode == kReadModeColumn;
 
 bool isReverseRowReadMode(int readMode) => readMode == kReadModeRowRtl;

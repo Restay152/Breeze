@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/widgets/comic_cover_transition.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_grid.dart';
 import 'package:zephyr/widgets/comic_simplify_entry/comic_simplify_entry_info.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -30,6 +31,7 @@ class PluginComicGridSliver extends StatelessWidget {
     this.collectionTargetId,
     this.collectionTargetName,
     this.detailed = false,
+    this.bottomPadding = 0,
   });
 
   final List<ComicSimplifyEntryInfo> entries;
@@ -59,10 +61,11 @@ class PluginComicGridSliver extends StatelessWidget {
   final String? collectionTargetId;
   final String? collectionTargetName;
   final bool detailed;
+  final double bottomPadding;
 
   @override
   Widget build(BuildContext context) {
-    return CustomScrollView(
+    final view = CustomScrollView(
       controller: controller,
       physics: physics,
       shrinkWrap: shrinkWrap,
@@ -117,7 +120,12 @@ class PluginComicGridSliver extends StatelessWidget {
               ),
             ),
           ),
+        if (bottomPadding > 0)
+          SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
       ],
+    );
+    return ComicCoverSurface(
+      child: controller == null ? view.withWindowsWheel() : view,
     );
   }
 }

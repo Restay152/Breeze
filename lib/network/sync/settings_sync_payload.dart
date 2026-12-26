@@ -30,6 +30,7 @@ const Set<String> localOnlySettingPaths = <String>{
   'logAddress',
   'forceEnableImpeller',
   'androidKeepAliveEnabled',
+  'iosBackgroundKeepAliveEnabled',
   'compatibleVersion',
   'themeInitState',
   'needCleanCache',

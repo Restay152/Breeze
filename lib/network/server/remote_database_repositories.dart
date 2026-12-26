@@ -1,5 +1,8 @@
 /// [RemoteDatabase] 的领域仓库实现：把仓库接口翻译成 `breeze-server` 的 HTTP 调用。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 约定：
 /// - 模型的 `toJson()` 就是数据库列形状（`versionVectorJson` / `overridesJson` /
 ///   `externJson` 等都在 `lib/object_box/model.dart` 里用 `@JsonKey(name:)` 对齐），
@@ -18,6 +21,7 @@ import 'package:zephyr/database/repositories/legacy_comic_repository.dart';
 import 'package:zephyr/database/repositories/plugin_repository.dart';
 import 'package:zephyr/database/repositories/reader_repository.dart';
 import 'package:zephyr/database/repositories/search_bookmark_repository.dart';
+import 'package:zephyr/database/repositories/search_subscription_repository.dart';
 import 'package:zephyr/database/repositories/unified_comic_repository.dart';
 import 'package:zephyr/database/repositories/user_setting_repository.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
@@ -912,11 +916,7 @@ class RemoteFolderRepository implements ComicFolderRepository {
       for (final row in await _collection.list())
         if (row.typeData == typeData && row.deletedAt == null) row,
     ];
-    return _sortedByCreatedAt<ComicFolder>(
-      rows,
-      createdAt: (value) => value.createdAt,
-      ascending: ascending,
-    );
+    return _sortedActiveFolders(rows, ascending: ascending);
   }
 
   @override
@@ -934,11 +934,29 @@ class RemoteFolderRepository implements ComicFolderRepository {
                 : row.parentSyncId == parentSyncId))
           row,
     ];
-    return _sortedByCreatedAt<ComicFolder>(
-      rows,
-      createdAt: (value) => value.createdAt,
-      ascending: ascending,
-    );
+    return _sortedActiveFolders(rows, ascending: ascending);
+  }
+
+  static List<ComicFolder> _sortedActiveFolders(
+    List<ComicFolder> rows, {
+    required bool ascending,
+  }) {
+    final sorted = List<ComicFolder>.from(rows);
+    sorted.sort((a, b) {
+      final aOrder = a.sortOrder;
+      final bOrder = b.sortOrder;
+      if (aOrder != null && bOrder != null && aOrder != bOrder) {
+        return aOrder.compareTo(bOrder);
+      }
+      if (aOrder != null && bOrder == null) return -1;
+      if (aOrder == null && bOrder != null) return 1;
+      final created = ascending
+          ? a.createdAt.compareTo(b.createdAt)
+          : b.createdAt.compareTo(a.createdAt);
+      if (created != 0) return created;
+      return ascending ? a.id.compareTo(b.id) : b.id.compareTo(a.id);
+    });
+    return sorted;
   }
 
   @override
@@ -1260,6 +1278,9 @@ class RemoteFollowRepository implements ComicFollowRepository {
   }
 
   @override
+  Future<List<ComicFollow>> listActiveInWorker() => listActive();
+
+  @override
   Future<int> count() async => (await getAll()).length;
 
   @override
@@ -1416,6 +1437,63 @@ class RemoteSearchBookmarkRepository implements SearchBookmarkRepository {
   Future<int> removeAll() => _collection.removeAll();
 }
 
+// ---------------------------------------------------------------- 搜索订阅
+
+class RemoteSearchSubscriptionRepository
+    implements SearchSubscriptionRepository {
+  RemoteSearchSubscriptionRepository(this.db) : _collection = _build(db);
+
+  static _Collection<SearchSubscription> _build(RemoteDatabase db) =>
+      _Collection<SearchSubscription>(
+        db,
+        route: ServerCollections.searchSubscriptions,
+        table: SearchSubscriptionRepository.table,
+        fromJson: SearchSubscription.fromJson,
+        toJson: (value) => value.toJson(),
+        keyOf: (value) => value.uniqueKey,
+      );
+
+  final RemoteDatabase db;
+  final _Collection<SearchSubscription> _collection;
+
+  @override
+  Future<SearchSubscription?> getById(int id) => _collection.getById(id);
+
+  @override
+  Future<SearchSubscription?> getByKey(String uniqueKey) =>
+      _collection.getByKey(uniqueKey);
+
+  @override
+  Future<List<SearchSubscription>> getAll() =>
+      _collection.list(includeDeleted: true);
+
+  @override
+  Future<List<SearchSubscription>> listActive() async {
+    final rows = await _collection.list();
+    // 服务端按 id 返回；这里补齐与 SQLite 侧一致的排序（有更新的在前）。
+    return <SearchSubscription>[
+      for (final row in rows)
+        if (!row.deleted) row,
+    ]..sort((a, b) {
+      if (a.hasUpdate != b.hasUpdate) return a.hasUpdate ? -1 : 1;
+      return b.updateTime.compareTo(a.updateTime);
+    });
+  }
+
+  @override
+  Future<int> count() async => (await getAll()).length;
+
+  @override
+  Future<int> put(SearchSubscription value) => _collection.put(value);
+
+  @override
+  Future<List<int>> putMany(List<SearchSubscription> values) =>
+      _collection.putMany(values);
+
+  @override
+  Future<int> removeAll() => _collection.removeAll();
+}
+
 // ---------------------------------------------------------------- 下载任务
 
 /// Web 端没有本地下载队列：任务由服务端 worker 串行执行，
@@ -1547,6 +1625,21 @@ class RemoteDownloadTaskRepository implements DownloadTaskRepository {
       yield <DownloadTask>[
         for (final task in tasks)
           if (!task.isCompleted) task,
+      ];
+    }
+  }
+
+  @override
+  Stream<List<DownloadTask>> watchIncompleteByComicId(String comicId) async* {
+    final trimmed = comicId.trim();
+    yield <DownloadTask>[
+      for (final task in _incomplete)
+        if (task.comicId.trim() == trimmed) task,
+    ];
+    await for (final tasks in _changes.stream) {
+      yield <DownloadTask>[
+        for (final task in tasks)
+          if (!task.isCompleted && task.comicId.trim() == trimmed) task,
       ];
     }
   }

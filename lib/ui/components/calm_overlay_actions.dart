@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/ui/components/calm_button.dart';
+import 'package:zephyr/ui/components/calm_scroll.dart';
 import 'package:zephyr/ui/theme/calm_theme.dart';
 
 /// 上下文弹出菜单项（支持图标、快捷键、分割线与危险态）。
@@ -15,6 +16,7 @@ class CalmPopupMenuEntry<T> {
     required String this.label,
     this.icon,
     this.shortcut,
+    this.onDrag,
     this.danger = false,
   }) : isDivider = false;
 
@@ -23,6 +25,7 @@ class CalmPopupMenuEntry<T> {
       label = null,
       icon = null,
       shortcut = null,
+      onDrag = null,
       danger = false,
       isDivider = true;
 
@@ -32,6 +35,9 @@ class CalmPopupMenuEntry<T> {
   final String? shortcut;
   final bool danger;
   final bool isDivider;
+
+  /// 拖动菜单项时传递全局坐标，结束或取消时传 null。
+  final ValueChanged<Offset?>? onDrag;
 }
 
 double _estimateMenuHeight<T>(
@@ -157,6 +163,9 @@ _computeMenuGeometry({
   );
 }
 
+// 每个根 Overlay 同时只保留一个长按 / 右键菜单。
+final _dismissContextMenu = Expando<VoidCallback>();
+
 /// 在任意全局坐标处弹出轻盈右键/上下文菜单（自动避让屏幕边缘，桌面端右键书架/文件夹/章节必备）。
 Future<T?> showCalmContextMenu<T>(
   BuildContext context, {
@@ -193,6 +202,16 @@ Future<T?> showCalmContextMenu<T>(
     }
   }
 
+  var removed = false;
+  void remove() {
+    if (removed) return;
+    removed = true;
+    _dismissContextMenu[overlay] = null;
+    overlayEntry.remove();
+    overlayEntry.dispose();
+    finish();
+  }
+
   overlayEntry = OverlayEntry(
     builder: (_) => _CalmMenuPopupOverlay<T>(
       left: geo.left,
@@ -207,15 +226,12 @@ Future<T?> showCalmContextMenu<T>(
       metrics: m,
       entries: entries,
       onSelected: (value) => finish(value),
-      onDismissed: () {
-        finish();
-        if (overlayEntry.mounted) {
-          overlayEntry.remove();
-        }
-      },
+      onDismissed: remove,
     ),
   );
 
+  _dismissContextMenu[overlay]?.call();
+  _dismissContextMenu[overlay] = remove;
   overlay.insert(overlayEntry);
   return completer.future;
 }
@@ -226,17 +242,76 @@ class CalmPopupMenuButton<T> extends StatefulWidget {
     super.key,
     required this.entries,
     required this.onSelected,
-    required this.child,
+    this.child,
+    this.icon,
     this.menuWidth,
-  });
+  }) : assert((child == null) != (icon == null));
 
   final List<CalmPopupMenuEntry<T>> entries;
   final ValueChanged<T> onSelected;
-  final Widget child;
+  final Widget? child;
+  final IconData? icon;
   final double? menuWidth;
 
   @override
   State<CalmPopupMenuButton<T>> createState() => _CalmPopupMenuButtonState<T>();
+}
+
+/// 列表筛选行里显示当前排序的胶囊按钮。
+class CalmSortMenu<T> extends StatelessWidget {
+  const CalmSortMenu({
+    super.key,
+    required this.label,
+    required this.entries,
+    required this.onSelected,
+  });
+  final String label;
+  final List<CalmPopupMenuEntry<T>> entries;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    return CalmPopupMenuButton<T>(
+      entries: entries,
+      onSelected: onSelected,
+      child: Container(
+        constraints: BoxConstraints(
+          minHeight: m.isMobile ? m.pillTabHeight : 28,
+        ),
+        padding: EdgeInsets.symmetric(horizontal: m.isMobile ? 12 : 10),
+        decoration: BoxDecoration(
+          color: c.surface2,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.sort_rounded,
+              size: m.isMobile ? 18 : 13,
+              color: c.text3,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              textHeightBehavior: kCalmTextHeightBehavior,
+              strutStyle: calmStrut(m.caption),
+              style: TextStyle(
+                fontSize: m.caption,
+                fontWeight: FontWeight.w500,
+                color: c.text2,
+                height: 1.2,
+                leadingDistribution: TextLeadingDistribution.even,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _CalmPopupMenuButtonState<T> extends State<CalmPopupMenuButton<T>> {
@@ -328,12 +403,14 @@ class _CalmPopupMenuButtonState<T> extends State<CalmPopupMenuButton<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final icon = widget.icon;
+    if (icon != null) return CalmIconButton(icon: icon, onPressed: _toggle);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _toggle,
-        child: widget.child,
+        child: CalmPressFeedback(child: widget.child!),
       ),
     );
   }
@@ -370,46 +447,78 @@ class _CalmMenuPopupOverlay<T> extends StatefulWidget {
       _CalmMenuPopupOverlayState<T>();
 }
 
-class _CalmMenuPopupOverlayState<T> extends State<_CalmMenuPopupOverlay<T>>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 160),
-    reverseDuration: const Duration(milliseconds: 110),
-  );
-  late final Animation<double> _opacity = CurvedAnimation(
-    parent: _controller,
+/// Both anchored menus use the same timing, measured from their trigger corner.
+class _MenuMotion {
+  _MenuMotion(TickerProvider vsync, {bool initiallyOpen = false})
+    : controller = AnimationController(
+        vsync: vsync,
+        value: initiallyOpen ? 1 : 0,
+        duration: const Duration(milliseconds: 160),
+        reverseDuration: const Duration(milliseconds: 110),
+      );
+
+  final AnimationController controller;
+  late final _progress = CurvedAnimation(
+    parent: controller,
     curve: Curves.easeOutCubic,
     reverseCurve: Curves.easeIn,
   );
-  late final Animation<double> _scale = Tween<double>(begin: 0.94, end: 1.0)
-      .animate(
-        CurvedAnimation(
-          parent: _controller,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeIn,
+  late final _scale = _progress.drive(Tween<double>(begin: 0.94, end: 1));
+
+  Widget transition({required Alignment alignment, required Widget child}) =>
+      FadeTransition(
+        opacity: _progress,
+        child: ScaleTransition(
+          scale: _scale,
+          alignment: alignment,
+          child: child,
         ),
       );
+
+  void dispose() {
+    _progress.dispose();
+    controller.dispose();
+  }
+}
+
+class _CalmMenuPopupOverlayState<T> extends State<_CalmMenuPopupOverlay<T>>
+    with SingleTickerProviderStateMixin {
+  late final _motion = _MenuMotion(this);
 
   bool _closing = false;
 
   @override
   void initState() {
     super.initState();
-    _controller.forward();
+    _motion.controller.forward();
   }
 
   Future<void> dismiss() async {
     if (_closing) return;
     _closing = true;
     try {
-      await _controller.reverse();
+      await _motion.controller.reverse();
     } catch (_) {
       // 已被 dispose 时忽略。
     }
     if (mounted) {
       widget.onDismissed();
     }
+  }
+
+  bool _dragging = false;
+
+  // 菜单退场后继续持有本次手势，直到松手再移除 OverlayEntry。
+  void _drag(ValueChanged<Offset?> update, Offset? position) {
+    if (position == null) {
+      if (!_dragging) return;
+      _dragging = false;
+      unawaited(dismiss());
+    } else if (!_dragging) {
+      _dragging = true;
+      _motion.controller.reverse();
+    }
+    update(position);
   }
 
   void _handleSelect(T value) {
@@ -420,7 +529,7 @@ class _CalmMenuPopupOverlayState<T> extends State<_CalmMenuPopupOverlay<T>>
 
   @override
   void dispose() {
-    _controller.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
@@ -443,49 +552,49 @@ class _CalmMenuPopupOverlayState<T> extends State<_CalmMenuPopupOverlay<T>>
             Positioned(
               left: widget.left,
               top: widget.top,
-              child: FadeTransition(
-                opacity: _opacity,
-                child: ScaleTransition(
-                  scale: _scale,
-                  alignment: widget.scaleAlignment,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: Container(
-                      width: widget.width,
-                      constraints: BoxConstraints(maxHeight: widget.maxHeight),
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: c.surface,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: c.border),
-                        boxShadow: c.shadowMd,
-                      ),
-                      child: SingleChildScrollView(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final entry in widget.entries)
-                              if (entry.isDivider)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 4,
-                                  ),
-                                  child: Divider(height: 1, color: c.border),
-                                )
-                              else
-                                _MenuActionRow(
-                                  label: entry.label!,
-                                  icon: entry.icon,
-                                  shortcut: entry.shortcut,
-                                  danger: entry.danger,
-                                  calm: c,
-                                  metrics: widget.metrics,
-                                  onTap: () => _handleSelect(entry.value as T),
-                                ),
-                          ],
-                        ),
-                      ),
+              child: _motion.transition(
+                alignment: widget.scaleAlignment,
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    width: widget.width,
+                    constraints: BoxConstraints(maxHeight: widget.maxHeight),
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: c.border),
+                      boxShadow: c.shadowMd,
                     ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final entry in widget.entries)
+                            if (entry.isDivider)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
+                                child: Divider(height: 1, color: c.border),
+                              )
+                            else
+                              _MenuActionRow(
+                                onDrag: entry.onDrag == null
+                                    ? null
+                                    : (position) =>
+                                          _drag(entry.onDrag!, position),
+                                label: entry.label!,
+                                icon: entry.icon,
+                                shortcut: entry.shortcut,
+                                danger: entry.danger,
+                                calm: c,
+                                metrics: widget.metrics,
+                                onTap: () => _handleSelect(entry.value as T),
+                              ),
+                        ],
+                      ),
+                    ).withWindowsWheel(),
                   ),
                 ),
               ),
@@ -499,6 +608,7 @@ class _CalmMenuPopupOverlayState<T> extends State<_CalmMenuPopupOverlay<T>>
 
 class _MenuActionRow extends StatefulWidget {
   const _MenuActionRow({
+    this.onDrag,
     required this.label,
     required this.danger,
     required this.calm,
@@ -515,6 +625,7 @@ class _MenuActionRow extends StatefulWidget {
   final CalmColors calm;
   final CalmMetrics metrics;
   final VoidCallback onTap;
+  final ValueChanged<Offset?>? onDrag;
 
   @override
   State<_MenuActionRow> createState() => _MenuActionRowState();
@@ -542,6 +653,14 @@ class _MenuActionRowState extends State<_MenuActionRow> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
+        onPanStart: widget.onDrag == null
+            ? null
+            : (d) => widget.onDrag!(d.globalPosition),
+        onPanUpdate: widget.onDrag == null
+            ? null
+            : (d) => widget.onDrag!(d.globalPosition),
+        onPanEnd: widget.onDrag == null ? null : (_) => widget.onDrag!(null),
+        onPanCancel: widget.onDrag == null ? null : () => widget.onDrag!(null),
         child: Container(
           constraints: BoxConstraints(minHeight: m.menuRowHeight),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -593,6 +712,53 @@ class _MenuActionRowState extends State<_MenuActionRow> {
   }
 }
 
+/// 放在 Stack 中，始终保留操作栏以便播放进入和退出动画。
+class CalmBatchActionOverlay extends StatelessWidget {
+  const CalmBatchActionOverlay({
+    super.key,
+    required this.visible,
+    required this.child,
+    this.maxWidth = 620,
+    this.bottomInset,
+  });
+  final bool visible;
+  final Widget child;
+  final double maxWidth;
+
+  /// 系统手势区之外的额外底部遮挡高度（如移动端悬浮底栏）。
+  /// 为空时只避开 [MediaQuery.padding] 的底部安全区。
+  final double? bottomInset;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    bottom:
+        8 + math.max(MediaQuery.paddingOf(context).bottom, bottomInset ?? 0),
+    left: 8,
+    right: 8,
+    child: IgnorePointer(
+      ignoring: !visible,
+      child: ExcludeFocus(
+        excluding: !visible,
+        child: AnimatedSlide(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          offset: visible ? Offset.zero : const Offset(0, 1),
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 160),
+            opacity: visible ? 1 : 0,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// 多选态底部悬浮批量操作胶囊栏。
 ///
 /// 布局契约：**永远单行**。左侧选中计数、右侧关闭按钮固定可见，
@@ -607,9 +773,15 @@ class CalmBatchActionBar extends StatefulWidget {
     required this.actions,
     this.onClose,
     this.selectedLabel,
+    this.closeTooltip,
+    this.selectAllLabel,
+    this.onSelectAll,
   });
 
   final int selectedCount;
+  final String? closeTooltip;
+  final String? selectAllLabel;
+  final VoidCallback? onSelectAll;
   final List<Widget> actions;
   final VoidCallback? onClose;
 
@@ -624,7 +796,7 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
   /// 边缘渐隐宽度：够看出「还有内容」，又不至于吃掉按钮。
   static const double _edgeFadeExtent = 16;
 
-  final ScrollController _controller = ScrollController();
+  final ScrollController _controller = CalmScrollController();
   bool _canScrollBack = false;
   bool _canScrollForward = false;
 
@@ -686,7 +858,8 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
       position.maxScrollExtent,
     );
     if (next == position.pixels) return;
-    _controller.jumpTo(next.toDouble());
+    CalmScrollController.recordWheelEvent(event);
+    position.pointerScroll(delta);
     _syncScrollAffordances();
   }
 
@@ -716,6 +889,15 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (widget.selectAllLabel != null) ...[
+                CalmButton(
+                  label: widget.selectAllLabel!,
+                  variant: CalmButtonVariant.ghost,
+                  size: CalmButtonSize.xs,
+                  onPressed: widget.onSelectAll,
+                ),
+                const SizedBox(width: 6),
+              ],
               for (var i = 0; i < widget.actions.length; i++) ...[
                 if (i > 0) const SizedBox(width: 6),
                 widget.actions[i],
@@ -810,6 +992,7 @@ class _CalmBatchActionBarState extends State<CalmBatchActionBar> {
                     icon: Icons.close_rounded,
                     size: m.isPhone ? 30 : 26,
                     iconSize: m.isPhone ? 16 : 14,
+                    tooltip: widget.closeTooltip,
                     onPressed: widget.onClose,
                   ),
                 ],
@@ -843,13 +1026,28 @@ class CalmSpeedDial extends StatefulWidget {
   State<CalmSpeedDial> createState() => _CalmSpeedDialState();
 }
 
-class _CalmSpeedDialState extends State<CalmSpeedDial> {
+class _CalmSpeedDialState extends State<CalmSpeedDial>
+    with SingleTickerProviderStateMixin {
   late bool _open = widget.initiallyOpen;
 
-  void _close() {
-    if (_open && mounted) {
-      setState(() => _open = false);
+  late final _motion = _MenuMotion(this, initiallyOpen: _open);
+
+  void _setOpen(bool open) {
+    if (open == _open) return;
+    setState(() => _open = open);
+    if (open) {
+      _motion.controller.forward();
+    } else {
+      _motion.controller.reverse();
     }
+  }
+
+  void _close() => _setOpen(false);
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
   }
 
   @override
@@ -885,21 +1083,20 @@ class _CalmSpeedDialState extends State<CalmSpeedDial> {
                 ? CrossAxisAlignment.start
                 : CrossAxisAlignment.end,
             children: [
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.94, end: 1.0).animate(anim),
-                    alignment: widget.alignLeft
-                        ? Alignment.bottomLeft
-                        : Alignment.bottomRight,
-                    child: child,
-                  ),
-                ),
-                child: _open
-                    ? Container(
-                        key: const ValueKey('deck'),
+              AnimatedBuilder(
+                animation: _motion.controller,
+                builder: (_, child) => _motion.controller.isDismissed
+                    ? const SizedBox.shrink()
+                    : child!,
+                child: IgnorePointer(
+                  ignoring: !_open,
+                  child: ExcludeFocus(
+                    excluding: !_open,
+                    child: _motion.transition(
+                      alignment: widget.alignLeft
+                          ? Alignment.bottomLeft
+                          : Alignment.bottomRight,
+                      child: Container(
                         width: deckWidth,
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(6),
@@ -920,21 +1117,24 @@ class _CalmSpeedDialState extends State<CalmSpeedDial> {
                                 calm: c,
                                 metrics: m,
                                 onTap: () {
-                                  setState(() => _open = false);
+                                  _close();
                                   a.onTap();
                                 },
                               ),
                           ],
                         ),
-                      )
-                    : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
               ),
               CalmButton(
                 label: _open ? '收起' : widget.label,
+                pressedScale: CalmPressFeedback.standardScale,
                 icon: _open ? Icons.close_rounded : Icons.add_rounded,
                 variant: CalmButtonVariant.primary,
                 size: CalmButtonSize.md,
-                onPressed: () => setState(() => _open = !_open),
+                onPressed: () => _setOpen(!_open),
               ),
             ],
           ),

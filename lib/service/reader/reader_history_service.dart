@@ -43,8 +43,15 @@ class ReaderHistoryService {
   DateTime? _lastUpdateTime;
   bool _isInserting = false;
   bool _isLoading = true;
+  int _sessionEpoch = 0;
   HistorySnapshot Function()? _snapshotProvider;
+  HistorySnapshot? _pendingForceSnapshot;
   String? _markedChapterId;
+  String? _lastSavedChapterId;
+  int? _lastSavedChapterOrder;
+  int? _lastSavedPageIndex;
+  DateTime? _lastPersistedAt;
+  String _lastStatusText = '';
 
   ComicImage _cachedCover = const ComicImage(id: '', url: '', name: '');
   Creator _cachedCreator = const Creator(
@@ -66,35 +73,59 @@ class ReaderHistoryService {
     required String comicId,
     required dynamic comicInfo,
   }) async {
+    final epoch = ++_sessionEpoch;
+    _isLoading = true;
+    _isInserting = false;
+    _pendingForceSnapshot = null;
     _source = source;
     _comicId = comicId;
-    _comicInfo = await _resolveComicInfo(
+    _comicInfo = null;
+    _markedChapterId = null;
+    _lastSavedChapterId = null;
+    _lastSavedChapterOrder = null;
+    _lastSavedPageIndex = null;
+    _lastPersistedAt = null;
+    _lastStatusText = '';
+
+    final resolvedInfo = await _resolveComicInfo(
       source: source,
       comicId: comicId,
       comicInfo: comicInfo,
     );
-    _isLoading = true;
-    _markedChapterId = null;
+    if (epoch != _sessionEpoch) return;
+    _comicInfo = resolvedInfo;
 
-    _history = await database.histories.getByKey('$source:$comicId');
+    final loadedHistory = await database.histories.getByKey('$source:$comicId');
+    if (epoch != _sessionEpoch) return;
+    _history = loadedHistory;
 
-    final info = _comicInfo;
-    if (info != null) {
-      _cachedCover = info.cover;
-      _cachedCreator = info.creator;
-      _cachedTitleMeta = info.titleMeta;
-      _cachedMetadata = info.metadata;
-    }
-    await _refreshDownloadOverrides();
+    _cachedCover = resolvedInfo.cover;
+    _cachedCreator = resolvedInfo.creator;
+    _cachedTitleMeta = resolvedInfo.titleMeta;
+    _cachedMetadata = resolvedInfo.metadata;
+    await _refreshDownloadOverrides(
+      source: source,
+      comicId: comicId,
+      epoch: epoch,
+    );
+    if (epoch != _sessionEpoch) return;
     _lastOverrideRefresh = DateTime.now();
   }
 
-  Future<void> _refreshDownloadOverrides() async {
-    final source = _source;
-    final comicId = _comicId;
-    if (source == null || comicId == null) return;
+  Future<void> _refreshDownloadOverrides({
+    String? source,
+    String? comicId,
+    int? epoch,
+  }) async {
+    final resolvedSource = source ?? _source;
+    final resolvedComicId = comicId ?? _comicId;
+    final targetEpoch = epoch ?? _sessionEpoch;
+    if (resolvedSource == null || resolvedComicId == null) return;
     // 只取覆盖字段相关的轻量列：不把 chapters/detailJson 拉进 UI isolate。
-    final rows = await database.downloads.getShelfByKeys(['$source:$comicId']);
+    final rows = await database.downloads.getShelfByKeys([
+      '$resolvedSource:$resolvedComicId',
+    ]);
+    if (targetEpoch != _sessionEpoch) return;
     final download = rows.isEmpty ? null : rows.first;
     final active = download != null && !download.deleted;
     final titleOverride = active ? (download.titleOverride?.trim() ?? '') : '';
@@ -121,19 +152,28 @@ class ReaderHistoryService {
   /// 章节切换时由周期保存顺带记录；同一章只写一次。
   Future<void> _markChapterRead(
     NormalComicEpInfo epInfo,
-    int chapterOrder,
-  ) async {
-    final source = _source;
-    final comicId = _comicId;
+    int chapterOrder, {
+    String? source,
+    String? comicId,
+    int? epoch,
+  }) async {
+    final resolvedSource = source ?? _source;
+    final resolvedComicId = comicId ?? _comicId;
+    final targetEpoch = epoch ?? _sessionEpoch;
     final chapterId = epInfo.epId.trim();
-    if (source == null || comicId == null || chapterId.isEmpty) return;
+    if (resolvedSource == null ||
+        resolvedComicId == null ||
+        chapterId.isEmpty) {
+      return;
+    }
+    if (targetEpoch != _sessionEpoch) return;
     if (_markedChapterId == chapterId) return;
 
     _markedChapterId = chapterId;
     try {
       await ComicReadChapterRepository.instance.markRead(
-        source: source,
-        comicId: comicId,
+        source: resolvedSource,
+        comicId: resolvedComicId,
         chapterId: chapterId,
         chapterTitle: epInfo.epName,
         chapterOrder: chapterOrder,
@@ -155,41 +195,90 @@ class ReaderHistoryService {
     });
   }
 
-  /// 立即停止周期性保存。
-  void stop() => _timer?.cancel();
+  /// 立即停止周期性保存；若有尚未落盘的位置变化，补做一次最终保存。
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+    if (_isLoading || _comicInfo == null) return;
+    final snapshot = _snapshotProvider?.call();
+    if (snapshot == null) return;
+    if (_isInserting) {
+      _pendingForceSnapshot = snapshot;
+      return;
+    }
+    unawaited(_writeHistory(force: true, overrideSnapshot: snapshot));
+  }
 
-  Future<void> _writeHistory() async {
+  Future<void> _writeHistory({
+    bool force = false,
+    HistorySnapshot? overrideSnapshot,
+  }) async {
     if (_isLoading || _comicInfo == null) return;
     if (_isInserting) return;
-    if (_lastUpdateTime != null &&
+    if (!force &&
+        _lastUpdateTime != null &&
         DateTime.now().difference(_lastUpdateTime!).inMilliseconds < 100) {
       return;
     }
 
-    final snapshot = _snapshotProvider?.call();
+    final snapshot = overrideSnapshot ?? _snapshotProvider?.call();
     if (snapshot == null) return;
 
-    await _markChapterRead(snapshot.epInfo, snapshot.chapterOrder);
-
-    final currentTime = DateTime.now().toLocal().toString().substring(0, 19);
-    _statusController.add(
-      '${snapshot.chapterOrder > 0 ? '${snapshot.chapterOrder}-' : ''}'
-      '${snapshot.epInfo.epName} / ${snapshot.pageIndex - 1} / $currentTime',
-    );
+    final epoch = _sessionEpoch;
+    final source = _source;
+    final comicId = _comicId;
+    final info = _comicInfo;
+    if (source == null || comicId == null || info == null) return;
 
     _isInserting = true;
     try {
+      await _markChapterRead(
+        snapshot.epInfo,
+        snapshot.chapterOrder,
+        source: source,
+        comicId: comicId,
+        epoch: epoch,
+      );
+      if (epoch != _sessionEpoch) return;
+
       final now = DateTime.now();
+      final currentTime = now.toLocal().toString().substring(0, 19);
+      final statusText =
+          '${snapshot.chapterOrder > 0 ? '${snapshot.chapterOrder}-' : ''}'
+          '${snapshot.epInfo.epName} / ${snapshot.pageIndex - 1} / $currentTime';
+      if (statusText != _lastStatusText) {
+        _lastStatusText = statusText;
+        _statusController.add(statusText);
+      }
+
+      final positionChanged =
+          snapshot.epInfo.epId != _lastSavedChapterId ||
+          snapshot.chapterOrder != _lastSavedChapterOrder ||
+          snapshot.pageIndex != _lastSavedPageIndex;
+      final refreshIntervalReached =
+          _lastPersistedAt == null ||
+          now.difference(_lastPersistedAt!) >= const Duration(seconds: 30);
+      // 位置没变化且未到定时刷新窗口时跳过写库，避免每 500ms 空转写 SQLite
+      // 与后台下载争抢主连接锁和 UI 线程。
+      if (!positionChanged && !refreshIntervalReached && !force) {
+        return;
+      }
+      if (!positionChanged && force && _lastPersistedAt != null) {
+        return;
+      }
+
       if (_lastOverrideRefresh == null ||
           now.difference(_lastOverrideRefresh!).inSeconds >= 10) {
-        await _refreshDownloadOverrides();
+        await _refreshDownloadOverrides(
+          source: source,
+          comicId: comicId,
+          epoch: epoch,
+        );
+        if (epoch != _sessionEpoch) return;
         _lastOverrideRefresh = now;
       }
 
       final timestamp = now.toUtc();
-      final source = _source!;
-      final comicId = _comicId!;
-      final info = _comicInfo!;
       final existing = _history;
       final title = _hasTitleOverride ? _downloadTitle : info.title;
       final effectiveCover = _hasCoverOverride ? _downloadCover! : _cachedCover;
@@ -236,13 +325,25 @@ class ReaderHistoryService {
 
       final id = await database.histories.putInWorker(entity);
       if (entity.id != id) entity.id = id;
+      if (epoch != _sessionEpoch) return;
       _history = entity;
+      _lastSavedChapterId = snapshot.epInfo.epId;
+      _lastSavedChapterOrder = snapshot.chapterOrder;
+      _lastSavedPageIndex = snapshot.pageIndex;
+      _lastPersistedAt = now;
     } catch (e, s) {
       logger.w('后台写入历史记录失败', error: e);
       logger.d(s);
     } finally {
-      _isInserting = false;
-      _lastUpdateTime = DateTime.now();
+      if (epoch == _sessionEpoch) {
+        _isInserting = false;
+        _lastUpdateTime = DateTime.now();
+        final pending = _pendingForceSnapshot;
+        if (pending != null) {
+          _pendingForceSnapshot = null;
+          unawaited(_writeHistory(force: true, overrideSnapshot: pending));
+        }
+      }
     }
   }
 

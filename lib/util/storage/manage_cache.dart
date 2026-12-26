@@ -1,19 +1,17 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/config/global/global_setting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/main.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/util/storage/get_path.dart';
 import 'package:zephyr/util/platform/platform_compat.dart';
 
-Future<void> manageCacheSize(BuildContext context) async {
+Future<void> manageCacheSize(WidgetRef ref) async {
   // 浏览器没有可枚举的本地缓存目录（`path_provider` 在 Web 上会抛
   // MissingPluginException），自动清理整体跳过。
   if (isWeb) return;
-  if (!context.mounted) return;
-  final settinCubit = context.read<GlobalSettingCubit>();
-  final currentState = settinCubit.state;
+  final settingNotifier = ref.read(globalSettingNotifierProvider.notifier);
+  final currentState = settingNotifier.currentState;
 
   if (!currentState.cacheSetting.autoCleanCache) {
     logger.d('Auto clean cache disabled, skipping.');
@@ -46,21 +44,19 @@ Future<void> manageCacheSize(BuildContext context) async {
     logger.e('Error calculating cache size: $e');
   }
 
-  if (!context.mounted) return;
-
   final maxSize = currentState.cacheSetting.cacheSizeLimit;
   if (totalSize >= maxSize) {
     logger.d(
       'Cache size exceeded ${maxSize / (1024 * 1024)} MB, clearing cache...',
     );
-    settinCubit.updateState(
+    settingNotifier.updateState(
       (current) => current.copyWith(needCleanCache: true),
     );
   } else {
     logger.d(
       'Current cache size (excluding Sentry): ${totalSize / (1024 * 1024)} MB',
     );
-    settinCubit.updateState(
+    settingNotifier.updateState(
       (current) => current.copyWith(needCleanCache: false),
     );
   }

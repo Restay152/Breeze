@@ -1,6 +1,6 @@
 //! 用户数据 API（App 与 Web 共用）。
 //!
-//! 九张形状一致的表共用一个端点对：
+//! 十张形状一致的表共用一个端点对：
 //!
 //! ```text
 //! GET    /api/v1/{collection}?includeDeleted=&limit=&offset=
@@ -10,7 +10,8 @@
 //! ```
 //!
 //! `{collection}` 取值：`favorites`、`histories`、`folders`、`links`、`follows`、
-//! `read-preferences`、`read-chapters`、`search-bookmarks`、`settings`。
+//! `read-preferences`、`read-chapters`、`search-bookmarks`、`search-subscriptions`、
+//! `settings`。
 //!
 //! 静态路由（`/plugins`、`/downloads/...`）在 axum 里优先于 `{collection}`，
 //! 因此这些路径不会被这里抢走。

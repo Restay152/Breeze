@@ -1,5 +1,10 @@
 # breeze-server
 
+> [!NOTE]
+> **开发状态：暂停推进**
+>
+> 因精力问题，后端服务（`breeze-server`）、Web 瘦客户端及完整 C/S 模式目前暂停推进，暂不继续开发新特性或跟进维护；现有代码与测试保留在仓库中供参考。
+
 Breeze 的**单用户、无鉴权**后端服务：复用 `../breeze-core`（同一套 SQLite 存储层与
 QuickJS 插件运行时），把插件调用、图片下载、下载库与用户数据以 HTTP + WebSocket 暴露给
 C/S 原生客户端和 Web 瘦客户端。
@@ -291,7 +296,7 @@ JSON 形态（`objectbox` 不是对象、既没有 `objectbox` 也没有任何�
 
 ### 用户数据
 
-九张表形状一致，共用一对端点：
+十张表形状一致，共用一对端点：
 
 ```text
 GET    /api/v1/{collection}?includeDeleted=&all=&limit=&offset=
@@ -310,6 +315,7 @@ DELETE /api/v1/{collection}/{key}
 | `read-preferences` | `ComicReadPreference` | `uniqueKey` | 软删除 |
 | `read-chapters` | `ComicReadChapter` | `uniqueKey` | 物理删除（无墓碑列） |
 | `search-bookmarks` | `SearchBookmark` | `uniqueKey` | 物理删除（无墓碑列） |
+| `search-subscriptions` | `SearchSubscription` | `uniqueKey` | 软删除 |
 | `settings` | `UserSetting` | `id` | 物理删除 |
 
 写入的列名必须在白名单内（见 `/api/v1/collections`），未知列直接 `400`，避免拼写错误
@@ -329,7 +335,7 @@ src/
 │   ├── mod.rs               # Db：打开、迁移、JSON 参数化读写
 │   ├── plugins.rs           # PluginInfo / PluginScript / PluginConfig
 │   ├── downloads.rs         # UnifiedComicDownload 与 chapters JSON
-│   └── userdata.rs          # 九张表的 TableSpec + 通用读写
+│   └── userdata.rs          # 十张表的 TableSpec + 通用读写
 ├── services/
 │   ├── plugin_runtime.rs    # 懒安装 bundle / init / call / fetchImage / debugUrl
 │   ├── plugin_fetch.rs      # 插件远端抓取（云列表 / 资源 / npm / release）

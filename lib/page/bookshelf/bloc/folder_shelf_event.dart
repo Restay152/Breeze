@@ -8,6 +8,7 @@ sealed class FolderShelfEvent with _$FolderShelfEvent {
   const factory FolderShelfEvent.loadRequested({
     SearchStatusState? search,
     bool? hideFolders,
+    bool? hideFolderComics,
   }) = FolderShelfLoadRequested;
   const factory FolderShelfEvent.loadMoreRequested() =
       FolderShelfLoadMoreRequested;
@@ -22,6 +23,10 @@ sealed class FolderShelfEvent with _$FolderShelfEvent {
       FolderShelfDeleteFolder;
   const factory FolderShelfEvent.renameFolder(String path, String newName) =
       FolderShelfRenameFolder;
+  const factory FolderShelfEvent.reorderFolders(List<String> orderedSyncIds) =
+      FolderShelfReorderFolders;
+  const factory FolderShelfEvent.resetFolderOrder() =
+      FolderShelfResetFolderOrder;
   const factory FolderShelfEvent.enterSelectionMode() =
       FolderShelfEnterSelectionMode;
   const factory FolderShelfEvent.exitSelectionMode() =
@@ -30,10 +35,18 @@ sealed class FolderShelfEvent with _$FolderShelfEvent {
       FolderShelfToggleFolderSelection;
   const factory FolderShelfEvent.toggleComicSelection(String comicUniqueKey) =
       FolderShelfToggleComicSelection;
+  const factory FolderShelfEvent.selectRange(
+    Set<String> folders,
+    Set<String> comics,
+  ) = FolderShelfSelectRange;
+  const factory FolderShelfEvent.dissolveFolders(Set<String> paths) =
+      FolderShelfDissolveFolders;
   const factory FolderShelfEvent.selectAll() = FolderShelfSelectAll;
   const factory FolderShelfEvent.moveSelected(
     Set<String> targetPaths, {
     Set<String>? sourceFolderPaths,
+    Set<String>? sourceComicKeys,
+    String? createFolderName,
   }) = FolderShelfMoveSelected;
   const factory FolderShelfEvent.copySelected(Set<String> targetPaths) =
       FolderShelfCopySelected;

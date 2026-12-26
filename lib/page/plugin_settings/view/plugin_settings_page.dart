@@ -4,7 +4,8 @@ import 'package:auto_route/auto_route.dart';
 import 'package:zephyr/plugin/utils/plugin_local_file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/network/http/plugin/unified_comic_plugin.dart';
@@ -54,7 +55,7 @@ class PluginSettingsPage extends StatelessWidget {
   }
 }
 
-class _PluginSettingsPageView extends StatefulWidget {
+class _PluginSettingsPageView extends ConsumerStatefulWidget {
   const _PluginSettingsPageView({
     required this.from,
     required this.pluginUuid,
@@ -68,11 +69,12 @@ class _PluginSettingsPageView extends StatefulWidget {
   final String pluginDisplayName;
 
   @override
-  State<_PluginSettingsPageView> createState() =>
+  ConsumerState<_PluginSettingsPageView> createState() =>
       _PluginSettingsPageViewState();
 }
 
-class _PluginSettingsPageViewState extends State<_PluginSettingsPageView> {
+class _PluginSettingsPageViewState
+    extends ConsumerState<_PluginSettingsPageView> {
   StreamSubscription<WebViewObserveEvent>? _webLoginSub;
   PluginWebLoginFlowConfig? _activeWebLogin;
   bool _submittingWebCookie = false;
@@ -447,10 +449,11 @@ class _PluginSettingsPageViewState extends State<_PluginSettingsPageView> {
 
   @override
   Widget build(BuildContext context) {
-    final pluginState = context
-        .watch<PluginRegistryCubit>()
-        .state
-        .plugins[widget.pluginUuid];
+    final pluginState = ref.watch(
+      pluginRegistryProvider.select(
+        (registry) => registry.plugins[widget.pluginUuid],
+      ),
+    );
     final debugEnabled = pluginState?.debug ?? false;
     final debugUrl = pluginState?.debugUrl ?? '';
     final deleted = pluginState?.isDeleted == true;

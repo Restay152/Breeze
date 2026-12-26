@@ -4,8 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
 import 'package:zephyr/page/comic_read/controller/reader_action_controller.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
 import 'package:zephyr/page/comic_read/method/key.dart';
@@ -20,6 +21,7 @@ import 'package:zephyr/util/platform/platform_compat.dart';
 /// 把具体动作委托给 [ReaderActionController]，把页面级回调交回 State。
 class ReaderInputController {
   ReaderInputController({
+    required this.ref,
     required this.context,
     required this.readerCubit,
     required this.pageController,
@@ -34,6 +36,7 @@ class ReaderInputController {
     required this.buildRowMode,
   });
 
+  final WidgetRef ref;
   final BuildContext context;
   final ReaderCubit readerCubit;
   late ReaderActionController actionController;
@@ -55,6 +58,7 @@ class ReaderInputController {
   TapDownDetails? _tapDownDetails;
   TapDownDetails? _doubleTapDownDetails;
   bool _isCtrlPressed = false;
+  Timer? _zoomDecodeDebounceTimer;
 
   bool get _isDesktopPlatform =>
       !kIsWeb &&
@@ -71,6 +75,7 @@ class ReaderInputController {
   }
 
   void dispose() {
+    _zoomDecodeDebounceTimer?.cancel();
     transformationController.removeListener(_onTransformationChanged);
     _zoomedScrollHandoff.cancel();
     focusNode.dispose();
@@ -78,7 +83,7 @@ class ReaderInputController {
 
   /// 条漫放大后连续滚动是否生效：仅条漫模式且设置开启。
   bool get zoomedContinuousScrollActive {
-    final setting = context.readEffectiveReadSetting();
+    final setting = ref.readEffectiveReadSetting();
     return setting.zoomedContinuousScroll && isColumnReadMode(setting.readMode);
   }
 
@@ -88,7 +93,7 @@ class ReaderInputController {
 
   /// 构建阅读核心交互层：键盘、手势、缩放、多指锁滚动。
   Widget buildInteractiveViewer() {
-    final readSetting = context.watchEffectiveReadSetting();
+    final readSetting = ref.watchEffectiveReadSetting();
     final isDoubleTapActionEnabled =
         readSetting.doubleTapZoom || readSetting.doubleTapOpenMenu;
     final continuousScroll = zoomedContinuousScrollActive;
@@ -137,6 +142,7 @@ class ReaderInputController {
             onInteractionEnd: (details) {
               _zoomedScrollHandoff.end(details);
               _updateMultiTouchScrollLock();
+              _syncZoomDecodeState(immediate: true);
             },
             child: isColumnReadMode(readSetting.readMode)
                 ? buildColumnMode(readSetting.doublePageMode)
@@ -155,7 +161,7 @@ class ReaderInputController {
     final handled = handleGlobalKeyEvent(
       event,
       actionController,
-      reverseHorizontal: context
+      reverseHorizontal: ref
           .readEffectiveReadSetting()
           .reverseHorizontalPageTurn,
     );
@@ -167,11 +173,12 @@ class ReaderInputController {
     await Future.delayed(Duration.zero);
     if (_tapDownDetails == null || !context.mounted) return;
 
-    final readSetting = context.readEffectiveReadSetting();
+    final readSetting = ref.readEffectiveReadSetting();
     ReaderGestureLogic.handleTap(
       actionController: actionController,
       controller: pageController,
       context: context,
+      readSetting: readSetting,
       details: _tapDownDetails!,
       onToggleMenu: readSetting.doubleTapOpenMenu
           ? () {
@@ -189,7 +196,7 @@ class ReaderInputController {
   void _onDoubleTap() {
     if (!context.mounted) return;
     _tapDownDetails = null;
-    final readSetting = context.readEffectiveReadSetting();
+    final readSetting = ref.readEffectiveReadSetting();
     if (readSetting.doubleTapZoom) {
       _onDoubleTapZoom();
       return;
@@ -233,6 +240,7 @@ class ReaderInputController {
 
     transformationController.value = matrix;
     _updateMultiTouchScrollLock();
+    _syncZoomDecodeState(immediate: true);
     _doubleTapDownDetails = null;
   }
 
@@ -272,7 +280,7 @@ class ReaderInputController {
       onRefreshState();
     }
 
-    final readMode = context.readEffectiveReadMode();
+    final readMode = ref.readEffectiveReadMode();
     if (!newCtrlPressed && readMode != 0) {
       if (event.scrollDelta.dy > 0) {
         actionController.onPageActionNext();
@@ -284,6 +292,33 @@ class ReaderInputController {
 
   void _onTransformationChanged() {
     _updateMultiTouchScrollLock();
+    _syncZoomDecodeState();
+  }
+
+  void _syncZoomDecodeState({bool immediate = false}) {
+    final currentScale = transformationController.value.getMaxScaleOnAxis();
+    if (currentScale <= kScaleLockThreshold) {
+      _zoomDecodeDebounceTimer?.cancel();
+      readerCubit.updateIsZoomed(false);
+      return;
+    }
+    if (currentScale <= kZoomDecodeThreshold) {
+      return;
+    }
+    if (immediate) {
+      _zoomDecodeDebounceTimer?.cancel();
+      readerCubit.updateIsZoomed(true);
+      return;
+    }
+    // 捏合或滚轮缩放途中先防抖，停手或稳定后再触发原图解码，避免手势卡顿。
+    _zoomDecodeDebounceTimer?.cancel();
+    _zoomDecodeDebounceTimer = Timer(const Duration(milliseconds: 120), () {
+      if (!context.mounted) return;
+      final scale = transformationController.value.getMaxScaleOnAxis();
+      if (scale > kZoomDecodeThreshold) {
+        readerCubit.updateIsZoomed(true);
+      }
+    });
   }
 
   // 多指触控或放大状态下锁定滚动，减少与翻页手势互相干扰。

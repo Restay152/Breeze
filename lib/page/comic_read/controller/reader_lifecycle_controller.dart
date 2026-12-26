@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
 import 'package:zephyr/page/comic_read/controller/reader_auto_read_controller.dart';
 import 'package:zephyr/page/comic_read/controller/reader_history_controller.dart';
 import 'package:zephyr/page/comic_read/controller/reader_system_ui_controller.dart';
@@ -17,6 +18,7 @@ import 'package:zephyr/util/platform/platform_compat.dart';
 class ReaderLifecycleController {
   ReaderLifecycleController({
     required this.context,
+    required this.ref,
     required this.readerCubit,
     required this.systemUiController,
     required this.volumeController,
@@ -29,6 +31,9 @@ class ReaderLifecycleController {
   });
 
   final BuildContext context;
+
+  /// 由阅读页注入，用来读有效阅读设置（全局 + 本漫覆盖）。
+  final WidgetRef ref;
   final ReaderCubit readerCubit;
   final ReaderSystemUiController systemUiController;
   final ReaderVolumeController volumeController;
@@ -129,7 +134,7 @@ class ReaderLifecycleController {
       readerCubit.updateMenuVisible(visible: false);
       onSyncSystemUi(force: true);
       if (!context.mounted) return;
-      final readSetting = context.readEffectiveReadSetting();
+      final readSetting = ref.readEffectiveReadSetting();
       volumeController.sync(readSetting, readerCubit.state.isMenuVisible);
     });
   }

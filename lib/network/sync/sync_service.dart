@@ -1,13 +1,15 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/global/setting_updated_at.dart';
+import 'package:zephyr/provider/local_preference_provider.dart';
 import 'package:zephyr/database/database.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/object_box/model.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
+import 'package:zephyr/provider/search_subscription_provider.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 
 import 'package:zephyr/network/sync/comic_sync_core.dart';
@@ -15,9 +17,9 @@ import 'package:zephyr/network/sync/plugin_sync_merge.dart';
 import 'package:zephyr/network/sync/s3_sync_service.dart';
 import 'package:zephyr/network/sync/settings_sync_payload.dart';
 import 'package:zephyr/network/sync/webdav_sync_service.dart';
+import 'package:zephyr/util/event/event.dart';
 
 const String _settingsSyncSchemaVersion = 'v3';
-const String _settingsBlockMetaPrefsKey = 'sync.settings.block.meta.v3';
 
 const String _appearanceBlockName = 'appearance';
 const String _libraryBlockName = 'library';
@@ -59,18 +61,26 @@ ComicSyncRemoteAdapter? createSyncAdapter(GlobalSettingState state) {
 
 Future<void> autoSync(
   GlobalSettingState state, {
-  GlobalSettingCubit? globalSettingCubit,
-  ComicFollowCubit? comicFollowCubit,
+  GlobalSettingStore? globalSettingStore,
+  ComicFollowNotifier? comicFollowNotifier,
+  SearchSubscriptionNotifier? searchSubscriptionNotifier,
 }) async {
   final adapter = createSyncAdapter(state);
   if (adapter == null) {
     return;
   }
 
-  await runComicSync(adapter, passphrase: state.syncSetting.encryptionKey);
+  final appliedRemoteComicData = await runComicSync(
+    adapter,
+    passphrase: state.syncSetting.encryptionKey,
+  );
+  if (appliedRemoteComicData) {
+    eventBus.fire(const NoticeComicDataChanged());
+  }
 
-  // 同步后重新加载追更列表，确保内存状态与数据库一致。
-  await comicFollowCubit?.loadFromDatabase();
+  // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
+  await comicFollowNotifier?.loadFromDatabase();
+  await searchSubscriptionNotifier?.loadFromDatabase();
 
   if (!state.syncSetting.syncSettings && !state.syncSetting.syncPlugins) {
     logger.d('设置同步和插件同步均未启用，跳过配置同步');
@@ -79,7 +89,7 @@ Future<void> autoSync(
 
   await _syncSettings(
     adapter,
-    globalSettingCubit: globalSettingCubit,
+    globalSettingStore: globalSettingStore,
     currentGlobalSetting: state,
   );
 }
@@ -89,8 +99,9 @@ Future<void> autoSync(
 /// 包含漫画数据，以及开关已启用的设置 / 插件配置。
 Future<void> manualUploadToCloud({
   required GlobalSettingState state,
-  GlobalSettingCubit? globalSettingCubit,
-  ComicFollowCubit? comicFollowCubit,
+  GlobalSettingStore? globalSettingStore,
+  ComicFollowNotifier? comicFollowNotifier,
+  SearchSubscriptionNotifier? searchSubscriptionNotifier,
   bool forceOverwrite = false,
 }) async {
   final adapter = createSyncAdapter(state);
@@ -114,42 +125,53 @@ Future<void> manualUploadToCloud({
   if (state.syncSetting.syncSettings || state.syncSetting.syncPlugins) {
     await _syncSettings(
       adapter,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
       currentGlobalSetting: state,
       overwriteRemote: forceOverwrite,
     );
   }
 
-  // 同步后重新加载追更列表，确保内存状态与数据库一致。
-  await comicFollowCubit?.loadFromDatabase();
+  // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
+  await comicFollowNotifier?.loadFromDatabase();
+  await searchSubscriptionNotifier?.loadFromDatabase();
 }
 
 /// 手动下载：漫画数据合并到本机；设置/插件按逐项同步逻辑应用较新值。
 ///
 /// 包含漫画数据，以及开关已启用的设置 / 插件配置。
-Future<void> manualDownloadFromCloud({
+/// 返回云端是否有可用的漫画数据被合并；`false` 表示云端还没有上传过漫画。
+Future<bool> manualDownloadFromCloud({
   required GlobalSettingState state,
-  GlobalSettingCubit? globalSettingCubit,
-  ComicFollowCubit? comicFollowCubit,
+  GlobalSettingStore? globalSettingStore,
+  ComicFollowNotifier? comicFollowNotifier,
+  SearchSubscriptionNotifier? searchSubscriptionNotifier,
 }) async {
   final adapter = createSyncAdapter(state);
   if (adapter == null) {
     throw StateError('未配置同步服务，请先选择并配置 WebDAV 或 S3');
   }
 
-  await downloadComicData(adapter, passphrase: state.syncSetting.encryptionKey);
+  final appliedComicData = await downloadComicData(
+    adapter,
+    passphrase: state.syncSetting.encryptionKey,
+  );
+  if (appliedComicData) {
+    eventBus.fire(const NoticeComicDataChanged());
+  }
   if (state.syncSetting.syncSettings || state.syncSetting.syncPlugins) {
     await _syncSettings(
       adapter,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
       currentGlobalSetting: state,
       uploadMerged: false,
       cleanupRemote: false,
     );
   }
 
-  // 同步后重新加载追更列表，确保内存状态与数据库一致。
-  await comicFollowCubit?.loadFromDatabase();
+  // 同步后重新加载追更列表与搜索订阅，确保内存状态与数据库一致。
+  await comicFollowNotifier?.loadFromDatabase();
+  await searchSubscriptionNotifier?.loadFromDatabase();
+  return appliedComicData;
 }
 
 /// 只验证云端设置文件能否用当前密钥解密，不合并、不上传。
@@ -186,12 +208,12 @@ Future<void> _verifyRemoteSettingsDecryptable(
 Future<void> _syncSettings(
   ComicSyncRemoteAdapter adapter, {
   required GlobalSettingState currentGlobalSetting,
-  GlobalSettingCubit? globalSettingCubit,
+  GlobalSettingStore? globalSettingStore,
   bool uploadMerged = true,
   bool cleanupRemote = true,
   bool overwriteRemote = false,
 }) async {
-  final localGlobal = globalSettingCubit?.state ?? currentGlobalSetting;
+  final localGlobal = globalSettingStore?.state ?? currentGlobalSetting;
   final passphrase = localGlobal.syncSetting.encryptionKey;
   final localSnapshot = await _buildLocalSettingsSnapshot(localGlobal);
   final localPayload = _buildSettingsPayload(localGlobal, localSnapshot);
@@ -212,7 +234,7 @@ Future<void> _syncSettings(
     await _updateLocalSettingsSyncTime(
       localGlobal,
       syncTime: localSnapshot.syncTime,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
     if (cleanupRemote) {
       await _cleanupRemoteSettingsFiles(adapter);
@@ -250,7 +272,7 @@ Future<void> _syncSettings(
     await _updateLocalSettingsSyncTime(
       localGlobal,
       syncTime: localSnapshot.syncTime,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
     return;
   }
@@ -276,7 +298,7 @@ Future<void> _syncSettings(
     await _updateLocalSettingsSyncTime(
       localGlobal,
       syncTime: localSnapshot.syncTime,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
     if (cleanupRemote) {
       await _cleanupRemoteSettingsFiles(adapter);
@@ -305,13 +327,13 @@ Future<void> _syncSettings(
     logger.d('[sync][settings] decision=apply_remote_blocks');
     await _applyMergedGlobalState(
       mergeResult.mergedState,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
   } else {
     await _updateLocalSettingsSyncTime(
       localGlobal,
       syncTime: mergeResult.syncTime,
-      globalSettingCubit: globalSettingCubit,
+      globalSettingStore: globalSettingStore,
     );
   }
 
@@ -842,6 +864,7 @@ Map<String, Map<String, dynamic>> _extractSyncableSettingsBlocks(
       'locale': json['locale'],
       'showPluginHome': json['showPluginHome'],
       'showPluginCloudFavorite': json['showPluginCloudFavorite'],
+      'useLegacyNavigationBar': json['useLegacyNavigationBar'],
       'welcomePageNum': json['welcomePageNum'],
     },
     _libraryBlockName: <String, dynamic>{
@@ -851,6 +874,7 @@ Map<String, Map<String, dynamic>> _extractSyncableSettingsBlocks(
       'disableBika': json['disableBika'],
       'updateAccelerate': json['updateAccelerate'],
       'retryDownloadUntilSuccess': json['retryDownloadUntilSuccess'],
+      'keepDownloadHistory': json['keepDownloadHistory'],
       'searchHistory': json['searchHistory'],
     },
     _readerBlockName: _toJsonMap(json['readSetting']),
@@ -946,10 +970,10 @@ GlobalSettingState _applySettingItemsToState(
 
 Future<void> _applyMergedGlobalState(
   GlobalSettingState value, {
-  required GlobalSettingCubit? globalSettingCubit,
+  required GlobalSettingStore? globalSettingStore,
 }) async {
-  if (globalSettingCubit != null) {
-    globalSettingCubit.applySyncedState(value);
+  if (globalSettingStore != null) {
+    globalSettingStore.applySyncedState(value);
     return;
   }
 
@@ -1161,9 +1185,11 @@ Future<PluginBlockApplyResult> applyPluginBlockDataInWorker(
 
 Future<Map<String, _LocalSettingsBlockMeta>>
 _loadLocalSettingsBlockMeta() async {
-  final prefs = await SharedPreferences.getInstance();
-  final raw = prefs.getString(_settingsBlockMetaPrefsKey);
-  if (raw == null || raw.trim().isEmpty) {
+  final raw = (await LocalPreferenceStore.ensureLoaded())
+      .state
+      .sync
+      .settingsBlockMetaJson;
+  if (raw.trim().isEmpty) {
     return <String, _LocalSettingsBlockMeta>{};
   }
 
@@ -1182,23 +1208,24 @@ _loadLocalSettingsBlockMeta() async {
 Future<void> _persistLocalSettingsBlockMeta(
   Map<String, _LocalSettingsBlockMeta> nextMeta,
 ) async {
-  final prefs = await SharedPreferences.getInstance();
   final payload = {
     for (final entry in nextMeta.entries) entry.key: entry.value.toJson(),
   };
-  await prefs.setString(_settingsBlockMetaPrefsKey, jsonEncode(payload));
+  await LocalPreferenceStore.instance.setSyncSettingsBlockMetaJson(
+    jsonEncode(payload),
+  );
 }
 
 Future<void> _updateLocalSettingsSyncTime(
   GlobalSettingState localGlobal, {
   required int syncTime,
-  required GlobalSettingCubit? globalSettingCubit,
+  required GlobalSettingStore? globalSettingStore,
 }) async {
   final merged = localGlobal.copyWith(
     syncSetting: localGlobal.syncSetting.copyWith(settingsSyncTime: syncTime),
   );
-  if (globalSettingCubit != null) {
-    globalSettingCubit.applySyncedState(merged);
+  if (globalSettingStore != null) {
+    globalSettingStore.applySyncedState(merged);
   } else {
     final user = await database.userSettings.getOrCreate();
     user.globalSetting = merged;

@@ -72,6 +72,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$comicList$zh_CN comicList = Translations$comicList$zh_CN.internal(_root);
 	late final Translations$comicEntry$zh_CN comicEntry = Translations$comicEntry$zh_CN.internal(_root);
 	late final Translations$comicFollow$zh_CN comicFollow = Translations$comicFollow$zh_CN.internal(_root);
+	late final Translations$searchSubscription$zh_CN searchSubscription = Translations$searchSubscription$zh_CN.internal(_root);
 	late final Translations$changelog$zh_CN changelog = Translations$changelog$zh_CN.internal(_root);
 	late final Translations$webview$zh_CN webview = Translations$webview$zh_CN.internal(_root);
 	late final Translations$oldRanking$zh_CN oldRanking = Translations$oldRanking$zh_CN.internal(_root);
@@ -505,11 +506,23 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '关闭后隐藏底部导航的云收藏页签'
 	String get showPluginCloudFavoriteSubtitle => '关闭后隐藏底部导航的云收藏页签';
 
+	/// zh-CN: '使用旧版底部导航栏'
+	String get useLegacyNavigationBar => '使用旧版底部导航栏';
+
+	/// zh-CN: '开启后恢复原有的贴底导航栏样式'
+	String get useLegacyNavigationBarSubtitle => '开启后恢复原有的贴底导航栏样式';
+
 	/// zh-CN: '显示搜索书签'
 	String get showSearchBookmark => '显示搜索书签';
 
 	/// zh-CN: '关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮'
 	String get showSearchBookmarkSubtitle => '关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮';
+
+	/// zh-CN: '显示搜索订阅'
+	String get showSearchSubscription => '显示搜索订阅';
+
+	/// zh-CN: '关闭后隐藏追更页搜索订阅页签与搜索结果页订阅入口，并停止更新检测'
+	String get showSearchSubscriptionSubtitle => '关闭后隐藏追更页搜索订阅页签与搜索结果页订阅入口，并停止更新检测';
 
 	/// zh-CN: '显示滚动条'
 	String get showScrollbar => '显示滚动条';
@@ -651,6 +664,12 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '下载失败时持续重试直到成功；返回 404 或空数据时停止重试'
 	String get retryDownloadUntilSuccessSubtitle => '下载失败时持续重试直到成功；返回 404 或空数据时停止重试';
+
+	/// zh-CN: '保留下载历史'
+	String get keepDownloadHistory => '保留下载历史';
+
+	/// zh-CN: '下载完成后保留任务记录；关闭后自动清理，不影响已下载的漫画'
+	String get keepDownloadHistorySubtitle => '下载完成后保留任务记录；关闭后自动清理，不影响已下载的漫画';
 
 	/// zh-CN: '服务器地址'
 	String get serverUrl => '服务器地址';
@@ -838,6 +857,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '已从云端同步到本机'
 	String get manualDownloadSuccess => '已从云端同步到本机';
 
+	/// zh-CN: '云端还没有可用的漫画数据（尚未上传或数据不完整）'
+	String get manualDownloadNoComicData => '云端还没有可用的漫画数据（尚未上传或数据不完整）';
+
 	/// zh-CN: '手动同步失败'
 	String get manualSyncFailed => '手动同步失败';
 
@@ -906,6 +928,21 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '开启后通过前台服务尽量保持应用在后台运行，会显示常驻通知'
 	String get androidKeepAliveSubtitle => '开启后通过前台服务尽量保持应用在后台运行，会显示常驻通知';
+
+	/// zh-CN: 'iOS 后台保活（实验性）'
+	String get iosBackgroundKeepAlive => 'iOS 后台保活（实验性）';
+
+	/// zh-CN: '循环播放无声音频以保持下载继续；耗电增加，来电或系统中断可能使其失效'
+	String get iosBackgroundKeepAliveSubtitle => '循环播放无声音频以保持下载继续；耗电增加，来电或系统中断可能使其失效';
+
+	/// zh-CN: '开启实验性后台保活？'
+	String get iosBackgroundKeepAliveWarningTitle => '开启实验性后台保活？';
+
+	/// zh-CN: '应用会在后台循环播放无声音频来维持插件下载。这会增加耗电，来电、Siri 或系统中断可能让保活失效。'
+	String get iosBackgroundKeepAliveWarningBody => '应用会在后台循环播放无声音频来维持插件下载。这会增加耗电，来电、Siri 或系统中断可能让保活失效。';
+
+	/// zh-CN: '仍然开启'
+	String get iosBackgroundKeepAliveWarningConfirm => '仍然开启';
 
 	/// zh-CN: '返回键退出'
 	String get backPressExit => '返回键退出';
@@ -1567,6 +1604,15 @@ class Translations$bookshelf$zh_CN {
 	/// zh-CN: '不显示文件夹'
 	String get hideFolders => '不显示文件夹';
 
+	/// zh-CN: '隐藏文件夹及内部漫画'
+	String get hideFolderComics => '隐藏文件夹及内部漫画';
+
+	/// zh-CN: '搜索文件夹'
+	String get searchFolder => '搜索文件夹';
+
+	/// zh-CN: '没有匹配的文件夹'
+	String get noMatchingFolder => '没有匹配的文件夹';
+
 	/// zh-CN: '网格列数'
 	String get gridColumns => '网格列数';
 
@@ -1581,6 +1627,18 @@ class Translations$bookshelf$zh_CN {
 
 	/// zh-CN: '新建文件夹'
 	String get newFolder => '新建文件夹';
+
+	/// zh-CN: '文件夹排序'
+	String get reorderFolders => '文件夹排序';
+
+	/// zh-CN: '恢复默认'
+	String get resetFolderOrder => '恢复默认';
+
+	/// zh-CN: '拖动右侧手柄或长按行调整当前目录的文件夹顺序'
+	String get reorderFoldersHint => '拖动右侧手柄或长按行调整当前目录的文件夹顺序';
+
+	/// zh-CN: '置顶'
+	String get pinFolderToTop => '置顶';
 
 	/// zh-CN: '更换封面'
 	String get changeFolderCover => '更换封面';
@@ -1671,6 +1729,21 @@ class Translations$bookshelf$zh_CN {
 
 	/// zh-CN: '新建收藏夹'
 	String get createFolder => '新建收藏夹';
+
+	/// zh-CN: '文件夹'
+	String get folderActions => '文件夹';
+
+	/// zh-CN: '解散文件夹'
+	String get dissolveFolders => '解散文件夹';
+
+	/// zh-CN: '确认解散文件夹？'
+	String get dissolveDescription => '确认解散文件夹？';
+
+	/// zh-CN: '待添加项目'
+	String get pendingItems => '待添加项目';
+
+	/// zh-CN: '添加项目'
+	String get addItems => '添加项目';
 
 	/// zh-CN: '多选'
 	String get multiSelect => '多选';
@@ -1927,6 +2000,12 @@ class Translations$comicEdit$zh_CN {
 	/// zh-CN: '重命名章节'
 	String get renameChapter => '重命名章节';
 
+	/// zh-CN: '删除章节'
+	String get deleteChapter => '删除章节';
+
+	/// zh-CN: '确定删除章节「$name」及其未被引用的图片吗？'
+	String deleteChapterConfirm({required Object name}) => '确定删除章节「${name}」及其未被引用的图片吗？';
+
 	/// zh-CN: '$count 页'
 	String pagesCount({required Object count}) => '${count} 页';
 
@@ -1977,6 +2056,9 @@ class Translations$comicEdit$zh_CN {
 
 	/// zh-CN: '章节已重命名'
 	String get chapterRenamed => '章节已重命名';
+
+	/// zh-CN: '章节已删除'
+	String get chapterDeleted => '章节已删除';
 
 	/// zh-CN: '导入章节'
 	String get importChapters => '导入章节';
@@ -2470,6 +2552,27 @@ class Translations$reader$zh_CN {
 	/// zh-CN: '提前加载后续章节信息'
 	String get preloadChapterCountSubtitle => '提前加载后续章节信息';
 
+	/// zh-CN: '图片解码模式'
+	String get imageDecodeMode => '图片解码模式';
+
+	/// zh-CN: '智能高清'
+	String get imageDecodeSmart => '智能高清';
+
+	/// zh-CN: '平时按屏幕像素解码省内存；放大后自动对当前页面切换为原图分辨率'
+	String get imageDecodeSmartSubtitle => '平时按屏幕像素解码省内存；放大后自动对当前页面切换为原图分辨率';
+
+	/// zh-CN: '屏幕像素'
+	String get imageDecodeScreen => '屏幕像素';
+
+	/// zh-CN: '始终按屏幕物理像素宽度解码，最省内存，但低分辨率屏幕放大后会发虚'
+	String get imageDecodeScreenSubtitle => '始终按屏幕物理像素宽度解码，最省内存，但低分辨率屏幕放大后会发虚';
+
+	/// zh-CN: '原图分辨率'
+	String get imageDecodeOriginal => '原图分辨率';
+
+	/// zh-CN: '始终按原图完整分辨率解码，清晰度最高但会占用更多内存'
+	String get imageDecodeOriginalSubtitle => '始终按原图完整分辨率解码，清晰度最高但会占用更多内存';
+
 	/// zh-CN: '阅读背景'
 	String get background => '阅读背景';
 
@@ -2667,6 +2770,18 @@ class Translations$reader$zh_CN {
 
 	/// zh-CN: '仅条漫模式。放大后单指上下拖动可继续滚动；手势异常时请关闭'
 	String get zoomedContinuousScrollSubtitle => '仅条漫模式。放大后单指上下拖动可继续滚动；手势异常时请关闭';
+
+	/// zh-CN: '条漫滑动'
+	String get webtoonScrollSection => '条漫滑动';
+
+	/// zh-CN: '限制条漫滑动速度'
+	String get webtoonScrollLimit => '限制条漫滑动速度';
+
+	/// zh-CN: '降低单次滑动后的惯性滑行距离并关闭连划加速'
+	String get webtoonScrollLimitSubtitle => '降低单次滑动后的惯性滑行距离并关闭连划加速';
+
+	/// zh-CN: '滑动惯性强度'
+	String get webtoonScrollSpeed => '滑动惯性强度';
 
 	/// zh-CN: '% 屏高'
 	String get screenHeightPercent => '% 屏高';
@@ -3730,6 +3845,12 @@ class Translations$about$zh_CN {
 	/// zh-CN: '有任何想法或问题，欢迎来找我聊聊~'
 	String get contactDesc => '有任何想法或问题，欢迎来找我聊聊~';
 
+	/// zh-CN: 'Telegram 交流群组'
+	String get telegramDesc => 'Telegram 交流群组';
+
+	/// zh-CN: '无需手机号即可注册，与电报群组消息互通'
+	String get matrixDesc => '无需手机号即可注册，与电报群组消息互通';
+
 	/// zh-CN: '反馈与建议'
 	String get feedback => '反馈与建议';
 
@@ -4421,6 +4542,159 @@ class Translations$comicFollow$zh_CN {
 	String updatedComicsMultiple({required Object count}) => '有 ${count} 部漫画更新';
 }
 
+// Path: searchSubscription
+class Translations$searchSubscription$zh_CN {
+	Translations$searchSubscription$zh_CN.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// zh-CN: '搜索订阅'
+	String get title => '搜索订阅';
+
+	/// zh-CN: '漫画追更'
+	String get comicFollowTab => '漫画追更';
+
+	/// zh-CN: '加载失败：$result'
+	String loadFailed({required Object result}) => '加载失败：${result}';
+
+	/// zh-CN: '暂无搜索订阅'
+	String get empty => '暂无搜索订阅';
+
+	/// zh-CN: '在搜索结果页打开右下角菜单，选择「订阅此搜索」即可加入'
+	String get emptyHint => '在搜索结果页打开右下角菜单，选择「订阅此搜索」即可加入';
+
+	/// zh-CN: '全部'
+	String get all => '全部';
+
+	/// zh-CN: '有更新未读'
+	String get unread => '有更新未读';
+
+	/// zh-CN: '暂无已更新未读订阅'
+	String get noUnread => '暂无已更新未读订阅';
+
+	/// zh-CN: '显示全部'
+	String get showAll => '显示全部';
+
+	/// zh-CN: '最近检测'
+	String get sortRecentCheck => '最近检测';
+
+	/// zh-CN: '最近更新'
+	String get sortRecentUpdate => '最近更新';
+
+	/// zh-CN: '订阅时间'
+	String get sortSubscribed => '订阅时间';
+
+	/// zh-CN: '检测时间：$time'
+	String checkTime({required Object time}) => '检测时间：${time}';
+
+	/// zh-CN: '尚未检测'
+	String get neverChecked => '尚未检测';
+
+	/// zh-CN: '刷新检测'
+	String get refreshHint => '刷新检测';
+
+	/// zh-CN: '已检测，暂无更新'
+	String get checkDone => '已检测，暂无更新';
+
+	/// zh-CN: '全部标为已读'
+	String get markAllReadHint => '全部标为已读';
+
+	/// zh-CN: '已全部标为已读'
+	String get markAllReadDone => '已全部标为已读';
+
+	/// zh-CN: '检测失败，点击重试'
+	String get checkFailedTapRetry => '检测失败，点击重试';
+
+	/// zh-CN: '重试'
+	String get retry => '重试';
+
+	/// zh-CN: '有更新'
+	String get updatedBadge => '有更新';
+
+	/// zh-CN: '更新'
+	String get updateBadge => '更新';
+
+	/// zh-CN: '新增 $count 话'
+	String unreadCountBadge({required Object count}) => '新增 ${count} 话';
+
+	/// zh-CN: '话'
+	String get chapterUnit => '话';
+
+	/// zh-CN: '刚刚检测'
+	String get checkedJustNow => '刚刚检测';
+
+	/// zh-CN: '$minutes 分钟前检测'
+	String checkedMinutesAgo({required Object minutes}) => '${minutes} 分钟前检测';
+
+	/// zh-CN: '$hours 小时前检测'
+	String checkedHoursAgo({required Object hours}) => '${hours} 小时前检测';
+
+	/// zh-CN: '$days 天前检测'
+	String checkedDaysAgo({required Object days}) => '${days} 天前检测';
+
+	/// zh-CN: '删除订阅'
+	String get deleteHint => '删除订阅';
+
+	/// zh-CN: '确定不再订阅「$title」吗？'
+	String deleteConfirm({required Object title}) => '确定不再订阅「${title}」吗？';
+
+	/// zh-CN: '已取消订阅'
+	String get deleted => '已取消订阅';
+
+	/// zh-CN: '订阅此搜索'
+	String get subscribe => '订阅此搜索';
+
+	/// zh-CN: '取消订阅'
+	String get unsubscribe => '取消订阅';
+
+	/// zh-CN: '已订阅此搜索'
+	String get subscribeSuccess => '已订阅此搜索';
+
+	/// zh-CN: '第 1 页没有可订阅的漫画，请先调整筛选条件'
+	String get subscribeEmptyPage => '第 1 页没有可订阅的漫画，请先调整筛选条件';
+
+	/// zh-CN: '当前搜索缺少图源，无法订阅'
+	String get subscribeNoSource => '当前搜索缺少图源，无法订阅';
+
+	/// zh-CN: '订阅失败：$error'
+	String subscribeFailed({required Object error}) => '订阅失败：${error}';
+
+	/// zh-CN: '正在获取章节信息…'
+	String get subscribeLoadingDetail => '正在获取章节信息…';
+
+	/// zh-CN: '章节信息获取失败，已按 0 话订阅'
+	String get subscribeDetailFallback => '章节信息获取失败，已按 0 话订阅';
+
+	/// zh-CN: '订阅前请确认排序'
+	String get sortReminderTitle => '订阅前请确认排序';
+
+	/// zh-CN: '如果该图源支持排序，请先把排序切换为「按时间从新到旧」。否则最新内容不一定排在第 1 页，更新就检测不到。'
+	String get sortReminderBody => '如果该图源支持排序，请先把排序切换为「按时间从新到旧」。否则最新内容不一定排在第 1 页，更新就检测不到。';
+
+	/// zh-CN: '请仔细阅读（$seconds 秒后可确认）'
+	String sortReminderCountdownHint({required Object seconds}) => '请仔细阅读（${seconds} 秒后可确认）';
+
+	/// zh-CN: '$seconds s'
+	String sortReminderCountdownLabel({required Object seconds}) => '${seconds} s';
+
+	/// zh-CN: '搜索订阅更新'
+	String get updateChannelName => '搜索订阅更新';
+
+	/// zh-CN: '搜索订阅检测到新内容时推送'
+	String get updateChannelDesc => '搜索订阅检测到新内容时推送';
+
+	/// zh-CN: '搜索订阅更新'
+	String get updateTitle => '搜索订阅更新';
+
+	/// zh-CN: '有 1 个搜索订阅更新'
+	String get updatedSingle => '有 1 个搜索订阅更新';
+
+	/// zh-CN: '有 $count 个搜索订阅更新'
+	String updatedMultiple({required Object count}) => '有 ${count} 个搜索订阅更新';
+}
+
 // Path: changelog
 class Translations$changelog$zh_CN {
 	Translations$changelog$zh_CN.internal(this._root);
@@ -4666,6 +4940,27 @@ class Translations$download$zh_CN {
 	/// zh-CN: '下载任务启动失败，$error'
 	String taskStartFailed({required Object error}) => '下载任务启动失败，${error}';
 
+	/// zh-CN: '下载队列'
+	String get queue => '下载队列';
+
+	/// zh-CN: '暂无已完成任务'
+	String get noCompletedTasks => '暂无已完成任务';
+
+	/// zh-CN: '漫画名称'
+	String get sortComicName => '漫画名称';
+
+	/// zh-CN: '确定清除所有已完成的下载任务记录吗？不会删除书架中的漫画或已下载的图片。'
+	String get clearCompletedConfirm => '确定清除所有已完成的下载任务记录吗？不会删除书架中的漫画或已下载的图片。';
+
+	/// zh-CN: '已清除已完成记录'
+	String get completedCleared => '已清除已完成记录';
+
+	/// zh-CN: '已关闭保留下载历史，任务完成后将自动清理'
+	String get historyDisabledHint => '已关闭保留下载历史，任务完成后将自动清理';
+
+	/// zh-CN: '移除该漫画的记录'
+	String get removeGroupRecords => '移除该漫画的记录';
+
 	/// zh-CN: '暂无下载任务'
 	String get noTasks => '暂无下载任务';
 
@@ -4689,6 +4984,27 @@ class Translations$download$zh_CN {
 
 	/// zh-CN: '确定要取消下载 $comicName 吗？'
 	String cancelTaskConfirm({required Object comicName}) => '确定要取消下载 ${comicName} 吗？';
+
+	/// zh-CN: '取消下载'
+	String get cancelDownload => '取消下载';
+
+	/// zh-CN: '取消全部'
+	String get cancelAll => '取消全部';
+
+	/// zh-CN: '确定要取消全部 $count 个下载任务吗？已完成的章节不会被删除。'
+	String cancelAllConfirm({required Object count}) => '确定要取消全部 ${count} 个下载任务吗？已完成的章节不会被删除。';
+
+	/// zh-CN: '取消该漫画的全部任务'
+	String get cancelGroup => '取消该漫画的全部任务';
+
+	/// zh-CN: '确定要取消 $comicName 的全部 $count 个下载任务吗？已完成的章节不会被删除。'
+	String cancelGroupConfirm({required Object comicName, required Object count}) => '确定要取消 ${comicName} 的全部 ${count} 个下载任务吗？已完成的章节不会被删除。';
+
+	/// zh-CN: '确定要取消下载已选中的 $count 个章节吗？'
+	String cancelSelectedConfirm({required Object count}) => '确定要取消下载已选中的 ${count} 个章节吗？';
+
+	/// zh-CN: '已取消下载任务'
+	String get tasksCancelled => '已取消下载任务';
 
 	/// zh-CN: '已暂停'
 	String get paused => '已暂停';
@@ -4752,6 +5068,12 @@ class Translations$download$zh_CN {
 
 	/// zh-CN: '下载章节'
 	String get downloadChapters => '下载章节';
+
+	/// zh-CN: '确保后台下载正常'
+	String get batteryOptimizationHintTitle => '确保后台下载正常';
+
+	/// zh-CN: '部分安卓系统会在锁屏或切到后台后限制联网，导致下载暂停。 为了确保后台下载正常，建议在系统设置中关闭本应用的电池优化（或设为“无限制/不受限制”），并允许自启动和后台运行。不同品牌入口不同，可在设置中搜索“电池优化”“自启动”或“后台运行”；找不到时也可以搜索对应品牌的操作步骤或询问 AI。'
+	String get batteryOptimizationHintBody => '部分安卓系统会在锁屏或切到后台后限制联网，导致下载暂停。\n\n为了确保后台下载正常，建议在系统设置中关闭本应用的电池优化（或设为“无限制/不受限制”），并允许自启动和后台运行。不同品牌入口不同，可在设置中搜索“电池优化”“自启动”或“后台运行”；找不到时也可以搜索对应品牌的操作步骤或询问 AI。';
 
 	/// zh-CN: '已下载 $done / $total'
 	String downloadedProgress({required Object done, required Object total}) => '已下载 ${done} / ${total}';
@@ -5158,8 +5480,12 @@ extension on Translations {
 			'settings.showPluginHomeSubtitle' => '关闭后隐藏底部导航的首页页签',
 			'settings.showPluginCloudFavorite' => '显示云收藏',
 			'settings.showPluginCloudFavoriteSubtitle' => '关闭后隐藏底部导航的云收藏页签',
+			'settings.useLegacyNavigationBar' => '使用旧版底部导航栏',
+			'settings.useLegacyNavigationBarSubtitle' => '开启后恢复原有的贴底导航栏样式',
 			'settings.showSearchBookmark' => '显示搜索书签',
 			'settings.showSearchBookmarkSubtitle' => '关闭后隐藏更多页搜索书签入口与搜索结果页添加按钮',
+			'settings.showSearchSubscription' => '显示搜索订阅',
+			'settings.showSearchSubscriptionSubtitle' => '关闭后隐藏追更页搜索订阅页签与搜索结果页订阅入口，并停止更新检测',
 			'settings.showScrollbar' => '显示滚动条',
 			'settings.showScrollbarSubtitle' => '桌面端默认开启，移动端默认关闭',
 			'settings.alwaysShowScrollbar' => '滚动条常驻',
@@ -5207,6 +5533,8 @@ extension on Translations {
 			'settings.updateAccelerateSubtitle' => '开启后优先使用代理加速 GitHub 更新链接',
 			'settings.retryDownloadUntilSuccess' => '下载失败后持续重试',
 			'settings.retryDownloadUntilSuccessSubtitle' => '下载失败时持续重试直到成功；返回 404 或空数据时停止重试',
+			'settings.keepDownloadHistory' => '保留下载历史',
+			'settings.keepDownloadHistorySubtitle' => '下载完成后保留任务记录；关闭后自动清理，不影响已下载的漫画',
 			'settings.serverUrl' => '服务器地址',
 			'settings.serverUrlSubtitle' => 'breeze-server 的 HTTP 地址，留空表示不使用远程下载',
 			'settings.serverUrlHint' => 'http://192.168.1.10:8080',
@@ -5269,6 +5597,7 @@ extension on Translations {
 			'settings.manualDownload' => '立即同步',
 			'settings.manualUploadSuccess' => '已上传到云端',
 			'settings.manualDownloadSuccess' => '已从云端同步到本机',
+			'settings.manualDownloadNoComicData' => '云端还没有可用的漫画数据（尚未上传或数据不完整）',
 			'settings.manualSyncFailed' => '手动同步失败',
 			'settings.appBehavior' => '应用行为',
 			'settings.splashPage' => '开屏页',
@@ -5292,6 +5621,11 @@ extension on Translations {
 			'settings.clickCoverToStartReadingSubtitle' => '在漫画详情页点击封面直接开始阅读',
 			'settings.androidKeepAlive' => '后台保活',
 			'settings.androidKeepAliveSubtitle' => '开启后通过前台服务尽量保持应用在后台运行，会显示常驻通知',
+			'settings.iosBackgroundKeepAlive' => 'iOS 后台保活（实验性）',
+			'settings.iosBackgroundKeepAliveSubtitle' => '循环播放无声音频以保持下载继续；耗电增加，来电或系统中断可能使其失效',
+			'settings.iosBackgroundKeepAliveWarningTitle' => '开启实验性后台保活？',
+			'settings.iosBackgroundKeepAliveWarningBody' => '应用会在后台循环播放无声音频来维持插件下载。这会增加耗电，来电、Siri 或系统中断可能让保活失效。',
+			'settings.iosBackgroundKeepAliveWarningConfirm' => '仍然开启',
 			'settings.backPressExit' => '返回键退出',
 			'settings.backPressExitSubtitle' => '开启后在首页按返回键将退出应用，关闭则仅返回首页',
 			'settings.bookshelf' => '书架设置',
@@ -5509,11 +5843,18 @@ extension on Translations {
 			'bookshelf.filter' => '筛选',
 			'bookshelf.display' => '显示',
 			'bookshelf.hideFolders' => '不显示文件夹',
+			'bookshelf.hideFolderComics' => '隐藏文件夹及内部漫画',
+			'bookshelf.searchFolder' => '搜索文件夹',
+			'bookshelf.noMatchingFolder' => '没有匹配的文件夹',
 			'bookshelf.gridColumns' => '网格列数',
 			'bookshelf.gridColumnsAuto' => '自动',
 			'bookshelf.gridColumnsCount' => ({required Object count}) => '${count} 列',
 			'bookshelf.searchList' => '搜索列表',
 			'bookshelf.newFolder' => '新建文件夹',
+			'bookshelf.reorderFolders' => '文件夹排序',
+			'bookshelf.resetFolderOrder' => '恢复默认',
+			'bookshelf.reorderFoldersHint' => '拖动右侧手柄或长按行调整当前目录的文件夹顺序',
+			'bookshelf.pinFolderToTop' => '置顶',
 			'bookshelf.changeFolderCover' => '更换封面',
 			'bookshelf.folderCoverAuto' => '自动（使用最新加入的漫画）',
 			'bookshelf.folderCoverEmpty' => '该文件夹里还没有漫画',
@@ -5525,6 +5866,8 @@ extension on Translations {
 			'bookshelf.importExternalFolderHint' => '扫描文件夹中的图片与压缩包',
 			'bookshelf.importExternalArchive' => '选择压缩包',
 			'bookshelf.importExternalArchiveHint' => '支持 CBZ / CBR / CB7 / CBT',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.importExternalCompleted' => ({required Object title, required Object chapters, required Object images}) => '导入完成：${title}（${chapters} 章 / ${images} 张图）',
 			'bookshelf.importUncategorized' => '未分类',
 			'bookshelf.folderHint' => '书架说明',
@@ -5544,8 +5887,11 @@ extension on Translations {
 			'bookshelf.deselectAll' => '取消全选',
 			'bookshelf.renameFolder' => '重命名收藏夹',
 			'bookshelf.createFolder' => '新建收藏夹',
-			_ => null,
-		} ?? switch (path) {
+			'bookshelf.folderActions' => '文件夹',
+			'bookshelf.dissolveFolders' => '解散文件夹',
+			'bookshelf.dissolveDescription' => '确认解散文件夹？',
+			'bookshelf.pendingItems' => '待添加项目',
+			'bookshelf.addItems' => '添加项目',
 			'bookshelf.multiSelect' => '多选',
 			'bookshelf.copyTo' => '复制到',
 			'bookshelf.batchExport' => '批量导出',
@@ -5628,6 +5974,8 @@ extension on Translations {
 			'comicEdit.addChapter' => '新增章节',
 			'comicEdit.addChapterHint' => '输入新章节名称',
 			'comicEdit.renameChapter' => '重命名章节',
+			'comicEdit.deleteChapter' => '删除章节',
+			'comicEdit.deleteChapterConfirm' => ({required Object name}) => '确定删除章节「${name}」及其未被引用的图片吗？',
 			'comicEdit.pagesCount' => ({required Object count}) => '${count} 页',
 			'comicEdit.emptyChapter' => '本章暂无图片',
 			'comicEdit.selectChapter' => '选择章节',
@@ -5645,6 +5993,7 @@ extension on Translations {
 			'comicEdit.coverUpdated' => '封面已更新',
 			'comicEdit.chapterAdded' => '章节已新增',
 			'comicEdit.chapterRenamed' => '章节已重命名',
+			'comicEdit.chapterDeleted' => '章节已删除',
 			'comicEdit.importChapters' => '导入章节',
 			'comicEdit.importImages' => '导入图片',
 			'comicEdit.chaptersImported' => '章节已导入',
@@ -5803,6 +6152,13 @@ extension on Translations {
 			'reader.preloadImageCountSubtitle' => '提前下载当前阅读位置之后的图片',
 			'reader.preloadChapterCount' => '预加载章节数量',
 			'reader.preloadChapterCountSubtitle' => '提前加载后续章节信息',
+			'reader.imageDecodeMode' => '图片解码模式',
+			'reader.imageDecodeSmart' => '智能高清',
+			'reader.imageDecodeSmartSubtitle' => '平时按屏幕像素解码省内存；放大后自动对当前页面切换为原图分辨率',
+			'reader.imageDecodeScreen' => '屏幕像素',
+			'reader.imageDecodeScreenSubtitle' => '始终按屏幕物理像素宽度解码，最省内存，但低分辨率屏幕放大后会发虚',
+			'reader.imageDecodeOriginal' => '原图分辨率',
+			'reader.imageDecodeOriginalSubtitle' => '始终按原图完整分辨率解码，清晰度最高但会占用更多内存',
 			'reader.background' => '阅读背景',
 			'reader.auto' => '自动',
 			'reader.black' => '黑色',
@@ -5869,6 +6225,10 @@ extension on Translations {
 			'reader.experimentalFeatures' => '实验性功能',
 			'reader.zoomedContinuousScroll' => '条漫放大后连续滚动',
 			'reader.zoomedContinuousScrollSubtitle' => '仅条漫模式。放大后单指上下拖动可继续滚动；手势异常时请关闭',
+			'reader.webtoonScrollSection' => '条漫滑动',
+			'reader.webtoonScrollLimit' => '限制条漫滑动速度',
+			'reader.webtoonScrollLimitSubtitle' => '降低单次滑动后的惯性滑行距离并关闭连划加速',
+			'reader.webtoonScrollSpeed' => '滑动惯性强度',
 			'reader.screenHeightPercent' => '% 屏高',
 			'reader.milliseconds' => 'ms',
 			'reader.percent' => '%',
@@ -6020,6 +6380,8 @@ extension on Translations {
 			'comments.postComment' => '发表评论',
 			'comments.postCommentHint' => '输入评论内容',
 			'comments.postReply' => '回复评论',
+			_ => null,
+		} ?? switch (path) {
 			'comments.postReplyHint' => '输入回复内容',
 			'comments.cancel' => '取消',
 			'comments.confirm' => '确认',
@@ -6058,8 +6420,6 @@ extension on Translations {
 			'dataBackup.exportData' => '导出数据',
 			'dataBackup.exportDataSubtitle' => '将设置与数据打包为 zip',
 			'dataBackup.importData' => '导入数据',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.importDataSubtitle' => '从 zip 文件恢复数据',
 			'dataBackup.selectExportDirFailed' => '选择导出目录失败',
 			'dataBackup.exporting' => '正在导出，请耐心等待…',
@@ -6198,6 +6558,8 @@ extension on Translations {
 			'about.projectLink' => '前往 GitHub 仓库 (breeze-project-org/Breeze) ⭐',
 			'about.contact' => '联系方式',
 			'about.contactDesc' => '有任何想法或问题，欢迎来找我聊聊~',
+			'about.telegramDesc' => 'Telegram 交流群组',
+			'about.matrixDesc' => '无需手机号即可注册，与电报群组消息互通',
 			'about.feedback' => '反馈与建议',
 			'about.feedbackDesc' => '发现BUG或者有新的点子？',
 			'about.feedbackLink' => '在 GitHub Issues 中提出',
@@ -6401,6 +6763,54 @@ extension on Translations {
 			'comicFollow.updateTitle' => '追更更新',
 			'comicFollow.updatedComicsSingle' => '有 1 部漫画更新',
 			'comicFollow.updatedComicsMultiple' => ({required Object count}) => '有 ${count} 部漫画更新',
+			'searchSubscription.title' => '搜索订阅',
+			'searchSubscription.comicFollowTab' => '漫画追更',
+			'searchSubscription.loadFailed' => ({required Object result}) => '加载失败：${result}',
+			'searchSubscription.empty' => '暂无搜索订阅',
+			'searchSubscription.emptyHint' => '在搜索结果页打开右下角菜单，选择「订阅此搜索」即可加入',
+			'searchSubscription.all' => '全部',
+			'searchSubscription.unread' => '有更新未读',
+			'searchSubscription.noUnread' => '暂无已更新未读订阅',
+			'searchSubscription.showAll' => '显示全部',
+			'searchSubscription.sortRecentCheck' => '最近检测',
+			'searchSubscription.sortRecentUpdate' => '最近更新',
+			'searchSubscription.sortSubscribed' => '订阅时间',
+			'searchSubscription.checkTime' => ({required Object time}) => '检测时间：${time}',
+			'searchSubscription.neverChecked' => '尚未检测',
+			'searchSubscription.refreshHint' => '刷新检测',
+			'searchSubscription.checkDone' => '已检测，暂无更新',
+			'searchSubscription.markAllReadHint' => '全部标为已读',
+			'searchSubscription.markAllReadDone' => '已全部标为已读',
+			'searchSubscription.checkFailedTapRetry' => '检测失败，点击重试',
+			'searchSubscription.retry' => '重试',
+			'searchSubscription.updatedBadge' => '有更新',
+			'searchSubscription.updateBadge' => '更新',
+			'searchSubscription.unreadCountBadge' => ({required Object count}) => '新增 ${count} 话',
+			'searchSubscription.chapterUnit' => '话',
+			'searchSubscription.checkedJustNow' => '刚刚检测',
+			'searchSubscription.checkedMinutesAgo' => ({required Object minutes}) => '${minutes} 分钟前检测',
+			'searchSubscription.checkedHoursAgo' => ({required Object hours}) => '${hours} 小时前检测',
+			'searchSubscription.checkedDaysAgo' => ({required Object days}) => '${days} 天前检测',
+			'searchSubscription.deleteHint' => '删除订阅',
+			'searchSubscription.deleteConfirm' => ({required Object title}) => '确定不再订阅「${title}」吗？',
+			'searchSubscription.deleted' => '已取消订阅',
+			'searchSubscription.subscribe' => '订阅此搜索',
+			'searchSubscription.unsubscribe' => '取消订阅',
+			'searchSubscription.subscribeSuccess' => '已订阅此搜索',
+			'searchSubscription.subscribeEmptyPage' => '第 1 页没有可订阅的漫画，请先调整筛选条件',
+			'searchSubscription.subscribeNoSource' => '当前搜索缺少图源，无法订阅',
+			'searchSubscription.subscribeFailed' => ({required Object error}) => '订阅失败：${error}',
+			'searchSubscription.subscribeLoadingDetail' => '正在获取章节信息…',
+			'searchSubscription.subscribeDetailFallback' => '章节信息获取失败，已按 0 话订阅',
+			'searchSubscription.sortReminderTitle' => '订阅前请确认排序',
+			'searchSubscription.sortReminderBody' => '如果该图源支持排序，请先把排序切换为「按时间从新到旧」。否则最新内容不一定排在第 1 页，更新就检测不到。',
+			'searchSubscription.sortReminderCountdownHint' => ({required Object seconds}) => '请仔细阅读（${seconds} 秒后可确认）',
+			'searchSubscription.sortReminderCountdownLabel' => ({required Object seconds}) => '${seconds} s',
+			'searchSubscription.updateChannelName' => '搜索订阅更新',
+			'searchSubscription.updateChannelDesc' => '搜索订阅检测到新内容时推送',
+			'searchSubscription.updateTitle' => '搜索订阅更新',
+			'searchSubscription.updatedSingle' => '有 1 个搜索订阅更新',
+			'searchSubscription.updatedMultiple' => ({required Object count}) => '有 ${count} 个搜索订阅更新',
 			'changelog.title' => '更新日志',
 			'changelog.loadFailed' => '加载失败',
 			'changelog.loadFailedWithError' => ({required Object error}) => '加载失败: ${error}',
@@ -6465,6 +6875,13 @@ extension on Translations {
 			'download.selectChaptersPrompt' => '请选择要下载的章节',
 			'download.taskStarted' => '下载任务已启动',
 			'download.taskStartFailed' => ({required Object error}) => '下载任务启动失败，${error}',
+			'download.queue' => '下载队列',
+			'download.noCompletedTasks' => '暂无已完成任务',
+			'download.sortComicName' => '漫画名称',
+			'download.clearCompletedConfirm' => '确定清除所有已完成的下载任务记录吗？不会删除书架中的漫画或已下载的图片。',
+			'download.completedCleared' => '已清除已完成记录',
+			'download.historyDisabledHint' => '已关闭保留下载历史，任务完成后将自动清理',
+			'download.removeGroupRecords' => '移除该漫画的记录',
 			'download.noTasks' => '暂无下载任务',
 			'download.downloading' => '正在下载',
 			'download.pending' => ({required Object count}) => '等待中 (${count})',
@@ -6473,6 +6890,15 @@ extension on Translations {
 			'download.deleteLastChapterContent' => '删除当前章节后，会删除下载记录，是否确认删除？',
 			'download.cancelTask' => '取消任务',
 			'download.cancelTaskConfirm' => ({required Object comicName}) => '确定要取消下载 ${comicName} 吗？',
+			'download.cancelDownload' => '取消下载',
+			'download.cancelAll' => '取消全部',
+			'download.cancelAllConfirm' => ({required Object count}) => '确定要取消全部 ${count} 个下载任务吗？已完成的章节不会被删除。',
+			'download.cancelGroup' => '取消该漫画的全部任务',
+			_ => null,
+		} ?? switch (path) {
+			'download.cancelGroupConfirm' => ({required Object comicName, required Object count}) => '确定要取消 ${comicName} 的全部 ${count} 个下载任务吗？已完成的章节不会被删除。',
+			'download.cancelSelectedConfirm' => ({required Object count}) => '确定要取消下载已选中的 ${count} 个章节吗？',
+			'download.tasksCancelled' => '已取消下载任务',
 			'download.paused' => '已暂停',
 			'download.completed' => '已完成',
 			'download.failed' => '失败',
@@ -6494,6 +6920,8 @@ extension on Translations {
 			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} 下载失败 ${error}',
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} 任务已存在',
 			'download.downloadChapters' => '下载章节',
+			'download.batteryOptimizationHintTitle' => '确保后台下载正常',
+			'download.batteryOptimizationHintBody' => '部分安卓系统会在锁屏或切到后台后限制联网，导致下载暂停。\n\n为了确保后台下载正常，建议在系统设置中关闭本应用的电池优化（或设为“无限制/不受限制”），并允许自启动和后台运行。不同品牌入口不同，可在设置中搜索“电池优化”“自启动”或“后台运行”；找不到时也可以搜索对应品牌的操作步骤或询问 AI。',
 			'download.downloadedProgress' => ({required Object done, required Object total}) => '已下载 ${done} / ${total}',
 			'download.allDownloaded' => '全部章节已下载',
 			'download.noDownloadableChapters' => '没有可下载的章节',

@@ -14,9 +14,11 @@ import 'package:zephyr/database/repositories/legacy_comic_repository.dart';
 import 'package:zephyr/database/repositories/plugin_repository.dart';
 import 'package:zephyr/database/repositories/reader_repository.dart';
 import 'package:zephyr/database/repositories/search_bookmark_repository.dart';
+import 'package:zephyr/database/repositories/search_subscription_repository.dart';
 import 'package:zephyr/database/repositories/unified_comic_repository.dart';
 import 'package:zephyr/database/repositories/user_setting_repository.dart';
 import 'package:zephyr/object_box/model.dart';
+import 'package:zephyr/model/comic_info_meta.dart';
 import 'package:zephyr/src/rust/api/database.dart' as rust;
 import 'package:zephyr/util/async/worker_pool.dart';
 import 'package:zephyr/util/rust/rust_loader.dart';
@@ -121,6 +123,10 @@ class SqliteDatabase implements SqlDatabase {
       SqliteSearchBookmarkRepository(_db);
 
   @override
+  late final SearchSubscriptionRepository searchSubscriptions =
+      SqliteSearchSubscriptionRepository(_db);
+
+  @override
   late final DownloadTaskRepository downloadTasks =
       SqliteDownloadTaskRepository(_db);
 
@@ -159,10 +165,67 @@ class SqliteDatabase implements SqlDatabase {
   Stream<Set<String>> get changes => _db.changes;
 
   @override
+  Future<UnifiedComicDownload> saveEditedDownload({
+    required UnifiedComicDownload original,
+    required String chapters,
+    required String detailJson,
+    String? titleOverride,
+    ComicImage? coverOverride,
+  }) => transaction((_) async {
+    if (await hasIncompleteDownload(original.source, original.comicId)) {
+      throw const ComicEditLockedException();
+    }
+    final latest = await downloads.getByKey(original.uniqueKey);
+    if (latest == null ||
+        latest.id != original.id ||
+        latest.deleted ||
+        latest.chapters != original.chapters ||
+        latest.detailJson != original.detailJson) {
+      throw StateError('Comic changed since opening the editor');
+    }
+    final now = DateTime.now().toUtc();
+    latest
+      ..chapters = chapters
+      ..detailJson = detailJson
+      ..updatedAt = now;
+    if (titleOverride != null) {
+      latest
+        ..title = titleOverride
+        ..titleOverride = titleOverride;
+    }
+    if (coverOverride != null) {
+      latest
+        ..cover = coverOverride
+        ..coverOverride = coverOverride;
+    }
+    await downloads.put(latest);
+    if (titleOverride != null || coverOverride != null) {
+      final history = await histories.getByKey(latest.uniqueKey);
+      if (history != null && !history.deleted) {
+        history
+          ..title = latest.title
+          ..cover = latest.cover
+          ..updatedAt = now;
+        await histories.put(history);
+      }
+      final favorite = await favorites.getByKey(latest.uniqueKey);
+      if (favorite != null && !favorite.deleted) {
+        favorite
+          ..title = latest.title
+          ..cover = latest.cover
+          ..updatedAt = now;
+        await favorites.put(favorite);
+      }
+    }
+    return latest;
+  });
+
+  @override
   Future<void> replaceSyncedComicData({
     required List<UnifiedComicFavorite> favorites,
     required List<UnifiedComicHistory> histories,
     required List<ComicFollow> follows,
+    required List<SearchSubscription> searchSubscriptions,
     required List<ComicReadPreference> readPreferences,
     required List<ComicReadChapter> readChapters,
     required List<ComicFolder> folders,
@@ -174,6 +237,7 @@ class SqliteDatabase implements SqlDatabase {
         'favorites': _encode(favorites),
         'histories': _encode(histories),
         'follows': _encode(follows),
+        'searchSubscriptions': _encode(searchSubscriptions),
         'readPreferences': _encode(readPreferences),
         'readChapters': _encode(readChapters),
         'folders': _encode(folders),
@@ -238,15 +302,16 @@ class SqliteDatabase implements SqlDatabase {
 
   @override
   Future<R> runInIsolateWithDb<R>(FutureOr<R> Function(Database db) task) {
-    return runInIsolate(_runDbTask<R>, (handle: _db.handle, task: task));
+    return _db.runInIsolateWithDb(
+      (breezeDb) => task(SqliteDatabase._(breezeDb)),
+    );
   }
 
   @override
   Future<R> runInWorkerWithDb<R>(FutureOr<R> Function(Database db) task) {
-    // 句柄必须在调用方 isolate 取好：闭包只能捕获可跨 isolate 发送的值，
-    // 不能带上 `_db`（BreezeDatabase 不可发送）。
-    final message = (handle: _db.handle, task: task);
-    return runInWorker(() => _runDbTask<R>(message));
+    return _db.runInWorkerWithDb(
+      (breezeDb) => task(SqliteDatabase._(breezeDb)),
+    );
   }
 
   @override
@@ -286,18 +351,6 @@ List<Map<String, dynamic>> _encode(
 ) => <Map<String, dynamic>>[
   for (final dynamic value in values) value.toJson() as Map<String, dynamic>,
 ];
-
-/// 一次后台数据库任务：连接句柄由调用方 isolate 取好，任务在目标 isolate 执行。
-typedef _DbTaskMessage<R> = ({
-  int handle,
-  FutureOr<R> Function(Database db) task,
-});
-
-/// isolate 入口：`initRustLib()` + 重建门面后执行任务。
-Future<R> _runDbTask<R>(_DbTaskMessage<R> message) async {
-  await initRustLib();
-  return message.task(SqliteDatabase.fromHandle(message.handle));
-}
 
 /// 在 worker 池内读取全库 JSON 并落盘：全库序列化/编码不占 UI isolate。
 Future<void> _writeAllDataJsonFile(

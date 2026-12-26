@@ -96,10 +96,8 @@ class LocalDownloadBackend implements DownloadBackend {
   DownloadBackendKind get kind => DownloadBackendKind.local;
 
   @override
-  Future<void> enqueueAll(List<DownloadTaskJson> tasks) async {
-    for (final task in tasks) {
-      await DownloadQueueManager.instance.addTask(task);
-    }
+  Future<void> enqueueAll(List<DownloadTaskJson> tasks) {
+    return DownloadQueueManager.instance.addTasks(tasks);
   }
 
   @override
@@ -179,6 +177,9 @@ class LocalDownloadBackend implements DownloadBackend {
 }
 
 /// 远端下载后端：把任务交给 `breeze-server`，从服务端下载库读取。
+///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
 ///
 /// 关键设计：
 /// - 服务端对同一本漫画只保一个任务（`taskKey = source:comicId`），
@@ -417,6 +418,18 @@ class RemoteDownloadBackend implements DownloadBackend {
       logger.w('重试服务端任务失败: $taskKey', error: error);
     }
     _publishTasks();
+  }
+
+  /// 取消服务端当前所有活跃（排队中 / 运行中）任务。
+  Future<int> cancelAllActiveTasks() async {
+    final activeKeys = <String>[
+      for (final task in _tasks.values)
+        if (task.isActive && task.key.isNotEmpty) task.key,
+    ];
+    for (final key in activeKeys) {
+      await cancelTaskByKey(key);
+    }
+    return activeKeys.length;
   }
 
   /// 从服务端队列移除已结束的任务（不影响磁盘文件）。

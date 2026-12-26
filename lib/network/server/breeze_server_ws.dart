@@ -1,5 +1,8 @@
 /// `breeze-server` 的 WebSocket 实时事件客户端。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 只依赖 `package:web_socket_channel`，不引入 `dart:io`，Web Build 可直接复用。
 /// 服务端帧格式为 `{"kind": "...", "at": <epochMs>, "data": ...}`，类型有
 /// `hello` / `download.task` / `download.progress` / `db.change` / `lagged` / `pong`。

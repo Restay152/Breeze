@@ -1,26 +1,17 @@
 import 'dart:convert';
 
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/config/client_mode/app_client_mode.dart';
-import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/network/server/breeze_server_client.dart';
 import 'package:zephyr/network/server/server_session.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
 import 'package:zephyr/page/setting/global/sync_setting_page.dart';
 import 'package:zephyr/ui/ui.dart';
 
 import '../network/server/support/fake_breeze_server.dart';
-
-class _TestGlobalSettingCubit extends GlobalSettingCubit {
-  @override
-  void updateState(GlobalSettingState Function(GlobalSettingState) updates) {
-    emit(updates(state));
-  }
-}
+import '../support/global_setting_test_helper.dart';
 
 /// C/S 模式下 `SyncSettingPage` 只读服务端状态、把动作发给服务端，
 /// 不再走客户端侧的 WebDAV / S3 同步实现。
@@ -54,19 +45,9 @@ void main() {
   });
 
   Future<void> pumpPage(WidgetTester tester) async {
+    resetGlobalSettingForTest();
     await tester.pumpWidget(
-      MultiBlocProvider(
-        providers: [
-          BlocProvider<GlobalSettingCubit>.value(
-            value: _TestGlobalSettingCubit(),
-          ),
-          BlocProvider<ComicFollowCubit>(create: (_) => ComicFollowCubit()),
-          BlocProvider<PluginRegistryCubit>(
-            create: (_) => PluginRegistryCubit(),
-          ),
-        ],
-        child: const MaterialApp(home: SyncSettingPage()),
-      ),
+      ProviderScope(child: const MaterialApp(home: SyncSettingPage())),
     );
     await tester.pumpAndSettle();
   }

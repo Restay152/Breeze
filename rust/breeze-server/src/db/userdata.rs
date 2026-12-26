@@ -1,5 +1,5 @@
 //! 通用用户数据表：收藏、历史、文件夹、链接、关注、阅读偏好、已读章节、
-//! 搜索书签与用户设置。
+//! 搜索书签、搜索订阅与用户设置。
 //!
 //! 这几张表的形状高度一致（`uniqueKey` 主键 + 一堆 JSON 文本列），因此用一份
 //! 表描述（[`TableSpec`]）驱动读写，避免为每张表手写一遍 SQL：
@@ -91,6 +91,7 @@ const FOLDER_COLUMNS: &[&str] = &[
     "syncId",
     "parentSyncId",
     "coverComicUniqueKey",
+    "sortOrder",
 ];
 
 const LINK_COLUMNS: &[&str] = &[
@@ -158,6 +159,26 @@ const SEARCH_BOOKMARK_COLUMNS: &[&str] = &[
     "createdAt",
     "updatedAt",
     "anchorIndex",
+];
+
+const SEARCH_SUBSCRIPTION_COLUMNS: &[&str] = &[
+    "uniqueKey",
+    "source",
+    "keyword",
+    "externJson",
+    "lastFirstComicId",
+    "lastFirstComicTitle",
+    "lastFirstChapterCount",
+    "detectedFirstComicId",
+    "detectedFirstComicTitle",
+    "detectedFirstChapterCount",
+    "cover",
+    "hasUpdate",
+    "updateTime",
+    "deleted",
+    "createdAt",
+    "updatedAt",
+    "schemaVersion",
 ];
 
 const SETTING_COLUMNS: &[&str] = &[
@@ -234,6 +255,13 @@ pub const TABLES: &[TableSpec] = &[
         key_column: "uniqueKey",
         columns: SEARCH_BOOKMARK_COLUMNS,
         tombstone: Tombstone::None,
+    },
+    TableSpec {
+        route: "search-subscriptions",
+        table: "SearchSubscription",
+        key_column: "uniqueKey",
+        columns: SEARCH_SUBSCRIPTION_COLUMNS,
+        tombstone: Tombstone::DeletedFlag { clear_columns: &[] },
     },
     TableSpec {
         route: "settings",
@@ -426,6 +454,7 @@ mod tests {
             "read-preferences",
             "read-chapters",
             "search-bookmarks",
+            "search-subscriptions",
             "settings",
         ] {
             assert!(spec(route).is_some(), "{route} missing");

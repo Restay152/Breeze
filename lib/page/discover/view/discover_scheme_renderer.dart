@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:zephyr/widgets/comic_cover_transition.dart';
 import 'package:zephyr/type/pipe.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/util/device/responsive.dart';
@@ -25,12 +26,17 @@ class DiscoverSchemeRenderer {
     required Map<String, dynamic> scheme,
     required Map<String, dynamic> data,
     required Future<void> Function() onReachBottom,
-    required Future<void> Function(Map<String, dynamic> action) onAction,
+    required Future<void> Function(
+      Map<String, dynamic> action, [
+      BuildContext? coverContext,
+    ])
+    onAction,
     required bool isLoadingMore,
     required bool showLoadMoreRetry,
     required VoidCallback onRetryLoadMore,
     bool shrinkWrap = false,
     ScrollPhysics? physics,
+    double bottomPadding = 0,
   }) {
     final body = asJsonMap(scheme['body']);
     final content = _buildNode(
@@ -67,10 +73,15 @@ class DiscoverSchemeRenderer {
         }
         return false;
       },
-      child: ListView(
-        physics: physics ?? const AlwaysScrollableScrollPhysics(),
-        shrinkWrap: shrinkWrap,
-        children: children,
+      child: ComicCoverSurface(
+        child: ListView(
+          physics: physics ?? const AlwaysScrollableScrollPhysics(),
+          shrinkWrap: shrinkWrap,
+          padding: bottomPadding > 0
+              ? EdgeInsets.only(bottom: bottomPadding)
+              : null,
+          children: children,
+        ).withWindowsWheel(),
       ),
     );
   }
@@ -80,7 +91,11 @@ class DiscoverSchemeRenderer {
     required Map<String, dynamic> node,
     required Map<String, dynamic> data,
     required String from,
-    required Future<void> Function(Map<String, dynamic> action) onAction,
+    required Future<void> Function(
+      Map<String, dynamic> action, [
+      BuildContext? coverContext,
+    ])
+    onAction,
   }) {
     final type = node['type']?.toString() ?? '';
     switch (type) {
@@ -132,7 +147,11 @@ class DiscoverSchemeRenderer {
   Widget _buildChipList(
     BuildContext context,
     List<Map<String, dynamic>> items,
-    Future<void> Function(Map<String, dynamic> action) onAction,
+    Future<void> Function(
+      Map<String, dynamic> action, [
+      BuildContext? coverContext,
+    ])
+    onAction,
   ) {
     if (items.isEmpty) {
       return const SizedBox.shrink();
@@ -158,7 +177,11 @@ class DiscoverSchemeRenderer {
     BuildContext context,
     List<Map<String, dynamic>> items,
     String from,
-    Future<void> Function(Map<String, dynamic> action) onAction,
+    Future<void> Function(
+      Map<String, dynamic> action, [
+      BuildContext? coverContext,
+    ])
+    onAction,
   ) {
     if (items.isEmpty) {
       return const SizedBox.shrink();
@@ -186,43 +209,47 @@ class DiscoverSchemeRenderer {
         final coverUrl = cover['url']?.toString().trim() ?? '';
         final coverPath = cover['path']?.toString().trim() ?? '';
 
-        return GestureDetector(
-          onTap: () => onAction(asJsonMap(item['action'])),
-          child: Column(
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => CoverWidget(
-                      fileServer: coverUrl,
-                      path: coverPath,
-                      id: title,
-                      pictureType: PictureType.category,
-                      from: from,
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight,
+        return Builder(
+          builder: (cardContext) => GestureDetector(
+            onTap: () => onAction(asJsonMap(item['action']), cardContext),
+            child: Column(
+              children: [
+                AspectRatio(
+                  aspectRatio: 1,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => CoverWidget(
+                        title: title,
+                        fileServer: coverUrl,
+                        path: coverPath,
+                        id: title,
+                        pictureType: PictureType.category,
+                        cornerRadius: 12,
+                        from: from,
+                        width: constraints.maxWidth,
+                        height: constraints.maxHeight,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 5),
-              Flexible(
-                child: Text(
-                  title.let(convertChineseForDisplay),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: m.bodyLarge,
-                    fontWeight: FontWeight.w500,
-                    color: context.calm.text2,
-                    height: 1.3,
+                const SizedBox(height: 5),
+                Flexible(
+                  child: Text(
+                    title.let(convertChineseForDisplay),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: m.bodyLarge,
+                      fontWeight: FontWeight.w500,
+                      color: context.calm.text2,
+                      height: 1.3,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -233,7 +260,11 @@ class DiscoverSchemeRenderer {
     BuildContext context,
     List<Map<String, dynamic>> sections,
     String from,
-    Future<void> Function(Map<String, dynamic> action) onAction,
+    Future<void> Function(
+      Map<String, dynamic> action, [
+      BuildContext? coverContext,
+    ])
+    onAction,
   ) {
     if (sections.isEmpty) {
       return const SizedBox.shrink();
@@ -283,7 +314,11 @@ class DiscoverSchemeRenderer {
     required String from,
     required String title,
     required Map<String, dynamic> action,
-    required Future<void> Function(Map<String, dynamic> action) onAction,
+    required Future<void> Function(
+      Map<String, dynamic> action, [
+      BuildContext? coverContext,
+    ])
+    onAction,
   }) {
     if (items.isEmpty) {
       return const SizedBox.shrink();

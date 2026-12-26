@@ -2,7 +2,70 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/ui/components/calm_button.dart';
 import 'package:zephyr/ui/components/calm_feedback.dart';
+import 'package:zephyr/ui/components/calm_scroll.dart';
 import 'package:zephyr/ui/theme/calm_theme.dart';
+
+/// 封面与图片网格共用的多选标记，保留节点才能在退出选择时反向播放。
+class CalmSelectionBadge extends StatelessWidget {
+  const CalmSelectionBadge({
+    super.key,
+    required this.visible,
+    required this.selected,
+    this.size,
+  });
+  final bool visible;
+  final bool selected;
+  final double? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.calm;
+    final m = context.calmMetrics;
+    return AnimatedScale(
+      scale: visible ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+      child: AnimatedOpacity(
+        opacity: visible ? 1.0 : 0.0,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          alignment: Alignment.center,
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          width: size ?? (m.isMobile ? 32 : 28),
+          height: size ?? (m.isMobile ? 32 : 28),
+          decoration: BoxDecoration(
+            color: selected ? c.accent : c.surface.withValues(alpha: 0.92),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? c.surface : c.border,
+              width: 1.5,
+            ),
+            boxShadow: c.shadowSm,
+          ),
+          // 快速回拖可能在淡出结束前再次选中。保留两层图标，不累积相同的键。
+          child: AnimatedCrossFade(
+            duration: const Duration(milliseconds: 160),
+            crossFadeState: selected
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: Icon(
+              Icons.radio_button_unchecked,
+              color: c.text3,
+              size: m.isMobile ? 20 : 17,
+            ),
+            secondChild: Icon(
+              Icons.check_rounded,
+              color: c.accentFg,
+              size: m.isMobile ? 20 : 17,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// 常规二态复选框（柔和圆角方框 + 缩放对勾）。
 class CalmCheckbox extends StatelessWidget {
@@ -93,7 +156,7 @@ class CalmCheckboxTile extends StatelessWidget {
             vertical: m.rowVPadding(c),
           ),
           decoration: BoxDecoration(
-            color: value ? c.accentSoft : Colors.transparent,
+            color: value ? c.accentSoft : c.accentSoft.withValues(alpha: 0),
             borderRadius: BorderRadius.circular(11),
           ),
           child: Row(
@@ -345,7 +408,7 @@ class _CalmPinFieldState extends State<CalmPinField> {
                           ? c.accent
                           : i < text.length
                           ? c.accentBorder
-                          : Colors.transparent,
+                          : c.accentBorder.withValues(alpha: 0),
                       width: 1.6,
                     ),
                   ),
@@ -462,7 +525,7 @@ Future<Set<T>?> showCalmMultiChoiceDialog<T>(
                     },
                   );
                 },
-              ),
+              ).withWindowsWheel(),
             ),
           ],
         );

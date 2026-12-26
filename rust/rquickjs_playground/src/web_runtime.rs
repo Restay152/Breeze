@@ -114,6 +114,8 @@ const WEB_POLYFILL_CORE: &str = concat!(
     "\n",
     include_str!("../js/06_url.js"),
     "\n",
+    include_str!("../js/06b_url_rust_patch.js"),
+    "\n",
     include_str!("../js/07_intl.js"),
     "\n",
     include_str!("../js/10_headers.js"),
@@ -147,6 +149,8 @@ pub const WEB_POLYFILL: &str = concat!(
     include_str!("../js/05_structured_clone.js"),
     "\n",
     include_str!("../js/06_url.js"),
+    "\n",
+    include_str!("../js/06b_url_rust_patch.js"),
     "\n",
     include_str!("../js/07_intl.js"),
     "\n",
@@ -492,6 +496,8 @@ pub fn install_host_bindings(
     }
     globals.set("__sourcemap_lookup", Func::from(sourcemap_lookup))?;
     crate::html::js_binding::install(ctx)?;
+    crate::xml::js_binding::install(ctx)?;
+    crate::regex::js_binding::install(ctx)?;
     Ok(())
 }
 

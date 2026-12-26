@@ -1,17 +1,9 @@
 // 全局设置
 
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/setting_updated_at.dart';
-import 'package:zephyr/i18n/i18n_helper.dart';
 import 'package:zephyr/i18n/strings.g.dart';
-import 'package:zephyr/main.dart';
-import 'package:zephyr/network/server/server_endpoint.dart';
-import 'package:zephyr/ui/theme/calm_theme.dart';
 import 'package:zephyr/util/json/converter.dart';
 
 part 'global_setting.freezed.dart';
@@ -22,6 +14,13 @@ enum ReaderInfoVerticalPosition { top, bottom }
 enum ReaderInfoHorizontalPosition { left, center, right }
 
 enum ReaderBackgroundMode { auto, black, white, grey }
+
+/// 阅读页图片解码模式。
+///
+/// - [smart]：平时按屏幕物理像素宽度解码，放大后当前活跃页自动切换为原图分辨率。
+/// - [screenFit]：始终按屏幕物理像素宽度解码，内存占用最低。
+/// - [original]：始终按原图分辨率解码。
+enum ReaderImageDecodeMode { smart, screenFit, original }
 
 enum ReaderTapPageTurnMode { fullScreen, leftHand, rightHand }
 
@@ -178,7 +177,20 @@ extension ReadSettingStateBackgroundColor on ReadSettingState {
 
 GlobalSettingState _globalSettingState = const GlobalSettingState();
 
+/// 进程级全局设置快照。
+///
+/// 拿不到 `WidgetRef` 的地方（路由构建器等）直接读它；写入口只有
+/// [updateGlobalSettingSnapshot]，调用方应当是
+/// `GlobalSettingStore`（见 `lib/provider/global_setting_provider.dart`）。
 GlobalSettingState get globalSetting => _globalSettingState;
+
+/// 包内同步：替换进程级全局设置快照。
+///
+/// 只允许 `GlobalSettingStore` 调用；业务代码请走
+/// `globalSettingNotifierProvider` 或 `ref.read(globalSettingNotifierProvider.notifier)`。
+void updateGlobalSettingSnapshot(GlobalSettingState value) {
+  _globalSettingState = value;
+}
 
 /// 桌面平台（含 Web）：滚动条可以靠鼠标悬停重新唤出并拖动。
 bool get isDesktopScrollbarPlatform {
@@ -208,7 +220,10 @@ abstract class GlobalSettingState with _$GlobalSettingState {
     @Default(0) int welcomePageNum,
     @Default(true) bool showPluginHome,
     @Default(true) bool showPluginCloudFavorite,
+    @Default(false) bool useLegacyNavigationBar,
     @Default(true) bool showSearchBookmark,
+    // 搜索订阅：关闭后隐藏追更页页签与结果页订阅入口，并停止启动检测。
+    @Default(true) bool showSearchSubscription,
     // null = 跟随平台默认值（桌面端显示、移动端隐藏），用户切换后写入显式值。
     bool? showScrollbar,
     @Default(false) bool alwaysShowScrollbar,
@@ -230,9 +245,12 @@ abstract class GlobalSettingState with _$GlobalSettingState {
     @Default('') String logAddress,
     @Default(false) bool forceEnableImpeller,
     @Default(false) bool androidKeepAliveEnabled,
+    // iOS 实验性后台保活：循环播放无声音频，使插件驱动的下载在后台继续。
+    @Default(false) bool iosBackgroundKeepAliveEnabled,
     @Default(false) bool backPressExitEnabled,
     @Default(true) bool updateAccelerate,
     @Default(true) bool retryDownloadUntilSuccess,
+    @Default(true) bool keepDownloadHistory,
     @Default(false) bool autoFollowOnCollect,
     @Default(false) bool autoCloudCollectOnLocalFavorite,
     @Default(false) bool leftHandModeEnabled,
@@ -445,6 +463,7 @@ abstract class ReadSettingState with _$ReadSettingState {
     @Default(12) int pageInfoEdgePadding,
     @Default(82) int pageInfoOpacityPercent,
     @Default(12) int pageInfoFontSize,
+    @Default(ReaderImageDecodeMode.smart) ReaderImageDecodeMode imageDecodeMode,
   }) = _ReadSettingState;
 
   factory ReadSettingState.fromJson(Map<String, dynamic> json) =>
@@ -505,6 +524,8 @@ abstract class BookshelfSettingState with _$BookshelfSettingState {
     @Default('dd') String downloadSort,
     @Default(false) bool hideFavoriteFolders,
     @Default(false) bool hideDownloadFolders,
+    @Default(false) bool hideFavoriteFolderComics,
+    @Default(false) bool hideDownloadFolderComics,
     @Default(false) bool detailLayout,
     @Default(true) bool showFavoriteBadge,
     @Default(false) bool reverseChapters,
@@ -538,251 +559,4 @@ extension ComicDetailSettingStateX on ComicDetailSettingState {
       showCommentAction ||
       showLocalCollectAction ||
       showCloudCollectAction;
-}
-
-class GlobalSettingCubit extends Cubit<GlobalSettingState> {
-  // 构造函数，传入由 freezed 生成的默认 state
-  GlobalSettingCubit() : super(const GlobalSettingState());
-
-  // 用于获取 freezed 中定义的默认值的便捷实例
-  static const _defaults = GlobalSettingState();
-  // CalmSeed.sky.swatch 是 enum 字段，不能直接放进 const 构造函数默认值里，单独处理
-  late final Color _defaultSeedColor = CalmSeed.sky.swatch;
-
-  Future<void> initBox() async {
-    final userSetting = await database.userSettings.getOrCreate();
-    final persisted = _hydrateUpdatedAt(userSetting.globalSetting);
-    _globalSettingState = persisted;
-    _syncRuntimeFlags(persisted);
-    emit(persisted);
-    if (!mapEquals(
-      persisted.settingUpdatedAt,
-      userSetting.globalSetting.settingUpdatedAt,
-    )) {
-      unawaited(_persistGlobalSetting(persisted));
-    }
-  }
-
-  GlobalSettingState get defaults =>
-      _defaults.copyWith(seedColor: _defaultSeedColor);
-
-  void updateALl(GlobalSettingState state) {
-    _persistAndEmit(state);
-  }
-
-  void updateState(
-    GlobalSettingState Function(GlobalSettingState current) updates,
-  ) {
-    final newState = updates(state);
-    _persistAndEmit(newState);
-  }
-
-  void updateReadSetting(
-    ReadSettingState Function(ReadSettingState current) updates,
-  ) {
-    updateState(
-      (current) => current.copyWith(readSetting: updates(current.readSetting)),
-    );
-  }
-
-  void updateSyncSetting(
-    SyncSettingState Function(SyncSettingState current) updates,
-  ) {
-    updateState(
-      (current) => current.copyWith(syncSetting: updates(current.syncSetting)),
-    );
-  }
-
-  void updateCacheSetting(
-    CacheSettingState Function(CacheSettingState current) updates,
-  ) {
-    updateState(
-      (current) =>
-          current.copyWith(cacheSetting: updates(current.cacheSetting)),
-    );
-  }
-
-  void updateBookshelfSetting(
-    BookshelfSettingState Function(BookshelfSettingState current) updates,
-  ) {
-    updateState(
-      (current) =>
-          current.copyWith(bookshelfSetting: updates(current.bookshelfSetting)),
-    );
-  }
-
-  void updateEInkSetting(
-    EInkSettingState Function(EInkSettingState current) updates,
-  ) {
-    updateState(
-      (current) => current.copyWith(eInkSetting: updates(current.eInkSetting)),
-    );
-  }
-
-  void updateComicDetailSetting(
-    ComicDetailSettingState Function(ComicDetailSettingState current) updates,
-  ) {
-    updateState(
-      (current) => current.copyWith(
-        comicDetailSetting: updates(current.comicDetailSetting),
-      ),
-    );
-  }
-
-  /// 设置远程下载服务地址。
-  ///
-  /// 写入前统一规范化（补协议、去尾部斜杠）；无法解析的输入存空串，
-  /// 等同于「未配置服务器」。
-  void updateServerUrl(String value) {
-    final normalized = normalizeServerUrl(value);
-    updateState((current) => current.copyWith(serverUrl: normalized));
-  }
-
-  /// 设置下载落盘目标（本地 / 服务器）。
-  void updateDownloadTargetMode(DownloadTargetMode mode) {
-    updateState((current) => current.copyWith(downloadTargetMode: mode));
-  }
-
-  /// 设置应用显示语言。
-  ///
-  /// [locale] 为目标 Flutter Locale；[followsSystem] 为 true 时表示跟随系统。
-  /// 该方法会自动持久化、切换 slang 当前 locale，并同步 Rust 侧错误消息语言。
-  /// 如果 [locale] 无法匹配到已支持的语言，则回退到英文。
-  Future<void> setLocale(Locale locale, {bool followsSystem = false}) async {
-    final appLocale = I18nHelper.toAppLocale(locale) ?? AppLocale.enUs;
-
-    await LocaleSettings.setLocale(appLocale);
-    I18nHelper.setRustErrorLanguage(appLocale);
-
-    updateState(
-      (current) => current.copyWith(
-        locale: I18nHelper.toFlutterLocale(appLocale),
-        localeFollowsSystem: followsSystem,
-      ),
-    );
-  }
-
-  /// 根据系统 locale 设置应用语言。
-  /// 无法匹配时由 [setLocale] 自动回退到英文。
-  Future<void> setSystemLocale(Locale systemLocale) async {
-    await setLocale(systemLocale, followsSystem: true);
-  }
-
-  void updateWebDavSetting(
-    WebDavSettingState Function(WebDavSettingState current) updates,
-  ) {
-    updateSyncSetting(
-      (current) =>
-          current.copyWith(webdavSetting: updates(current.webdavSetting)),
-    );
-  }
-
-  void resetState(
-    GlobalSettingState Function(
-      GlobalSettingState current,
-      GlobalSettingState defaults,
-    )
-    updates,
-  ) {
-    final newState = updates(state, defaults);
-    _persistAndEmit(newState);
-  }
-
-  void _persistAndEmit(GlobalSettingState newState) {
-    final normalizedState = _preserveCompatibleVersion(newState, state);
-    _syncRuntimeFlags(normalizedState);
-    if (_withoutSyncMetadata(normalizedState) == _withoutSyncMetadata(state)) {
-      return;
-    }
-
-    final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
-    final updatedTimestamps = updateSettingUpdatedAt(
-      previous: state.toJson(),
-      next: normalizedState.toJson(),
-      current: state.settingUpdatedAt,
-      now: nowMs,
-    );
-    final persistedState = normalizedState.copyWith(
-      settingUpdatedAt: hydrateSettingUpdatedAt(
-        stateJson: normalizedState.toJson(),
-        current: updatedTimestamps,
-        baseline: normalizedState.syncSetting.settingsSyncTime,
-      ),
-      syncSetting: normalizedState.syncSetting.copyWith(
-        settingsSyncTime: nowMs,
-      ),
-    );
-    _updateDataBase(persistedState);
-    emit(persistedState);
-  }
-
-  void applySyncedState(GlobalSettingState value) {
-    final normalized = _hydrateUpdatedAt(
-      _preserveCompatibleVersion(value, state),
-    );
-    _syncRuntimeFlags(normalized);
-    _updateDataBase(normalized);
-    emit(normalized);
-  }
-
-  /// 备份导入：数据库已由导入 worker 按原始 JSON 写好，这里只替换内存状态。
-  void adoptRestoredState(GlobalSettingState value) {
-    _syncRuntimeFlags(value);
-    _globalSettingState = value;
-    emit(value);
-  }
-
-  GlobalSettingState _hydrateUpdatedAt(GlobalSettingState value) {
-    final hydrated = hydrateSettingUpdatedAt(
-      stateJson: value.toJson(),
-      current: value.settingUpdatedAt,
-      baseline: value.syncSetting.settingsSyncTime,
-    );
-    if (mapEquals(hydrated, value.settingUpdatedAt)) {
-      return value;
-    }
-    return value.copyWith(settingUpdatedAt: hydrated);
-  }
-
-  void _syncRuntimeFlags(GlobalSettingState value) {
-    eInkInstantRoutes = value.eInkSetting.shouldRemoveRouteTransition;
-  }
-
-  GlobalSettingState _preserveCompatibleVersion(
-    GlobalSettingState incoming,
-    GlobalSettingState fallback,
-  ) {
-    if (incoming.compatibleVersion.trim().isNotEmpty) {
-      return incoming;
-    }
-    final preserved = fallback.compatibleVersion.trim();
-    if (preserved.isEmpty) {
-      return incoming;
-    }
-    return incoming.copyWith(compatibleVersion: preserved);
-  }
-
-  GlobalSettingState _withoutSyncMetadata(GlobalSettingState value) {
-    return value.copyWith(
-      settingUpdatedAt: const <String, int>{},
-      syncSetting: value.syncSetting.copyWith(settingsSyncTime: 0),
-    );
-  }
-
-  void _updateDataBase(GlobalSettingState state) {
-    _globalSettingState = state;
-    unawaited(_persistGlobalSetting(state));
-  }
-
-  Future<void> _persistGlobalSetting(GlobalSettingState state) async {
-    final userSetting = await database.userSettings.get();
-    if (userSetting == null) return;
-    var toSave = state;
-    final existingVersion = userSetting.globalSetting.compatibleVersion.trim();
-    if (toSave.compatibleVersion.trim().isEmpty && existingVersion.isNotEmpty) {
-      toSave = toSave.copyWith(compatibleVersion: existingVersion);
-    }
-    userSetting.globalSetting = toSave;
-    await database.userSettings.put(userSetting);
-  }
 }

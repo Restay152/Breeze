@@ -94,6 +94,9 @@ jobs:
         run: dart analyze --fatal-infos lib/config/router/router.dart lib/config/router/router.gr.dart lib/page/image_search lib/plugin/personal_image_search_plugin.dart lib/page/discover lib/page/navigation_bar.dart lib/page/app_bootstrap_page.dart lib/service/update lib/page/change_log_page.dart test/page/image_search test/service/personal_update_test.dart
       - name: 测试任务状态、图片处理和更新隔离
         run: flutter test test/page/image_search test/service/personal_update_test.dart --reporter expanded
+      - name: 验证阅读、存储、插件与导航
+        run: |
+          flutter test test/comic_read test/database test/plugin test/provider test/network/sync test/network/server/remote_database_repositories_test.dart test/download test/local_comic test/update test/widgets/mobile_tab_scaffold_and_controls_test.dart test/widgets/comic_cover_transition_test.dart --reporter expanded
       - name: 缓存 Android 超分依赖
         uses: actions/cache@v5
         with:

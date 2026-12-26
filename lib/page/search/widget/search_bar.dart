@@ -1,7 +1,8 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/cubit/plugin_registry_cubit.dart';
+import 'package:zephyr/provider/plugin_registry_provider.dart';
 import 'package:zephyr/network/http/plugin/unified_comic_plugin.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
 import 'package:zephyr/page/search/method/on_search.dart';
@@ -16,23 +17,23 @@ import 'package:zephyr/util/async/debouncer.dart';
 import 'package:zephyr/widgets/multi_choice_list_dialog.dart';
 import 'package:zephyr/widgets/toast.dart';
 
-class SearchBar extends StatefulWidget {
+class SearchBar extends ConsumerStatefulWidget {
   const SearchBar({super.key, this.aggregateMode = true});
 
   final bool aggregateMode;
 
   @override
-  State<SearchBar> createState() => _SearchBarState();
+  ConsumerState<SearchBar> createState() => _SearchBarState();
 }
 
-class _SearchBarState extends State<SearchBar> {
+class _SearchBarState extends ConsumerState<SearchBar> {
   Map<String, bool> _aggregateSources = const {};
   // 输入时只同步 TextField 自身状态，cubit 的 keyword 用防抖延迟同步，
   // 避免每敲一个字母就触发上层 BlocBuilder 全量 rebuild。
   final _keywordDebouncer = Debouncer(milliseconds: 100);
 
   List<({String pluginId, String title})> _sourceOptions(BuildContext context) {
-    final registry = context.read<PluginRegistryCubit>().state;
+    final registry = ref.read(pluginRegistryProvider);
     final states = PluginRegistryService.I.sortPlugins(
       registry.plugins.values.where(
         (state) =>
@@ -112,6 +113,7 @@ class _SearchBarState extends State<SearchBar> {
                   _keywordDebouncer.cancel();
                   onSearch(
                     context,
+                    ref,
                     keyword,
                     aggregateMode: widget.aggregateMode,
                     aggregateSources: _aggregateSources,
@@ -164,14 +166,19 @@ class _SearchBarState extends State<SearchBar> {
 
   Future<void> _showSingleSourceAdvancedSearch(BuildContext context) async {
     final searchCubit = context.read<SearchCubit>();
-    final state = searchCubit.state;
-    final source = state.from;
+    // 从结果页返回时 state 里的 extern 已被响应回填成分页游标：展开弹窗必须
+    // 用干净输入，否则游标会被当成筛选参数存进订阅快照。
+    final inputStates = withSearchInputExtern(searchCubit.state);
+    final source = inputStates.from;
 
     if (source.trim().isEmpty) {
       showWarningToast(t.search.advancedSearchNotSupported);
       return;
     }
-    final scheme = await _loadAdvancedSearchScheme(source, state.pluginExtern);
+    final scheme = await _loadAdvancedSearchScheme(
+      source,
+      searchInputExtern(inputStates),
+    );
     if (!context.mounted) {
       return;
     }
@@ -182,13 +189,17 @@ class _SearchBarState extends State<SearchBar> {
 
     final result = await showPluginAdvancedSearchDialog(
       context,
-      initialState: state,
+      initialState: inputStates,
       fields: scheme.fields,
       values: scheme.values,
     );
 
     if (result == null || !context.mounted) return;
-    searchCubit.update(result);
+    searchCubit.update(
+      result.copyWith(
+        inputPluginExtern: Map<String, dynamic>.from(result.pluginExtern),
+      ),
+    );
   }
 
   Future<_AdvancedSearchScheme?> _loadAdvancedSearchScheme(
@@ -293,7 +304,7 @@ Future<SearchStates?> showPluginAdvancedSearchDialog(
         label: t.common.apply,
         variant: CalmButtonVariant.primary,
         onPressed: () {
-          final nextExtern = <String, dynamic>{...initialState.pluginExtern};
+          final nextExtern = searchInputExtern(initialState);
           for (final field in fields) {
             final key = field['key']?.toString() ?? '';
             final kind = field['kind']?.toString() ?? '';
@@ -308,8 +319,12 @@ Future<SearchStates?> showPluginAdvancedSearchDialog(
               nextExtern[key] = _textValueOf(draft[key]);
             }
           }
-          Navigator.of(ctx)
-              .pop(initialState.copyWith(pluginExtern: nextExtern));
+          Navigator.of(ctx).pop(
+            initialState.copyWith(
+              pluginExtern: nextExtern,
+              inputPluginExtern: Map<String, dynamic>.from(nextExtern),
+            ),
+          );
         },
       ),
     ],

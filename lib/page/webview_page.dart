@@ -330,7 +330,7 @@ class _WebViewPageState extends State<WebViewPage> {
             ],
           ),
         ),
-      ),
+      ).withWindowsWheel(),
     );
   }
 
@@ -398,7 +398,7 @@ class _WebViewPageState extends State<WebViewPage> {
             ],
           ],
         ),
-      ),
+      ).withWindowsWheel(),
     );
   }
 
@@ -588,7 +588,7 @@ class _WebViewPageState extends State<WebViewPage> {
               ],
             ],
           ),
-        ),
+        ).withWindowsWheel(),
       ),
     );
   }

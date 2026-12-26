@@ -25,7 +25,9 @@ _GlobalSettingState _$GlobalSettingStateFromJson(
   welcomePageNum: (json['welcomePageNum'] as num?)?.toInt() ?? 0,
   showPluginHome: json['showPluginHome'] as bool? ?? true,
   showPluginCloudFavorite: json['showPluginCloudFavorite'] as bool? ?? true,
+  useLegacyNavigationBar: json['useLegacyNavigationBar'] as bool? ?? false,
   showSearchBookmark: json['showSearchBookmark'] as bool? ?? true,
+  showSearchSubscription: json['showSearchSubscription'] as bool? ?? true,
   showScrollbar: json['showScrollbar'] as bool?,
   alwaysShowScrollbar: json['alwaysShowScrollbar'] as bool? ?? false,
   settingUpdatedAt:
@@ -56,9 +58,12 @@ _GlobalSettingState _$GlobalSettingStateFromJson(
   logAddress: json['logAddress'] as String? ?? '',
   forceEnableImpeller: json['forceEnableImpeller'] as bool? ?? false,
   androidKeepAliveEnabled: json['androidKeepAliveEnabled'] as bool? ?? false,
+  iosBackgroundKeepAliveEnabled:
+      json['iosBackgroundKeepAliveEnabled'] as bool? ?? false,
   backPressExitEnabled: json['backPressExitEnabled'] as bool? ?? false,
   updateAccelerate: json['updateAccelerate'] as bool? ?? true,
   retryDownloadUntilSuccess: json['retryDownloadUntilSuccess'] as bool? ?? true,
+  keepDownloadHistory: json['keepDownloadHistory'] as bool? ?? true,
   autoFollowOnCollect: json['autoFollowOnCollect'] as bool? ?? false,
   autoCloudCollectOnLocalFavorite:
       json['autoCloudCollectOnLocalFavorite'] as bool? ?? false,
@@ -140,7 +145,9 @@ Map<String, dynamic> _$GlobalSettingStateToJson(
   'welcomePageNum': instance.welcomePageNum,
   'showPluginHome': instance.showPluginHome,
   'showPluginCloudFavorite': instance.showPluginCloudFavorite,
+  'useLegacyNavigationBar': instance.useLegacyNavigationBar,
   'showSearchBookmark': instance.showSearchBookmark,
+  'showSearchSubscription': instance.showSearchSubscription,
   'showScrollbar': instance.showScrollbar,
   'alwaysShowScrollbar': instance.alwaysShowScrollbar,
   'settingUpdatedAt': instance.settingUpdatedAt,
@@ -157,9 +164,11 @@ Map<String, dynamic> _$GlobalSettingStateToJson(
   'logAddress': instance.logAddress,
   'forceEnableImpeller': instance.forceEnableImpeller,
   'androidKeepAliveEnabled': instance.androidKeepAliveEnabled,
+  'iosBackgroundKeepAliveEnabled': instance.iosBackgroundKeepAliveEnabled,
   'backPressExitEnabled': instance.backPressExitEnabled,
   'updateAccelerate': instance.updateAccelerate,
   'retryDownloadUntilSuccess': instance.retryDownloadUntilSuccess,
+  'keepDownloadHistory': instance.keepDownloadHistory,
   'autoFollowOnCollect': instance.autoFollowOnCollect,
   'autoCloudCollectOnLocalFavorite': instance.autoCloudCollectOnLocalFavorite,
   'leftHandModeEnabled': instance.leftHandModeEnabled,
@@ -436,6 +445,12 @@ _ReadSettingState _$ReadSettingStateFromJson(Map<String, dynamic> json) =>
       pageInfoOpacityPercent:
           (json['pageInfoOpacityPercent'] as num?)?.toInt() ?? 82,
       pageInfoFontSize: (json['pageInfoFontSize'] as num?)?.toInt() ?? 12,
+      imageDecodeMode:
+          $enumDecodeNullable(
+            _$ReaderImageDecodeModeEnumMap,
+            json['imageDecodeMode'],
+          ) ??
+          ReaderImageDecodeMode.smart,
     );
 
 Map<String, dynamic> _$ReadSettingStateToJson(
@@ -488,6 +503,7 @@ Map<String, dynamic> _$ReadSettingStateToJson(
   'pageInfoEdgePadding': instance.pageInfoEdgePadding,
   'pageInfoOpacityPercent': instance.pageInfoOpacityPercent,
   'pageInfoFontSize': instance.pageInfoFontSize,
+  'imageDecodeMode': _$ReaderImageDecodeModeEnumMap[instance.imageDecodeMode]!,
 };
 
 const _$ReaderTapPageTurnModeEnumMap = {
@@ -512,6 +528,12 @@ const _$ReaderInfoHorizontalPositionEnumMap = {
   ReaderInfoHorizontalPosition.left: 'left',
   ReaderInfoHorizontalPosition.center: 'center',
   ReaderInfoHorizontalPosition.right: 'right',
+};
+
+const _$ReaderImageDecodeModeEnumMap = {
+  ReaderImageDecodeMode.smart: 'smart',
+  ReaderImageDecodeMode.screenFit: 'screenFit',
+  ReaderImageDecodeMode.original: 'original',
 };
 
 _EInkSettingState _$EInkSettingStateFromJson(Map<String, dynamic> json) =>
@@ -559,6 +581,8 @@ _BookshelfSettingState _$BookshelfSettingStateFromJson(
   downloadSort: json['downloadSort'] as String? ?? 'dd',
   hideFavoriteFolders: json['hideFavoriteFolders'] as bool? ?? false,
   hideDownloadFolders: json['hideDownloadFolders'] as bool? ?? false,
+  hideFavoriteFolderComics: json['hideFavoriteFolderComics'] as bool? ?? false,
+  hideDownloadFolderComics: json['hideDownloadFolderComics'] as bool? ?? false,
   detailLayout: json['detailLayout'] as bool? ?? false,
   showFavoriteBadge: json['showFavoriteBadge'] as bool? ?? true,
   reverseChapters: json['reverseChapters'] as bool? ?? false,
@@ -576,6 +600,8 @@ Map<String, dynamic> _$BookshelfSettingStateToJson(
   'downloadSort': instance.downloadSort,
   'hideFavoriteFolders': instance.hideFavoriteFolders,
   'hideDownloadFolders': instance.hideDownloadFolders,
+  'hideFavoriteFolderComics': instance.hideFavoriteFolderComics,
+  'hideDownloadFolderComics': instance.hideDownloadFolderComics,
   'detailLayout': instance.detailLayout,
   'showFavoriteBadge': instance.showFavoriteBadge,
   'reverseChapters': instance.reverseChapters,

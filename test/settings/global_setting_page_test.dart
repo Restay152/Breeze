@@ -1,28 +1,19 @@
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/global/global_setting.dart';
 import 'package:zephyr/ui/ui.dart';
 
-class _TestGlobalSettingCubit extends GlobalSettingCubit {
-  @override
-  void updateState(GlobalSettingState Function(GlobalSettingState) updates) {
-    emit(updates(state));
-  }
-}
+import '../support/global_setting_test_helper.dart';
 
 void main() {
   testWidgets('全局设置页按功能正确分组且分组标题不与条目重名', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
-    final cubit = _TestGlobalSettingCubit();
+    resetGlobalSettingForTest();
 
     await tester.pumpWidget(
-      BlocProvider<GlobalSettingCubit>.value(
-        value: cubit,
-        child: const MaterialApp(home: GlobalSettingPage()),
-      ),
+      ProviderScope(child: const MaterialApp(home: GlobalSettingPage())),
     );
     await tester.pumpAndSettle();
 
@@ -117,11 +108,10 @@ void main() {
 
   testWidgets('GlobalSettingPage 在非开发模式下隐藏 C/S 与远程下载入口', (tester) async {
     await LocaleSettings.setLocale(AppLocale.zhCn);
-    final cubit = _TestGlobalSettingCubit();
+    resetGlobalSettingForTest();
 
     await tester.pumpWidget(
-      BlocProvider<GlobalSettingCubit>.value(
-        value: cubit,
+      ProviderScope(
         child: MaterialApp(
           theme: ThemeData.light(useMaterial3: true),
           home: const GlobalSettingPage(showServerEntriesOverride: false),

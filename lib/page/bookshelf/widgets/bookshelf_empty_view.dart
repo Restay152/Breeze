@@ -42,7 +42,7 @@ class BookshelfEmptyView extends StatelessWidget {
                 ),
               ),
             ),
-          );
+          ).withWindowsWheel();
         },
       ),
     );

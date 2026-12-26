@@ -1,5 +1,8 @@
 /// 完整 C/S 模式的整库备份文件适配层。
 ///
+/// 注：因精力问题，服务端（`breeze-server`）与 Web / C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 备份数据本身来自 `breeze-server`（`GET /api/v1/backup/export` 与
 /// `POST /api/v1/backup/import`），这里只负责浏览器 / 原生两端「拿到字节」与
 /// 「放下字节」的差异：

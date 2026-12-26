@@ -229,12 +229,10 @@ _MenuMetrics _measureMenu<T>(
     MediaQuery.sizeOf(context).width - _kScreenMargin * 2,
   );
   // +2 是文本测量与真实渲染之间的缓冲，避免刚好卡在折行边界。
-  final width = math.min(
-    screenWidth,
-    (maxTextWidth + chrome + 2)
-        .clamp(math.min(minWidth, screenWidth), _kMaxMenuWidth)
-        .toDouble(),
-  );
+  final maxWidth = math.min(screenWidth, _kMaxMenuWidth);
+  final width = (maxTextWidth + chrome + 2)
+      .clamp(math.min(minWidth, maxWidth), maxWidth)
+      .toDouble();
   final textWidth = math.max(1.0, width - chrome);
 
   final needsWrap = maxTextWidth > textWidth + 0.5;
@@ -390,7 +388,9 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
   void initState() {
     super.initState();
     _activeIndex = widget.metrics.selectedIndex;
-    _scrollController = ScrollController(initialScrollOffset: _initialOffset());
+    _scrollController = CalmScrollController(
+      initialScrollOffset: _initialOffset(),
+    );
     // 菜单挂在 OverlayEntry 里，是路由 FocusScope 的兄弟节点而不是子节点，
     // 所以 autofocus 会被 FocusManager 丢弃（scope.focusedChild 非空）。
     // 必须等首帧挂载完成后显式请求焦点，键盘导航才可用。
@@ -571,7 +571,7 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
         ? selectedColor
         : isActive
         ? hoverColor
-        : Colors.transparent;
+        : hoverColor.withValues(alpha: 0);
     final disabledColor = c.text3;
     final iconColor = entry.enabled ? c.text2 : disabledColor;
 
@@ -596,7 +596,9 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
                   vertical: _kItemVPadding,
                 ),
                 decoration: BoxDecoration(
-                  color: entry.enabled ? background : Colors.transparent,
+                  color: entry.enabled
+                      ? background
+                      : hoverColor.withValues(alpha: 0),
                   borderRadius: BorderRadius.circular(widget.itemBorderRadius),
                 ),
                 child: Row(
@@ -636,7 +638,9 @@ class _MenuPanelState<T> extends State<_MenuPanel<T>> {
                     curve: Curves.easeOut,
                     width: _kIndicatorWidth,
                     decoration: BoxDecoration(
-                      color: isSelected ? c.accent : Colors.transparent,
+                      color: isSelected
+                          ? c.accent
+                          : c.accent.withValues(alpha: 0),
                       borderRadius: BorderRadius.circular(_kIndicatorWidth),
                     ),
                   ),
@@ -903,7 +907,7 @@ class _FluentPopupMenuButtonState<T> extends State<FluentPopupMenuButton<T>>
       );
     }
 
-    return trigger;
+    return CalmPressFeedback(enabled: widget.enabled, child: trigger);
   }
 }
 
@@ -1104,7 +1108,7 @@ class _FluentDropdownState<T> extends State<FluentDropdown<T>>
   // CalmUI 触发器：与 CalmDropdown 一致的胶囊底，靠 surface2 / surfaceHover
   // 区分静息与交互态，焦点/展开时用主色描边。
   Color _triggerFill(CalmColors c) {
-    if (!_enabled) return Colors.transparent;
+    if (!_enabled) return c.surface2.withValues(alpha: 0);
     if (_isPressed || _isHovered || _isOpen) return c.surfaceHover;
     return c.surface2;
   }
@@ -1122,7 +1126,7 @@ class _FluentDropdownState<T> extends State<FluentDropdown<T>>
     final m = context.calmMetrics;
     final textStyle = Theme.of(context).textTheme.bodyMedium;
 
-    return PopScope(
+    final trigger = PopScope(
       canPop: !_isOpen,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) {
@@ -1178,22 +1182,18 @@ class _FluentDropdownState<T> extends State<FluentDropdown<T>>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Flexible(
-                    // 移动端中文字面略高于行框中心，单独微调标签基线。
-                    child: Transform.translate(
-                      offset: Offset(0, m.isMobile ? 1 : 0),
-                      child: Text(
-                        widget.displayValue,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textHeightBehavior: kCalmTextHeightBehavior,
-                        strutStyle: calmStrut(m.body),
-                        style: textStyle?.copyWith(
-                          fontSize: m.body,
-                          fontWeight: FontWeight.w500,
-                          color: _enabled ? c.text : c.text3,
-                          height: 1.2,
-                          leadingDistribution: TextLeadingDistribution.even,
-                        ),
+                    child: Text(
+                      widget.displayValue,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textHeightBehavior: kCalmTextHeightBehavior,
+                      strutStyle: calmStrut(m.body),
+                      style: textStyle?.copyWith(
+                        fontSize: m.body,
+                        fontWeight: FontWeight.w500,
+                        color: _enabled ? c.text : c.text3,
+                        height: 1.2,
+                        leadingDistribution: TextLeadingDistribution.even,
                       ),
                     ),
                   ),
@@ -1215,6 +1215,11 @@ class _FluentDropdownState<T> extends State<FluentDropdown<T>>
           ),
         ),
       ),
+    );
+    return CalmPressFeedback(
+      enabled: _enabled,
+      pressedScale: CalmPressFeedback.subtleScale,
+      child: trigger,
     );
   }
 }

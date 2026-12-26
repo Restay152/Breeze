@@ -1,5 +1,7 @@
 //! 服务端 SQLite 访问层。
 //!
+//! 注：因精力问题，`breeze-server` 与 Web / C/S 模式目前暂停推进，现有代码暂作保留。
+//!
 //! 复用 `breeze_core::db::sql`（连接注册表 + 表变更广播 + 参数化执行），
 //! 在其上加一层强类型辅助：
 //! - [`Db`]：打开数据库、跑 schema 迁移、按 JSON 参数读写；
@@ -119,7 +121,11 @@ mod tests {
         let _ = std::fs::remove_file(&path);
 
         let db = Db::open(&path).unwrap();
-        assert_eq!(db.schema_version().unwrap(), 3);
+        assert_eq!(
+            db.schema_version().unwrap(),
+            schema::CURRENT_SCHEMA_VERSION,
+            "打开后应迁移到当前 schema 版本"
+        );
         let rows = db
             .rows(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",

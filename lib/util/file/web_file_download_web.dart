@@ -1,5 +1,8 @@
 /// Web 端浏览器下载：`package:web` + `dart:js_interop`，WASM 安全。
 ///
+/// 注：因精力问题，Web 瘦客户端与服务端（`breeze-server`）C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 不使用 `dart:html` / `dart:js`，因此 `flutter build web --wasm` 可以直接
 /// 编译；生成的 Blob URL 用完立即回收，避免长时间占用内存。
 library;

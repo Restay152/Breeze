@@ -4,6 +4,7 @@ import 'package:zephyr/config/client_mode/app_client_mode.dart';
 import 'package:zephyr/plugin/personal_image_search_plugin.dart';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
@@ -15,7 +16,9 @@ import 'package:zephyr/plugin/bridge/dart_tools_bridge.dart';
 import 'package:zephyr/plugin/local_comic_plugin.dart';
 import 'package:zephyr/plugin/plugin_cloud_update_service.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/service/lifecycle/foreground_task/foreground_task_service.dart';
+import 'package:zephyr/service/lifecycle/ohos_background_task_service.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/gesture_lock.dart';
 import 'package:zephyr/widgets/toast.dart';
@@ -33,14 +36,14 @@ class AppBootstrapPage extends StatelessWidget {
   }
 }
 
-class AppBootstrapView extends StatefulWidget {
+class AppBootstrapView extends ConsumerStatefulWidget {
   const AppBootstrapView({super.key});
 
   @override
-  State<AppBootstrapView> createState() => _AppBootstrapViewState();
+  ConsumerState<AppBootstrapView> createState() => _AppBootstrapViewState();
 }
 
-class _AppBootstrapViewState extends State<AppBootstrapView> {
+class _AppBootstrapViewState extends ConsumerState<AppBootstrapView> {
   @override
   void initState() {
     super.initState();
@@ -77,6 +80,7 @@ class _AppBootstrapViewState extends State<AppBootstrapView> {
     registerDartTools();
 
     ForegroundTaskService.instance.listenEvents();
+    OhosBackgroundTaskService.instance.listenEvents();
 
     if (mounted) await ensureCompatibleMigration(context);
 
@@ -99,8 +103,8 @@ class _AppBootstrapViewState extends State<AppBootstrapView> {
 
     if (!mounted) return;
 
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
-    final globalSetting = globalSettingCubit.state;
+    final settingNotifier = ref.read(globalSettingNotifierProvider.notifier);
+    final globalSetting = settingNotifier.currentState;
     final appLockSetting = globalSetting.appLockSetting;
     if (appLockSetting.enabled && appLockSetting.isReady) {
       updateStatus(t.appBootstrap.verifyGesture);
@@ -125,7 +129,7 @@ class _AppBootstrapViewState extends State<AppBootstrapView> {
           return;
         }
         if (verified == true) {
-          globalSettingCubit.updateState(
+          settingNotifier.updateState(
             (current) =>
                 current.copyWith(appLockSetting: const AppLockSettingState()),
           );

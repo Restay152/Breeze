@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:zephyr/page/image_search/models/image_search_result.dart';
+import 'package:zephyr/widgets/comic_simplify_entry/cover.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zephyr/page/comic_list/models/comic_list_scene.dart';
 import 'package:zephyr/page/search/cubit/search_cubit.dart';
@@ -23,6 +24,7 @@ class DiscoverRouter {
   static Future<void> route(
     BuildContext context, {
     required Map<String, dynamic> action,
+    BuildContext? coverContext,
     required String currentFrom,
   }) async {
     final type = action['type']?.toString() ?? '';
@@ -72,6 +74,7 @@ class DiscoverRouter {
           context,
           asJsonMap(action['payload']),
           currentFrom: currentFrom,
+          coverContext: coverContext,
         );
     }
   }
@@ -139,8 +142,15 @@ class DiscoverRouter {
     final title = payload['title']?.toString().trim() ?? t.oldHome.function;
     final presentation = payload['presentation']?.toString().trim() ?? 'page';
 
-    Future<void> onAction(Map<String, dynamic> action) =>
-        route(context, action: action, currentFrom: currentFrom);
+    Future<void> onAction(
+      Map<String, dynamic> action, [
+      BuildContext? coverContext,
+    ]) => route(
+      context,
+      action: action,
+      currentFrom: currentFrom,
+      coverContext: coverContext,
+    );
 
     if (presentation != 'dialog') {
       if (!context.mounted) {
@@ -223,6 +233,7 @@ class DiscoverRouter {
   static Future<void> _openComicInfo(
     BuildContext context,
     Map<String, dynamic> payload, {
+    BuildContext? coverContext,
     required String currentFrom,
   }) async {
     final comicId = payload['comicId']?.toString().trim() ?? '';
@@ -240,6 +251,9 @@ class DiscoverRouter {
     }
     context.pushRoute(
       ComicInfoRoute(
+        coverFlight: coverContext == null
+            ? null
+            : CoverWidget.flightFrom(coverContext),
         comicId: comicId,
         from: source,
         type: ComicEntryType.normal,

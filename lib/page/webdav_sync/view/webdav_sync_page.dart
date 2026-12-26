@@ -1,25 +1,26 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:markdown_widget/widget/markdown_block.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
 import 'package:zephyr/page/webdav_sync/webdav_sync.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 
 import 'package:zephyr/main.dart';
 import 'package:zephyr/widgets/dialog.dart';
 import 'package:zephyr/util/event/event.dart';
 
 @RoutePage()
-class WebDavSyncPage extends StatefulWidget {
+class WebDavSyncPage extends ConsumerStatefulWidget {
   const WebDavSyncPage({super.key});
 
   @override
-  State<WebDavSyncPage> createState() => _WebDavSyncPageState();
+  ConsumerState<WebDavSyncPage> createState() => _WebDavSyncPageState();
 }
 
-class _WebDavSyncPageState extends State<WebDavSyncPage> {
+class _WebDavSyncPageState extends ConsumerState<WebDavSyncPage> {
   final TextEditingController _webdavHost = TextEditingController();
   final TextEditingController _webdavUsername = TextEditingController();
   final TextEditingController _webdavPassword = TextEditingController();
@@ -67,9 +68,11 @@ class _WebDavSyncPageState extends State<WebDavSyncPage> {
 
   @override
   Widget build(BuildContext context) {
-    final globalSettingCubit = context.watch<GlobalSettingCubit>();
-    final syncServiceType =
-        globalSettingCubit.state.syncSetting.syncServiceType;
+    final syncServiceType = ref.watch(
+      globalSettingNotifierProvider.select(
+        (state) => state.syncSetting.syncServiceType,
+      ),
+    );
     final title = syncServiceType == SyncServiceType.none
         ? t.webdavSync.title
         : t.webdavSync.serviceTitle(service: syncServiceType.label);
@@ -283,8 +286,10 @@ class _WebDavSyncPageState extends State<WebDavSyncPage> {
   }
 
   void _clearConfig(SyncServiceType syncServiceType) {
-    final globalSettingCubit = context.read<GlobalSettingCubit>();
-    globalSettingCubit.resetState((current, defaults) {
+    final globalSettingNotifier = ref.read(
+      globalSettingNotifierProvider.notifier,
+    );
+    globalSettingNotifier.resetState((current, defaults) {
       if (syncServiceType == SyncServiceType.webdav) {
         return current.copyWith(
           syncSetting: current.syncSetting.copyWith(
@@ -363,9 +368,11 @@ class _WebDavSyncPageState extends State<WebDavSyncPage> {
 
       if (!mounted) return;
 
-      final globalSettingCubit = context.read<GlobalSettingCubit>();
+      final globalSettingNotifier = ref.read(
+        globalSettingNotifierProvider.notifier,
+      );
 
-      globalSettingCubit.updateWebDavSetting(
+      globalSettingNotifier.updateWebDavSetting(
         (current) => current.copyWith(
           host: _webdavHost.text.trim(),
           username: _webdavUsername.text.trim(),
@@ -416,8 +423,10 @@ class _WebDavSyncPageState extends State<WebDavSyncPage> {
 
       if (!mounted) return;
 
-      final globalSettingCubit = context.read<GlobalSettingCubit>();
-      globalSettingCubit.updateSyncSetting(
+      final globalSettingNotifier = ref.read(
+        globalSettingNotifierProvider.notifier,
+      );
+      globalSettingNotifier.updateSyncSetting(
         (current) => current.copyWith(
           s3Setting: current.s3Setting.copyWith(
             endpoint: _s3Endpoint.text.trim(),

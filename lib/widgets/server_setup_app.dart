@@ -7,6 +7,9 @@ import 'package:zephyr/ui/ui.dart';
 
 /// 服务器连接引导界面（Web 瘦客户端与原生 C/S 模式共用）。
 ///
+/// 注：因精力问题，Web 瘦客户端与服务端（`breeze-server`）C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 浏览器里没有本地 SQLite 与 QuickJS，所有数据与插件执行都在 `breeze-server`；
 /// 因此地址缺失或连不上时不能进入正常应用，而是先让用户填一个可用的地址。
 ///

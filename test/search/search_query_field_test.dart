@@ -393,4 +393,56 @@ void main() {
     // 浮层收起：TextField 随 overlay entry 一起移除。
     expect(find.byType(TextField), findsNothing);
   });
+
+  testWidgets(
+    'desktop editInPlace field centers EditableText and hint vertically',
+    (tester) async {
+      await LocaleSettings.setLocale(AppLocale.zhCn);
+      addTearDown(() => LocaleSettings.useDeviceLocale());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CalmTheme.build(
+            brightness: Brightness.light,
+            layoutMode: CalmLayoutMode.desktop,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 360,
+                child: SearchQueryField(
+                  query: '',
+                  autoExpand: true,
+                  editInPlace: true,
+                  hintText: '搜索...',
+                  onSubmitted: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final fieldRect = tester.getRect(find.byType(SearchQueryField));
+      final textFieldFinder = find.byType(TextField);
+      final textFieldRect = tester.getRect(textFieldFinder);
+      final editableRect = tester.getRect(find.byType(EditableText));
+      final hintFinder = find.descendant(
+        of: textFieldFinder,
+        matching: find.text('搜索...'),
+      );
+      final hintRect = tester.getRect(hintFinder);
+
+      expect(textFieldRect.center.dy, closeTo(fieldRect.center.dy, 0.5));
+      expect(editableRect.center.dy, closeTo(textFieldRect.center.dy, 0.5));
+      expect(hintRect.center.dy, closeTo(textFieldRect.center.dy, 0.5));
+      expect(tester.widget<TextField>(textFieldFinder).style?.letterSpacing, 0);
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    }),
+  );
 }

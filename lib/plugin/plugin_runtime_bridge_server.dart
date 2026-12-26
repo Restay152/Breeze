@@ -1,5 +1,8 @@
 /// Web 瘦客户端的插件桥：把插件调用转发到 `breeze-server`。
 ///
+/// 注：因精力问题，Web 瘦客户端与服务端（`breeze-server`）C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// - 执行：`POST /api/v1/plugins/{uuid}/call`，返回 JSON 时把 `data` 重新编码
 ///   成 UTF-8，二进制（`Uint8Array`）时直接透传，与 FRB 侧语义一致；
 /// - runtime 生命周期：常驻 runtime 由服务端维护，客户端"始终已就绪"，

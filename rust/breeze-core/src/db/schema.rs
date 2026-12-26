@@ -1,7 +1,7 @@
-//! SQLite schema（v3）初始化与迁移。
+//! SQLite schema（v5）初始化与迁移。
 //!
 //! 建表脚本是本仓库唯一的一份（`schema_v3.sql`），版本号与
-//! `lib/database/app_database.dart` 的 `currentSchemaVersion` 对齐：App 与
+//! `lib/database/database_errors.dart` 的 `currentSchemaVersion` 对齐：App 与
 //! breeze-server 可能读写同一个数据库文件，建表结果必须相同。
 //!
 //! 迁移策略也与 Dart 侧一致：`PRAGMA user_version` 为 0 时整体建表；否则按
@@ -12,9 +12,9 @@ use anyhow::{Context, Result, bail};
 use crate::db::sql;
 
 /// 当前 schema 版本。
-pub const CURRENT_SCHEMA_VERSION: i64 = 3;
+pub const CURRENT_SCHEMA_VERSION: i64 = 5;
 
-/// 初始建表脚本（已包含到 v3 的全部表与索引）。
+/// 初始建表脚本（已包含到 v5 的全部表与索引）。
 pub const DATABASE_SCHEMA_SQL: &str = include_str!("schema_v3.sql");
 
 const MIGRATE_TO_V2_SQL: &str = r#"
@@ -28,6 +28,41 @@ PRAGMA user_version = 2;
 
 const MIGRATE_TO_V3_SQL: &str = r#"ALTER TABLE "ComicFolder" ADD COLUMN "coverComicUniqueKey" TEXT;
 PRAGMA user_version = 3;
+"#;
+
+const MIGRATE_TO_V4_SQL: &str = r#"CREATE TABLE IF NOT EXISTS "SearchSubscription" (
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+  "uniqueKey" TEXT NOT NULL DEFAULT '',
+  "source" TEXT NOT NULL DEFAULT '',
+  "keyword" TEXT NOT NULL DEFAULT '',
+  "externJson" TEXT NOT NULL DEFAULT '',
+  "lastFirstComicId" TEXT NOT NULL DEFAULT '',
+  "lastFirstComicTitle" TEXT NOT NULL DEFAULT '',
+  "lastFirstChapterCount" INTEGER NOT NULL DEFAULT 0,
+  "detectedFirstComicId" TEXT NOT NULL DEFAULT '',
+  "detectedFirstComicTitle" TEXT NOT NULL DEFAULT '',
+  "detectedFirstChapterCount" INTEGER NOT NULL DEFAULT 0,
+  "cover" TEXT NOT NULL DEFAULT '',
+  "hasUpdate" INTEGER NOT NULL DEFAULT 0,
+  "updateTime" INTEGER NOT NULL DEFAULT 0,
+  "deleted" INTEGER NOT NULL DEFAULT 0,
+  "createdAt" INTEGER NOT NULL DEFAULT 0,
+  "updatedAt" INTEGER NOT NULL DEFAULT 0,
+  "schemaVersion" INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "ux_SearchSubscription_uniqueKey" ON "SearchSubscription" ("uniqueKey");
+CREATE INDEX IF NOT EXISTS "ix_SearchSubscription_hasUpdate" ON "SearchSubscription" ("hasUpdate");
+PRAGMA user_version = 4;
+"#;
+
+const MIGRATE_TO_V5_SQL: &str = r#"ALTER TABLE "ComicFolder" ADD COLUMN "sortOrder" INTEGER;
+PRAGMA user_version = 5;
+"#;
+
+/// 纯二级索引补齐：不升级 `user_version`，保持与 v4 数据库完全双向兼容。
+const ENSURE_DOWNLOAD_TASK_INDEXES_SQL: &str = r#"
+CREATE INDEX IF NOT EXISTS "ix_DownloadTask_incomplete_id" ON "DownloadTask" ("isCompleted", "id");
+CREATE INDEX IF NOT EXISTS "ix_DownloadTask_comicId" ON "DownloadTask" ("comicId");
 "#;
 
 /// 读取 `PRAGMA user_version`。
@@ -88,6 +123,33 @@ pub fn ensure_schema(handle: i64) -> Result<()> {
         db.execute_script(script)
             .context("migrate SQLite schema to v3")?;
     }
+    if version < 4 {
+        db.execute_script(MIGRATE_TO_V4_SQL)
+            .context("migrate SQLite schema to v4")?;
+    }
+    if version < 5 {
+        let columns = db
+            .query_json(r#"PRAGMA table_info("ComicFolder")"#, "[]")
+            .context("query ComicFolder columns for v5")?;
+        let has_sort_order_column = serde_json::from_str::<serde_json::Value>(&columns)
+            .ok()
+            .and_then(|rows| {
+                rows.as_array().map(|rows| {
+                    rows.iter()
+                        .any(|row| row.get("name").and_then(|v| v.as_str()) == Some("sortOrder"))
+                })
+            })
+            .unwrap_or(false);
+        let script = if has_sort_order_column {
+            "PRAGMA user_version = 5;\n"
+        } else {
+            MIGRATE_TO_V5_SQL
+        };
+        db.execute_script(script)
+            .context("migrate SQLite schema to v5")?;
+    }
+    db.execute_script(ENSURE_DOWNLOAD_TASK_INDEXES_SQL)
+        .context("ensure DownloadTask indexes")?;
     Ok(())
 }
 
@@ -96,9 +158,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn schema_sql_marks_version_three() {
-        assert!(DATABASE_SCHEMA_SQL.contains("PRAGMA user_version = 3;"));
+    fn schema_sql_marks_version_five() {
+        assert!(DATABASE_SCHEMA_SQL.contains("PRAGMA user_version = 5;"));
         assert!(DATABASE_SCHEMA_SQL.contains(r#"CREATE TABLE IF NOT EXISTS "PluginScript""#));
-        assert!(CURRENT_SCHEMA_VERSION == 3);
+        assert!(DATABASE_SCHEMA_SQL.contains(r#""sortOrder" INTEGER"#));
+        assert!(DATABASE_SCHEMA_SQL.contains(r#""ux_SearchSubscription_uniqueKey""#));
+        assert!(DATABASE_SCHEMA_SQL.contains(r#""ix_DownloadTask_incomplete_id""#));
+        assert!(DATABASE_SCHEMA_SQL.contains(r#""ix_DownloadTask_comicId""#));
+        assert!(CURRENT_SCHEMA_VERSION == 5);
+    }
+
+    #[test]
+    fn v4_migration_creates_the_search_subscription_table() {
+        assert!(MIGRATE_TO_V4_SQL.contains(r#"CREATE TABLE IF NOT EXISTS "SearchSubscription""#));
+        assert!(MIGRATE_TO_V4_SQL.contains(r#""ux_SearchSubscription_uniqueKey""#));
+        assert!(MIGRATE_TO_V4_SQL.contains(r#""detectedFirstChapterCount" INTEGER"#));
+        assert!(MIGRATE_TO_V4_SQL.contains("PRAGMA user_version = 4;"));
+    }
+
+    #[test]
+    fn v5_migration_adds_folder_sort_order() {
+        assert!(
+            MIGRATE_TO_V5_SQL
+                .contains(r#"ALTER TABLE "ComicFolder" ADD COLUMN "sortOrder" INTEGER;"#)
+        );
+        assert!(MIGRATE_TO_V5_SQL.contains("PRAGMA user_version = 5;"));
     }
 }

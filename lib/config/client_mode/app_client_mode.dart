@@ -1,5 +1,8 @@
 /// 客户端运行模式：纯本地（Standalone）还是完整 C/S（连 `breeze-server`）。
 ///
+/// 注：因精力问题，Web 瘦客户端与服务端（`breeze-server`）C/S 模式目前暂停推进，
+/// 现有代码暂作保留。
+///
 /// 这份配置只存 `SharedPreferences`，**不能**放进 SQLite：它必须在
 /// `Database.open` 之前就能读出来，否则连「该打开本地库还是远端库」都不知道。
 ///
@@ -46,6 +49,7 @@ AppClientMode resolveAppClientMode({
 
 /// 判断设置页是否应该展示 C/S 模式与服务端下载入口。
 ///
+/// 因精力问题，Web / 服务端 C/S 模式目前暂停推进：
 /// 原生非开发模式（release / profile）暂不对普通用户开放 C/S 入口；
 /// 开发模式（`kDebugMode`）、Web 端自身以及已经处于服务端模式时保留入口。
 bool shouldExposeClientServerEntry({

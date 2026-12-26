@@ -99,6 +99,28 @@ class ComicFolderService {
     return DateTime.now().toUtc().millisecondsSinceEpoch;
   }
 
+  /// 同级文件夹排序比较器，与 SQLite `list_active_children` 保持完全一致：
+  /// 已手动排序（`sortOrder != null`）的文件夹优先按 `sortOrder` 升序排列，
+  /// 未设置时回退到 `createdAt` + `id`。
+  static int compareFolders(
+    ComicFolder a,
+    ComicFolder b, {
+    bool ascending = false,
+  }) {
+    final aOrder = a.sortOrder;
+    final bOrder = b.sortOrder;
+    if (aOrder != null && bOrder != null && aOrder != bOrder) {
+      return aOrder.compareTo(bOrder);
+    }
+    if (aOrder != null && bOrder == null) return -1;
+    if (aOrder == null && bOrder != null) return 1;
+    final created = ascending
+        ? a.createdAt.compareTo(b.createdAt)
+        : b.createdAt.compareTo(a.createdAt);
+    if (created != 0) return created;
+    return ascending ? a.id.compareTo(b.id) : b.id.compareTo(a.id);
+  }
+
   /// 列出当前路径下的直接子文件夹
   static Future<List<ComicFolder>> listChildFolders(
     String parentPath,
@@ -112,6 +134,95 @@ class ComicFolderService {
       type.name,
       ascending: sortAscending,
     );
+  }
+
+  /// 手动调整当前路径下直接子文件夹的顺序。
+  ///
+  /// [orderedSyncIds] 为期望顺序的 syncId 列表；不在列表里的活跃同级文件夹会
+  /// 按原有顺序顺延到末尾。只有 `sortOrder` 实际发生变化的文件夹才会写库并
+  /// 递增版本向量。
+  static Future<List<ComicFolder>> reorderChildFolders(
+    String parentPath,
+    List<String> orderedSyncIds,
+    ComicFolderType type, {
+    bool sortAscending = false,
+    Database? db,
+  }) async {
+    final target = db ?? database;
+    final current = await listChildFolders(
+      parentPath,
+      type,
+      sortAscending: sortAscending,
+      db: target,
+    );
+    if (current.isEmpty) return const <ComicFolder>[];
+
+    final bySyncId = <String, ComicFolder>{
+      for (final folder in current) folder.syncId: folder,
+    };
+    final ordered = <ComicFolder>[];
+    final seen = <String>{};
+    for (final syncId in orderedSyncIds) {
+      final folder = bySyncId[syncId];
+      if (folder != null && seen.add(syncId)) {
+        ordered.add(folder);
+      }
+    }
+    for (final folder in current) {
+      if (seen.add(folder.syncId)) {
+        ordered.add(folder);
+      }
+    }
+
+    final now = _now();
+    final changed = <ComicFolder>[];
+    for (var index = 0; index < ordered.length; index++) {
+      final folder = ordered[index];
+      if (folder.sortOrder == index) continue;
+      folder
+        ..sortOrder = index
+        ..updatedAt = now
+        ..versionVector = _bumpVersionVector(folder.versionVector);
+      changed.add(folder);
+    }
+    if (changed.isNotEmpty) {
+      await target.folders.putMany(changed);
+    }
+    return ordered;
+  }
+
+  /// 清除当前路径下直接子文件夹的手动排序，恢复按创建时间排序。
+  static Future<List<ComicFolder>> resetChildFolderOrder(
+    String parentPath,
+    ComicFolderType type, {
+    bool sortAscending = false,
+    Database? db,
+  }) async {
+    final target = db ?? database;
+    final current = await listChildFolders(
+      parentPath,
+      type,
+      sortAscending: sortAscending,
+      db: target,
+    );
+    if (current.isEmpty) return const <ComicFolder>[];
+
+    final now = _now();
+    final changed = <ComicFolder>[];
+    for (final folder in current) {
+      if (folder.sortOrder == null) continue;
+      folder
+        ..sortOrder = null
+        ..updatedAt = now
+        ..versionVector = _bumpVersionVector(folder.versionVector);
+      changed.add(folder);
+    }
+    if (changed.isNotEmpty) {
+      await target.folders.putMany(changed);
+    }
+    final sorted = List<ComicFolder>.from(current)
+      ..sort((a, b) => compareFolders(a, b, ascending: sortAscending));
+    return sorted;
   }
 
   /// 列出该类型下所有未删除的文件夹（不区分层级）
@@ -160,6 +271,7 @@ class ComicFolderService {
           ..name = safeName
           ..deletedAt = null
           ..coverComicUniqueKey = null
+          ..sortOrder = null
           ..createdAt = now
           ..updatedAt = now
           ..versionVector = _bumpVersionVector(existed.versionVector);
@@ -319,6 +431,52 @@ class ComicFolderService {
     }
   }
 
+  /// 只提升直接子目录，保留 syncId、封面和后代关系。调用前先移走漫画。
+  static Future<void> dissolveEmptyParent(
+    String path,
+    ComicFolderType type,
+  ) async {
+    if (path.isEmpty) return;
+    final folder = await database.folders.getByUniqueKey(
+      await _uniqueKey(path, type),
+    );
+    if (folder == null || folder.deletedAt != null) return;
+    final links = await database.links.listActiveByFolder(
+      folder.syncId,
+      type.name,
+    );
+    if (links.isNotEmpty) throw StateError(t.error.operationFailed);
+
+    final parent = _parentPath(path);
+    final now = _now();
+    for (final child in await listChildFolders(path, type)) {
+      final name = await _availableName(child.name, folder.parentSyncId, type);
+      await _moveFolderInternal(child, _folderPath(parent, name), now, type);
+    }
+    // 不走递归删除，避免误删刚提升的子树或关联的下载文件。
+    folder
+      ..deletedAt = now
+      ..updatedAt = now
+      ..versionVector = _bumpVersionVector(folder.versionVector);
+    await database.folders.put(folder);
+  }
+
+  static Future<String> _availableName(
+    String name,
+    String? parentId,
+    ComicFolderType type,
+  ) async {
+    var candidate = name;
+    var suffix = 1;
+    while (await database.folders.getByUniqueKey(
+          '${parentId ?? ''}|$candidate|${type.name}',
+        ) !=
+        null) {
+      candidate = '$name (${++suffix})';
+    }
+    return candidate;
+  }
+
   /// 批量复制文件夹到目标路径下。
   /// 若目标位置已有同名文件夹，会自动重命名（加序号后缀）。
   static Future<void> batchCopyFolders(
@@ -376,10 +534,13 @@ class ComicFolderService {
       type,
     );
 
+    final parentChanged =
+        (folder.parentSyncId ?? '') != (newParentSyncId ?? '');
     folder
       ..name = newPath.split('/').last
       ..parentSyncId = newParentSyncId
       ..uniqueKey = newUniqueKey
+      ..sortOrder = parentChanged ? null : folder.sortOrder
       ..updatedAt = now
       ..versionVector = _bumpVersionVector(folder.versionVector);
     await database.folders.put(folder);
@@ -390,19 +551,16 @@ class ComicFolderService {
     ComicFolder sourceFolder,
     String? targetParentSyncId,
     ComicFolderType type,
-    int now,
-  ) async {
+    int now, {
+    bool preserveSortOrder = false,
+  }) async {
     // 确定目标名称，处理重名
     final parentKey = targetParentSyncId ?? '';
-    var targetName = sourceFolder.name;
-    var suffix = 1;
-    while (true) {
-      final candidateKey = '$parentKey|$targetName|${type.name}';
-      final exists = await database.folders.getByUniqueKey(candidateKey);
-      if (exists == null) break;
-      suffix++;
-      targetName = '${sourceFolder.name} ($suffix)';
-    }
+    final targetName = await _availableName(
+      sourceFolder.name,
+      targetParentSyncId,
+      type,
+    );
 
     // 创建目标文件夹
     final targetFolder = ComicFolder(
@@ -415,6 +573,7 @@ class ComicFolderService {
       createdAt: now,
       updatedAt: now,
       coverComicUniqueKey: sourceFolder.coverComicUniqueKey,
+      sortOrder: preserveSortOrder ? sourceFolder.sortOrder : null,
     );
     await database.folders.put(targetFolder);
 
@@ -445,7 +604,13 @@ class ComicFolderService {
       type.name,
     );
     for (final child in children) {
-      await _copyFolderRecursive(child, targetFolder.syncId, type, now);
+      await _copyFolderRecursive(
+        child,
+        targetFolder.syncId,
+        type,
+        now,
+        preserveSortOrder: true,
+      );
     }
   }
 

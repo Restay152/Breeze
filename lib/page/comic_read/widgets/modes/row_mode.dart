@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/config/global/global_setting.dart';
-import 'package:zephyr/cubit/comic_read_preference_cubit.dart';
+import 'package:zephyr/provider/comic_read_preference_provider.dart';
 import 'package:zephyr/main.dart';
 import 'package:zephyr/page/comic_read/controller/reader_volume_controller.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
@@ -13,10 +14,11 @@ import 'package:zephyr/page/comic_read/widgets/layout/read_layout.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_slot_builder.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_transition_style.dart';
 import 'package:zephyr/page/comic_read/widgets/modes/read_mode_utils.dart';
+import 'package:zephyr/service/download/reader_activity_gate.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 
-class RowModeWidget extends StatefulWidget {
+class RowModeWidget extends ConsumerStatefulWidget {
   final List<ReadModeEntry> entries;
   final String comicId;
   final PageController pageController;
@@ -31,6 +33,7 @@ class RowModeWidget extends StatefulWidget {
   final Future<void> Function()? onEdgePrevious;
   final Future<void> Function()? onEdgeNext;
   final ValueChanged<int> onTransitionAction;
+  final bool Function()? shouldIgnoreSlotSync;
 
   const RowModeWidget({
     super.key,
@@ -48,25 +51,27 @@ class RowModeWidget extends StatefulWidget {
     this.onEdgePrevious,
     this.onEdgeNext,
     required this.onTransitionAction,
+    this.shouldIgnoreSlotSync,
   });
 
   @override
-  State<RowModeWidget> createState() => _RowModeWidgetState();
+  ConsumerState<RowModeWidget> createState() => _RowModeWidgetState();
 }
 
-class _RowModeWidgetState extends State<RowModeWidget> {
+class _RowModeWidgetState extends ConsumerState<RowModeWidget> {
   Timer? _pageChangedTimer;
   bool isJumping = false;
 
   @override
   void dispose() {
     _pageChangedTimer?.cancel();
+    ReaderActivityGate.instance.setScrolling(false);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final readSetting = context.watchEffectiveReadSetting();
+    final readSetting = ref.watchEffectiveReadSetting();
     final readMode = readSetting.readMode;
     final isDoublePage = readSetting.doublePageMode;
     final doublePageSlots = isDoublePage
@@ -89,7 +94,10 @@ class _RowModeWidgetState extends State<RowModeWidget> {
       onNotification: (ScrollNotification notification) {
         if (notification is ScrollStartNotification &&
             notification.dragDetails != null) {
+          ReaderActivityGate.instance.setScrolling(true);
           widget.onPageDragStart?.call();
+        } else if (notification is ScrollEndNotification) {
+          ReaderActivityGate.instance.setScrolling(false);
         }
 
         void jumpToPrev() {
@@ -223,6 +231,7 @@ class _RowModeWidgetState extends State<RowModeWidget> {
   }
 
   void _onPageChanged(int page) {
+    if (widget.shouldIgnoreSlotSync?.call() ?? false) return;
     final cubit = context.read<ReaderCubit>();
     cubit.updateCurrentSlot(page);
     widget.onGlobalSlotChanged(page);

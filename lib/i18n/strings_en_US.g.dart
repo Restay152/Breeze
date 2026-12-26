@@ -67,6 +67,7 @@ class TranslationsEnUs extends Translations with BaseTranslations<AppLocale, Tra
 	@override late final _Translations$comicList$en_US comicList = _Translations$comicList$en_US._(_root);
 	@override late final _Translations$comicEntry$en_US comicEntry = _Translations$comicEntry$en_US._(_root);
 	@override late final _Translations$comicFollow$en_US comicFollow = _Translations$comicFollow$en_US._(_root);
+	@override late final _Translations$searchSubscription$en_US searchSubscription = _Translations$searchSubscription$en_US._(_root);
 	@override late final _Translations$changelog$en_US changelog = _Translations$changelog$en_US._(_root);
 	@override late final _Translations$webview$en_US webview = _Translations$webview$en_US._(_root);
 	@override late final _Translations$oldRanking$en_US oldRanking = _Translations$oldRanking$en_US._(_root);
@@ -249,8 +250,12 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get showPluginHomeSubtitle => 'Hide the home tab in the bottom navigation when off';
 	@override String get showPluginCloudFavorite => 'Show cloud favorites';
 	@override String get showPluginCloudFavoriteSubtitle => 'Hide the cloud favorites tab in the bottom navigation when off';
+	@override String get useLegacyNavigationBar => 'Use legacy bottom navigation bar';
+	@override String get useLegacyNavigationBarSubtitle => 'Restore the previous docked bottom navigation bar style when enabled';
 	@override String get showSearchBookmark => 'Show search bookmarks';
 	@override String get showSearchBookmarkSubtitle => 'Hide the search bookmarks entry in More and the add button in search results when off';
+	@override String get showSearchSubscription => 'Show search subscriptions';
+	@override String get showSearchSubscriptionSubtitle => 'Hide the search subscription tab in Follow and the subscribe action in search results, and stop update checks when off';
 	@override String get showScrollbar => 'Show scrollbars';
 	@override String get showScrollbarSubtitle => 'On by default on desktop, off by default on mobile';
 	@override String get alwaysShowScrollbar => 'Always show scrollbars';
@@ -298,6 +303,8 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get updateAccelerateSubtitle => 'Use proxy to accelerate GitHub update links';
 	@override String get retryDownloadUntilSuccess => 'Keep retrying failed downloads';
 	@override String get retryDownloadUntilSuccessSubtitle => 'Retry failed downloads until they succeed; stop on 404 or empty data';
+	@override String get keepDownloadHistory => 'Keep download history';
+	@override String get keepDownloadHistorySubtitle => 'Keep completed task records after downloads finish; disabling clears them automatically without deleting downloaded comics';
 	@override String get serverUrl => 'Server URL';
 	@override String get serverUrlSubtitle => 'HTTP address of breeze-server; leave empty to disable remote downloads';
 	@override String get serverUrlHint => 'http://192.168.1.10:8080';
@@ -360,6 +367,7 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get manualDownload => 'Sync now';
 	@override String get manualUploadSuccess => 'Uploaded to cloud';
 	@override String get manualDownloadSuccess => 'Synced from cloud';
+	@override String get manualDownloadNoComicData => 'No usable comic data on the cloud yet (not uploaded, or incomplete)';
 	@override String get manualSyncFailed => 'Manual sync failed';
 	@override String get appBehavior => 'App behavior';
 	@override String get splashPage => 'Startup page';
@@ -383,6 +391,11 @@ class _Translations$settings$en_US extends Translations$settings$zh_CN {
 	@override String get clickCoverToStartReadingSubtitle => 'Tap the cover on the comic info page to start reading directly';
 	@override String get androidKeepAlive => 'Keep alive';
 	@override String get androidKeepAliveSubtitle => 'Use a foreground service to keep the app running in the background; shows a persistent notification';
+	@override String get iosBackgroundKeepAlive => 'iOS background keep-alive (experimental)';
+	@override String get iosBackgroundKeepAliveSubtitle => 'Loops silent audio to keep downloads running; uses more battery and may be interrupted by calls or the system';
+	@override String get iosBackgroundKeepAliveWarningTitle => 'Enable experimental background keep-alive?';
+	@override String get iosBackgroundKeepAliveWarningBody => 'The app will loop silent audio in the background to keep plugin downloads alive. This increases battery usage, and calls, Siri, or system interruptions may stop it.';
+	@override String get iosBackgroundKeepAliveWarningConfirm => 'Enable anyway';
 	@override String get backPressExit => 'Exit on back';
 	@override String get backPressExitSubtitle => 'When enabled, pressing back on the home page exits the app; when disabled, it only returns to the home page';
 	@override String get bookshelf => 'Bookshelf';
@@ -610,11 +623,18 @@ class _Translations$bookshelf$en_US extends Translations$bookshelf$zh_CN {
 	@override String get filter => 'Filter';
 	@override String get display => 'Display';
 	@override String get hideFolders => 'Hide folders';
+	@override String get hideFolderComics => 'Hide folders and their comics';
+	@override String get searchFolder => 'Search folders';
+	@override String get noMatchingFolder => 'No matching folders';
 	@override String get gridColumns => 'Grid columns';
 	@override String get gridColumnsAuto => 'Auto';
 	@override String gridColumnsCount({required Object count}) => '${count} columns';
 	@override String get searchList => 'Search list';
 	@override String get newFolder => 'New folder';
+	@override String get reorderFolders => 'Reorder folders';
+	@override String get resetFolderOrder => 'Reset order';
+	@override String get reorderFoldersHint => 'Drag the handle or long-press a row to reorder folders here';
+	@override String get pinFolderToTop => 'Move to top';
 	@override String get changeFolderCover => 'Change cover';
 	@override String get folderCoverAuto => 'Auto (newest comic)';
 	@override String get folderCoverEmpty => 'No comics in this folder yet';
@@ -645,6 +665,11 @@ class _Translations$bookshelf$en_US extends Translations$bookshelf$zh_CN {
 	@override String get deselectAll => 'Deselect all';
 	@override String get renameFolder => 'Rename folder';
 	@override String get createFolder => 'Create folder';
+	@override String get folderActions => 'Folder';
+	@override String get dissolveFolders => 'Dissolve folders';
+	@override String get dissolveDescription => 'Dissolve the selected folders?';
+	@override String get pendingItems => 'Pending items';
+	@override String get addItems => 'Add items';
 	@override String get multiSelect => 'Multi-select';
 	@override String get copyTo => 'Copy to';
 	@override String get batchExport => 'Batch export';
@@ -735,6 +760,8 @@ class _Translations$comicEdit$en_US extends Translations$comicEdit$zh_CN {
 	@override String get addChapter => 'Add chapter';
 	@override String get addChapterHint => 'Enter a new chapter name';
 	@override String get renameChapter => 'Rename chapter';
+	@override String get deleteChapter => 'Delete chapter';
+	@override String deleteChapterConfirm({required Object name}) => 'Delete chapter "${name}" and its unreferenced pages?';
 	@override String pagesCount({required Object count}) => '${count} pages';
 	@override String get emptyChapter => 'No pages in this chapter';
 	@override String get selectChapter => 'Select chapter';
@@ -752,6 +779,7 @@ class _Translations$comicEdit$en_US extends Translations$comicEdit$zh_CN {
 	@override String get coverUpdated => 'Cover updated';
 	@override String get chapterAdded => 'Chapter added';
 	@override String get chapterRenamed => 'Chapter renamed';
+	@override String get chapterDeleted => 'Chapter deleted';
 	@override String get importChapters => 'Import chapters';
 	@override String get importImages => 'Import pages';
 	@override String get chaptersImported => 'Chapters imported';
@@ -928,6 +956,13 @@ class _Translations$reader$en_US extends Translations$reader$zh_CN {
 	@override String get preloadImageCountSubtitle => 'Download images after the current reading position in advance';
 	@override String get preloadChapterCount => 'Preloaded chapter count';
 	@override String get preloadChapterCountSubtitle => 'Load following chapter information in advance';
+	@override String get imageDecodeMode => 'Image decode mode';
+	@override String get imageDecodeSmart => 'Smart HD';
+	@override String get imageDecodeSmartSubtitle => 'Decode to screen pixels normally to save memory; switch active pages to full resolution when zoomed';
+	@override String get imageDecodeScreen => 'Screen pixels';
+	@override String get imageDecodeScreenSubtitle => 'Always decode to screen physical pixel width; lowest memory usage, may blur when zoomed on low-DPI screens';
+	@override String get imageDecodeOriginal => 'Original';
+	@override String get imageDecodeOriginalSubtitle => 'Always decode at full original resolution; sharpest quality at the cost of higher memory usage';
 	@override String get background => 'Background';
 	@override String get auto => 'Auto';
 	@override String get black => 'Black';
@@ -994,6 +1029,10 @@ class _Translations$reader$en_US extends Translations$reader$zh_CN {
 	@override String get experimentalFeatures => 'Experimental features';
 	@override String get zoomedContinuousScroll => 'Continuous scrolling while zoomed';
 	@override String get zoomedContinuousScrollSubtitle => 'Webtoon mode only. After zooming, drag vertically with one finger to keep scrolling; turn off if gestures misbehave';
+	@override String get webtoonScrollSection => 'Webtoon scrolling';
+	@override String get webtoonScrollLimit => 'Limit webtoon scroll speed';
+	@override String get webtoonScrollLimitSubtitle => 'Reduces fling glide distance and disables consecutive swipe boost';
+	@override String get webtoonScrollSpeed => 'Fling momentum';
 	@override String get screenHeightPercent => '% screen height';
 	@override String get milliseconds => 'ms';
 	@override String get percent => '%';
@@ -1401,6 +1440,8 @@ class _Translations$about$en_US extends Translations$about$zh_CN {
 	@override String get projectLink => 'Go to GitHub repo (breeze-project-org/Breeze) ⭐';
 	@override String get contact => 'Contact';
 	@override String get contactDesc => 'Have ideas or questions? Feel free to reach out~';
+	@override String get telegramDesc => 'Telegram community group';
+	@override String get matrixDesc => 'No phone number required to register; messages are bridged with the Telegram group';
 	@override String get feedback => 'Feedback';
 	@override String get feedbackDesc => 'Found a bug or have a new idea?';
 	@override String get feedbackLink => 'Open a GitHub Issue';
@@ -1687,6 +1728,63 @@ class _Translations$comicFollow$en_US extends Translations$comicFollow$zh_CN {
 	@override String updatedComicsMultiple({required Object count}) => '${count} followed comics updated';
 }
 
+// Path: searchSubscription
+class _Translations$searchSubscription$en_US extends Translations$searchSubscription$zh_CN {
+	_Translations$searchSubscription$en_US._(TranslationsEnUs root) : this._root = root, super.internal(root);
+
+	final TranslationsEnUs _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'Search subscriptions';
+	@override String get comicFollowTab => 'Comic updates';
+	@override String loadFailed({required Object result}) => 'Load failed: ${result}';
+	@override String get empty => 'No search subscriptions';
+	@override String get emptyHint => 'Open the menu at the bottom right of a search result page and choose "Subscribe to this search"';
+	@override String get all => 'All';
+	@override String get unread => 'Updated and unread';
+	@override String get noUnread => 'No updated unread subscriptions';
+	@override String get showAll => 'Show all';
+	@override String get sortRecentCheck => 'Latest check';
+	@override String get sortRecentUpdate => 'Latest update';
+	@override String get sortSubscribed => 'Subscribed';
+	@override String checkTime({required Object time}) => 'Check time: ${time}';
+	@override String get neverChecked => 'Not checked yet';
+	@override String get refreshHint => 'Check for updates';
+	@override String get checkDone => 'Checked, no update';
+	@override String get markAllReadHint => 'Mark all as read';
+	@override String get markAllReadDone => 'All marked as read';
+	@override String get checkFailedTapRetry => 'Check failed, tap to retry';
+	@override String get retry => 'Retry';
+	@override String get updatedBadge => 'Updated';
+	@override String get updateBadge => 'Update';
+	@override String unreadCountBadge({required Object count}) => '${count} new';
+	@override String get chapterUnit => ' ch.';
+	@override String get checkedJustNow => 'Just checked';
+	@override String checkedMinutesAgo({required Object minutes}) => 'Checked ${minutes} min ago';
+	@override String checkedHoursAgo({required Object hours}) => 'Checked ${hours} h ago';
+	@override String checkedDaysAgo({required Object days}) => 'Checked ${days} d ago';
+	@override String get deleteHint => 'Delete subscription';
+	@override String deleteConfirm({required Object title}) => 'Stop subscribing to "${title}"?';
+	@override String get deleted => 'Unsubscribed';
+	@override String get subscribe => 'Subscribe to this search';
+	@override String get unsubscribe => 'Unsubscribe';
+	@override String get subscribeSuccess => 'Subscribed to this search';
+	@override String get subscribeEmptyPage => 'No comic on page 1 to subscribe; adjust the filters first';
+	@override String get subscribeNoSource => 'This search has no source, cannot subscribe';
+	@override String subscribeFailed({required Object error}) => 'Subscribe failed: ${error}';
+	@override String get subscribeLoadingDetail => 'Loading chapter info...';
+	@override String get subscribeDetailFallback => 'Chapter info unavailable, subscribed with 0 chapters';
+	@override String get sortReminderTitle => 'Check the sort order first';
+	@override String get sortReminderBody => 'If this source supports sorting, switch it to "Time (newest to oldest)" first. Otherwise the newest content may not be on page 1 and updates cannot be detected.';
+	@override String sortReminderCountdownHint({required Object seconds}) => 'Read carefully (${seconds} s until you can confirm)';
+	@override String sortReminderCountdownLabel({required Object seconds}) => '${seconds} s';
+	@override String get updateChannelName => 'Search subscription updates';
+	@override String get updateChannelDesc => 'Notifies when a search subscription finds new content';
+	@override String get updateTitle => 'Search subscription updates';
+	@override String get updatedSingle => '1 search subscription updated';
+	@override String updatedMultiple({required Object count}) => '${count} search subscriptions updated';
+}
+
 // Path: changelog
 class _Translations$changelog$en_US extends Translations$changelog$zh_CN {
 	_Translations$changelog$en_US._(TranslationsEnUs root) : this._root = root, super.internal(root);
@@ -1803,6 +1901,13 @@ class _Translations$download$en_US extends Translations$download$zh_CN {
 	@override String get selectChaptersPrompt => 'Please select chapters to download';
 	@override String get taskStarted => 'Download task started';
 	@override String taskStartFailed({required Object error}) => 'Failed to start download task: ${error}';
+	@override String get queue => 'Queue';
+	@override String get noCompletedTasks => 'No completed downloads';
+	@override String get sortComicName => 'Comic title';
+	@override String get clearCompletedConfirm => 'Clear all completed download task records? Downloaded comics and images will not be deleted.';
+	@override String get completedCleared => 'Cleared completed records';
+	@override String get historyDisabledHint => 'Download history is disabled; completed tasks are cleared automatically';
+	@override String get removeGroupRecords => 'Remove records for this comic';
 	@override String get noTasks => 'No download tasks';
 	@override String get downloading => 'Downloading';
 	@override String pending({required Object count}) => 'Pending (${count})';
@@ -1811,6 +1916,13 @@ class _Translations$download$en_US extends Translations$download$zh_CN {
 	@override String get deleteLastChapterContent => 'Deleting this chapter will also delete the download record. Continue?';
 	@override String get cancelTask => 'Cancel Task';
 	@override String cancelTaskConfirm({required Object comicName}) => 'Cancel download of ${comicName}?';
+	@override String get cancelDownload => 'Cancel download';
+	@override String get cancelAll => 'Cancel all';
+	@override String cancelAllConfirm({required Object count}) => 'Cancel all ${count} download tasks? Completed chapters will not be deleted.';
+	@override String get cancelGroup => 'Cancel all tasks for this comic';
+	@override String cancelGroupConfirm({required Object count, required Object comicName}) => 'Cancel all ${count} download tasks for ${comicName}? Completed chapters will not be deleted.';
+	@override String cancelSelectedConfirm({required Object count}) => 'Cancel downloading the ${count} selected chapters?';
+	@override String get tasksCancelled => 'Download tasks cancelled';
 	@override String get paused => 'Paused';
 	@override String get completed => 'Completed';
 	@override String get failed => 'Failed';
@@ -1832,6 +1944,8 @@ class _Translations$download$en_US extends Translations$download$zh_CN {
 	@override String toastDownloadFailed({required Object comicName, required Object error}) => '${comicName} download failed ${error}';
 	@override String toastTaskAlreadyExists({required Object comicName}) => '${comicName} task already exists';
 	@override String get downloadChapters => 'Download chapters';
+	@override String get batteryOptimizationHintTitle => 'Keep background downloads running';
+	@override String get batteryOptimizationHintBody => 'Some Android systems restrict network access when the screen is locked or the app is in the background, which can pause downloads.\n\nFor reliable background downloads, turn off battery optimization for this app (or set it to “Unrestricted”), and allow autostart and background activity. Menu names vary by brand; search Settings for “battery optimization”, “autostart”, or “background activity”, or look up the steps for your brand.';
 	@override String downloadedProgress({required Object done, required Object total}) => 'Downloaded ${done} / ${total}';
 	@override String get allDownloaded => 'All chapters downloaded';
 	@override String get noDownloadableChapters => 'No downloadable chapters';
@@ -2094,8 +2208,12 @@ extension on TranslationsEnUs {
 			'settings.showPluginHomeSubtitle' => 'Hide the home tab in the bottom navigation when off',
 			'settings.showPluginCloudFavorite' => 'Show cloud favorites',
 			'settings.showPluginCloudFavoriteSubtitle' => 'Hide the cloud favorites tab in the bottom navigation when off',
+			'settings.useLegacyNavigationBar' => 'Use legacy bottom navigation bar',
+			'settings.useLegacyNavigationBarSubtitle' => 'Restore the previous docked bottom navigation bar style when enabled',
 			'settings.showSearchBookmark' => 'Show search bookmarks',
 			'settings.showSearchBookmarkSubtitle' => 'Hide the search bookmarks entry in More and the add button in search results when off',
+			'settings.showSearchSubscription' => 'Show search subscriptions',
+			'settings.showSearchSubscriptionSubtitle' => 'Hide the search subscription tab in Follow and the subscribe action in search results, and stop update checks when off',
 			'settings.showScrollbar' => 'Show scrollbars',
 			'settings.showScrollbarSubtitle' => 'On by default on desktop, off by default on mobile',
 			'settings.alwaysShowScrollbar' => 'Always show scrollbars',
@@ -2143,6 +2261,8 @@ extension on TranslationsEnUs {
 			'settings.updateAccelerateSubtitle' => 'Use proxy to accelerate GitHub update links',
 			'settings.retryDownloadUntilSuccess' => 'Keep retrying failed downloads',
 			'settings.retryDownloadUntilSuccessSubtitle' => 'Retry failed downloads until they succeed; stop on 404 or empty data',
+			'settings.keepDownloadHistory' => 'Keep download history',
+			'settings.keepDownloadHistorySubtitle' => 'Keep completed task records after downloads finish; disabling clears them automatically without deleting downloaded comics',
 			'settings.serverUrl' => 'Server URL',
 			'settings.serverUrlSubtitle' => 'HTTP address of breeze-server; leave empty to disable remote downloads',
 			'settings.serverUrlHint' => 'http://192.168.1.10:8080',
@@ -2205,6 +2325,7 @@ extension on TranslationsEnUs {
 			'settings.manualDownload' => 'Sync now',
 			'settings.manualUploadSuccess' => 'Uploaded to cloud',
 			'settings.manualDownloadSuccess' => 'Synced from cloud',
+			'settings.manualDownloadNoComicData' => 'No usable comic data on the cloud yet (not uploaded, or incomplete)',
 			'settings.manualSyncFailed' => 'Manual sync failed',
 			'settings.appBehavior' => 'App behavior',
 			'settings.splashPage' => 'Startup page',
@@ -2228,6 +2349,11 @@ extension on TranslationsEnUs {
 			'settings.clickCoverToStartReadingSubtitle' => 'Tap the cover on the comic info page to start reading directly',
 			'settings.androidKeepAlive' => 'Keep alive',
 			'settings.androidKeepAliveSubtitle' => 'Use a foreground service to keep the app running in the background; shows a persistent notification',
+			'settings.iosBackgroundKeepAlive' => 'iOS background keep-alive (experimental)',
+			'settings.iosBackgroundKeepAliveSubtitle' => 'Loops silent audio to keep downloads running; uses more battery and may be interrupted by calls or the system',
+			'settings.iosBackgroundKeepAliveWarningTitle' => 'Enable experimental background keep-alive?',
+			'settings.iosBackgroundKeepAliveWarningBody' => 'The app will loop silent audio in the background to keep plugin downloads alive. This increases battery usage, and calls, Siri, or system interruptions may stop it.',
+			'settings.iosBackgroundKeepAliveWarningConfirm' => 'Enable anyway',
 			'settings.backPressExit' => 'Exit on back',
 			'settings.backPressExitSubtitle' => 'When enabled, pressing back on the home page exits the app; when disabled, it only returns to the home page',
 			'settings.bookshelf' => 'Bookshelf',
@@ -2446,11 +2572,18 @@ extension on TranslationsEnUs {
 			'bookshelf.filter' => 'Filter',
 			'bookshelf.display' => 'Display',
 			'bookshelf.hideFolders' => 'Hide folders',
+			'bookshelf.hideFolderComics' => 'Hide folders and their comics',
+			'bookshelf.searchFolder' => 'Search folders',
+			'bookshelf.noMatchingFolder' => 'No matching folders',
 			'bookshelf.gridColumns' => 'Grid columns',
 			'bookshelf.gridColumnsAuto' => 'Auto',
 			'bookshelf.gridColumnsCount' => ({required Object count}) => '${count} columns',
 			'bookshelf.searchList' => 'Search list',
 			'bookshelf.newFolder' => 'New folder',
+			'bookshelf.reorderFolders' => 'Reorder folders',
+			'bookshelf.resetFolderOrder' => 'Reset order',
+			'bookshelf.reorderFoldersHint' => 'Drag the handle or long-press a row to reorder folders here',
+			'bookshelf.pinFolderToTop' => 'Move to top',
 			'bookshelf.changeFolderCover' => 'Change cover',
 			'bookshelf.folderCoverAuto' => 'Auto (newest comic)',
 			'bookshelf.folderCoverEmpty' => 'No comics in this folder yet',
@@ -2461,6 +2594,8 @@ extension on TranslationsEnUs {
 			'bookshelf.importExternalFolder' => 'Choose folder',
 			'bookshelf.importExternalFolderHint' => 'Scan images and archives in a folder',
 			'bookshelf.importExternalArchive' => 'Choose archive',
+			_ => null,
+		} ?? switch (path) {
 			'bookshelf.importExternalArchiveHint' => 'Supports CBZ / CBR / CB7 / CBT',
 			'bookshelf.importExternalCompleted' => ({required Object title, required Object chapters, required Object images}) => 'Imported: ${title} (${chapters} chapters / ${images} pages)',
 			'bookshelf.importUncategorized' => 'Uncategorized',
@@ -2480,9 +2615,12 @@ extension on TranslationsEnUs {
 			'bookshelf.source' => 'Comic source',
 			'bookshelf.deselectAll' => 'Deselect all',
 			'bookshelf.renameFolder' => 'Rename folder',
-			_ => null,
-		} ?? switch (path) {
 			'bookshelf.createFolder' => 'Create folder',
+			'bookshelf.folderActions' => 'Folder',
+			'bookshelf.dissolveFolders' => 'Dissolve folders',
+			'bookshelf.dissolveDescription' => 'Dissolve the selected folders?',
+			'bookshelf.pendingItems' => 'Pending items',
+			'bookshelf.addItems' => 'Add items',
 			'bookshelf.multiSelect' => 'Multi-select',
 			'bookshelf.copyTo' => 'Copy to',
 			'bookshelf.batchExport' => 'Batch export',
@@ -2564,6 +2702,8 @@ extension on TranslationsEnUs {
 			'comicEdit.addChapter' => 'Add chapter',
 			'comicEdit.addChapterHint' => 'Enter a new chapter name',
 			'comicEdit.renameChapter' => 'Rename chapter',
+			'comicEdit.deleteChapter' => 'Delete chapter',
+			'comicEdit.deleteChapterConfirm' => ({required Object name}) => 'Delete chapter "${name}" and its unreferenced pages?',
 			'comicEdit.pagesCount' => ({required Object count}) => '${count} pages',
 			'comicEdit.emptyChapter' => 'No pages in this chapter',
 			'comicEdit.selectChapter' => 'Select chapter',
@@ -2581,6 +2721,7 @@ extension on TranslationsEnUs {
 			'comicEdit.coverUpdated' => 'Cover updated',
 			'comicEdit.chapterAdded' => 'Chapter added',
 			'comicEdit.chapterRenamed' => 'Chapter renamed',
+			'comicEdit.chapterDeleted' => 'Chapter deleted',
 			'comicEdit.importChapters' => 'Import chapters',
 			'comicEdit.importImages' => 'Import pages',
 			'comicEdit.chaptersImported' => 'Chapters imported',
@@ -2739,6 +2880,13 @@ extension on TranslationsEnUs {
 			'reader.preloadImageCountSubtitle' => 'Download images after the current reading position in advance',
 			'reader.preloadChapterCount' => 'Preloaded chapter count',
 			'reader.preloadChapterCountSubtitle' => 'Load following chapter information in advance',
+			'reader.imageDecodeMode' => 'Image decode mode',
+			'reader.imageDecodeSmart' => 'Smart HD',
+			'reader.imageDecodeSmartSubtitle' => 'Decode to screen pixels normally to save memory; switch active pages to full resolution when zoomed',
+			'reader.imageDecodeScreen' => 'Screen pixels',
+			'reader.imageDecodeScreenSubtitle' => 'Always decode to screen physical pixel width; lowest memory usage, may blur when zoomed on low-DPI screens',
+			'reader.imageDecodeOriginal' => 'Original',
+			'reader.imageDecodeOriginalSubtitle' => 'Always decode at full original resolution; sharpest quality at the cost of higher memory usage',
 			'reader.background' => 'Background',
 			'reader.auto' => 'Auto',
 			'reader.black' => 'Black',
@@ -2805,6 +2953,10 @@ extension on TranslationsEnUs {
 			'reader.experimentalFeatures' => 'Experimental features',
 			'reader.zoomedContinuousScroll' => 'Continuous scrolling while zoomed',
 			'reader.zoomedContinuousScrollSubtitle' => 'Webtoon mode only. After zooming, drag vertically with one finger to keep scrolling; turn off if gestures misbehave',
+			'reader.webtoonScrollSection' => 'Webtoon scrolling',
+			'reader.webtoonScrollLimit' => 'Limit webtoon scroll speed',
+			'reader.webtoonScrollLimitSubtitle' => 'Reduces fling glide distance and disables consecutive swipe boost',
+			'reader.webtoonScrollSpeed' => 'Fling momentum',
 			'reader.screenHeightPercent' => '% screen height',
 			'reader.milliseconds' => 'ms',
 			'reader.percent' => '%',
@@ -2956,6 +3108,8 @@ extension on TranslationsEnUs {
 			'comments.postCommentHint' => 'Enter comment content',
 			'comments.postReply' => 'Reply',
 			'comments.postReplyHint' => 'Enter reply content',
+			_ => null,
+		} ?? switch (path) {
 			'comments.cancel' => 'Cancel',
 			'comments.confirm' => 'Confirm',
 			'comments.postSuccess' => 'Posted successfully',
@@ -2994,8 +3148,6 @@ extension on TranslationsEnUs {
 			'dataBackup.exportDataSubtitle' => 'Pack settings and data into zip',
 			'dataBackup.importData' => 'Import data',
 			'dataBackup.importDataSubtitle' => 'Restore data from zip file',
-			_ => null,
-		} ?? switch (path) {
 			'dataBackup.selectExportDirFailed' => 'Failed to select export directory',
 			'dataBackup.exporting' => 'Exporting, please wait…',
 			'dataBackup.exportSuccess' => 'Export successful',
@@ -3133,6 +3285,8 @@ extension on TranslationsEnUs {
 			'about.projectLink' => 'Go to GitHub repo (breeze-project-org/Breeze) ⭐',
 			'about.contact' => 'Contact',
 			'about.contactDesc' => 'Have ideas or questions? Feel free to reach out~',
+			'about.telegramDesc' => 'Telegram community group',
+			'about.matrixDesc' => 'No phone number required to register; messages are bridged with the Telegram group',
 			'about.feedback' => 'Feedback',
 			'about.feedbackDesc' => 'Found a bug or have a new idea?',
 			'about.feedbackLink' => 'Open a GitHub Issue',
@@ -3336,6 +3490,54 @@ extension on TranslationsEnUs {
 			'comicFollow.updateTitle' => 'Follow update',
 			'comicFollow.updatedComicsSingle' => '1 followed comic updated',
 			'comicFollow.updatedComicsMultiple' => ({required Object count}) => '${count} followed comics updated',
+			'searchSubscription.title' => 'Search subscriptions',
+			'searchSubscription.comicFollowTab' => 'Comic updates',
+			'searchSubscription.loadFailed' => ({required Object result}) => 'Load failed: ${result}',
+			'searchSubscription.empty' => 'No search subscriptions',
+			'searchSubscription.emptyHint' => 'Open the menu at the bottom right of a search result page and choose "Subscribe to this search"',
+			'searchSubscription.all' => 'All',
+			'searchSubscription.unread' => 'Updated and unread',
+			'searchSubscription.noUnread' => 'No updated unread subscriptions',
+			'searchSubscription.showAll' => 'Show all',
+			'searchSubscription.sortRecentCheck' => 'Latest check',
+			'searchSubscription.sortRecentUpdate' => 'Latest update',
+			'searchSubscription.sortSubscribed' => 'Subscribed',
+			'searchSubscription.checkTime' => ({required Object time}) => 'Check time: ${time}',
+			'searchSubscription.neverChecked' => 'Not checked yet',
+			'searchSubscription.refreshHint' => 'Check for updates',
+			'searchSubscription.checkDone' => 'Checked, no update',
+			'searchSubscription.markAllReadHint' => 'Mark all as read',
+			'searchSubscription.markAllReadDone' => 'All marked as read',
+			'searchSubscription.checkFailedTapRetry' => 'Check failed, tap to retry',
+			'searchSubscription.retry' => 'Retry',
+			'searchSubscription.updatedBadge' => 'Updated',
+			'searchSubscription.updateBadge' => 'Update',
+			'searchSubscription.unreadCountBadge' => ({required Object count}) => '${count} new',
+			'searchSubscription.chapterUnit' => ' ch.',
+			'searchSubscription.checkedJustNow' => 'Just checked',
+			'searchSubscription.checkedMinutesAgo' => ({required Object minutes}) => 'Checked ${minutes} min ago',
+			'searchSubscription.checkedHoursAgo' => ({required Object hours}) => 'Checked ${hours} h ago',
+			'searchSubscription.checkedDaysAgo' => ({required Object days}) => 'Checked ${days} d ago',
+			'searchSubscription.deleteHint' => 'Delete subscription',
+			'searchSubscription.deleteConfirm' => ({required Object title}) => 'Stop subscribing to "${title}"?',
+			'searchSubscription.deleted' => 'Unsubscribed',
+			'searchSubscription.subscribe' => 'Subscribe to this search',
+			'searchSubscription.unsubscribe' => 'Unsubscribe',
+			'searchSubscription.subscribeSuccess' => 'Subscribed to this search',
+			'searchSubscription.subscribeEmptyPage' => 'No comic on page 1 to subscribe; adjust the filters first',
+			'searchSubscription.subscribeNoSource' => 'This search has no source, cannot subscribe',
+			'searchSubscription.subscribeFailed' => ({required Object error}) => 'Subscribe failed: ${error}',
+			'searchSubscription.subscribeLoadingDetail' => 'Loading chapter info...',
+			'searchSubscription.subscribeDetailFallback' => 'Chapter info unavailable, subscribed with 0 chapters',
+			'searchSubscription.sortReminderTitle' => 'Check the sort order first',
+			'searchSubscription.sortReminderBody' => 'If this source supports sorting, switch it to "Time (newest to oldest)" first. Otherwise the newest content may not be on page 1 and updates cannot be detected.',
+			'searchSubscription.sortReminderCountdownHint' => ({required Object seconds}) => 'Read carefully (${seconds} s until you can confirm)',
+			'searchSubscription.sortReminderCountdownLabel' => ({required Object seconds}) => '${seconds} s',
+			'searchSubscription.updateChannelName' => 'Search subscription updates',
+			'searchSubscription.updateChannelDesc' => 'Notifies when a search subscription finds new content',
+			'searchSubscription.updateTitle' => 'Search subscription updates',
+			'searchSubscription.updatedSingle' => '1 search subscription updated',
+			'searchSubscription.updatedMultiple' => ({required Object count}) => '${count} search subscriptions updated',
 			'changelog.title' => 'Changelog',
 			'changelog.loadFailed' => 'Load failed',
 			'changelog.loadFailedWithError' => ({required Object error}) => 'Load failed: ${error}',
@@ -3400,6 +3602,13 @@ extension on TranslationsEnUs {
 			'download.selectChaptersPrompt' => 'Please select chapters to download',
 			'download.taskStarted' => 'Download task started',
 			'download.taskStartFailed' => ({required Object error}) => 'Failed to start download task: ${error}',
+			'download.queue' => 'Queue',
+			'download.noCompletedTasks' => 'No completed downloads',
+			'download.sortComicName' => 'Comic title',
+			'download.clearCompletedConfirm' => 'Clear all completed download task records? Downloaded comics and images will not be deleted.',
+			'download.completedCleared' => 'Cleared completed records',
+			'download.historyDisabledHint' => 'Download history is disabled; completed tasks are cleared automatically',
+			'download.removeGroupRecords' => 'Remove records for this comic',
 			'download.noTasks' => 'No download tasks',
 			'download.downloading' => 'Downloading',
 			'download.pending' => ({required Object count}) => 'Pending (${count})',
@@ -3408,6 +3617,15 @@ extension on TranslationsEnUs {
 			'download.deleteLastChapterContent' => 'Deleting this chapter will also delete the download record. Continue?',
 			'download.cancelTask' => 'Cancel Task',
 			'download.cancelTaskConfirm' => ({required Object comicName}) => 'Cancel download of ${comicName}?',
+			'download.cancelDownload' => 'Cancel download',
+			'download.cancelAll' => 'Cancel all',
+			'download.cancelAllConfirm' => ({required Object count}) => 'Cancel all ${count} download tasks? Completed chapters will not be deleted.',
+			'download.cancelGroup' => 'Cancel all tasks for this comic',
+			'download.cancelGroupConfirm' => ({required Object count, required Object comicName}) => 'Cancel all ${count} download tasks for ${comicName}? Completed chapters will not be deleted.',
+			_ => null,
+		} ?? switch (path) {
+			'download.cancelSelectedConfirm' => ({required Object count}) => 'Cancel downloading the ${count} selected chapters?',
+			'download.tasksCancelled' => 'Download tasks cancelled',
 			'download.paused' => 'Paused',
 			'download.completed' => 'Completed',
 			'download.failed' => 'Failed',
@@ -3429,6 +3647,8 @@ extension on TranslationsEnUs {
 			'download.toastDownloadFailed' => ({required Object comicName, required Object error}) => '${comicName} download failed ${error}',
 			'download.toastTaskAlreadyExists' => ({required Object comicName}) => '${comicName} task already exists',
 			'download.downloadChapters' => 'Download chapters',
+			'download.batteryOptimizationHintTitle' => 'Keep background downloads running',
+			'download.batteryOptimizationHintBody' => 'Some Android systems restrict network access when the screen is locked or the app is in the background, which can pause downloads.\n\nFor reliable background downloads, turn off battery optimization for this app (or set it to “Unrestricted”), and allow autostart and background activity. Menu names vary by brand; search Settings for “battery optimization”, “autostart”, or “background activity”, or look up the steps for your brand.',
 			'download.downloadedProgress' => ({required Object done, required Object total}) => 'Downloaded ${done} / ${total}',
 			'download.allDownloaded' => 'All chapters downloaded',
 			'download.noDownloadableChapters' => 'No downloadable chapters',

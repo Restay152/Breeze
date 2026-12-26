@@ -17,6 +17,7 @@ class SearchQueryField extends StatefulWidget {
     this.onTap,
     this.autoExpand = false,
     this.editInPlace = false,
+    this.animateEntrance = false,
     this.hintText,
     this.semanticLabel,
     this.focusNode,
@@ -31,6 +32,9 @@ class SearchQueryField extends StatefulWidget {
 
   /// Keep the editor in the toolbar so focusing it preserves the text layout.
   final bool editInPlace;
+
+  /// Fade in the inline field when it replaces the mobile toolbar tabs.
+  final bool animateEntrance;
   final String? hintText;
   final String? semanticLabel;
 
@@ -391,7 +395,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
           child: SingleChildScrollView(
             clipBehavior: Clip.none,
             child: _buildEditor(context),
-          ),
+          ).withWindowsWheel(),
         ),
       ),
     );
@@ -440,6 +444,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       Theme.of(context).textTheme.bodyLarge!.copyWith(
         fontSize: context.calmMetrics.sectionTitle,
         height: 1.2,
+        letterSpacing: 0,
         leadingDistribution: TextLeadingDistribution.even,
       );
 
@@ -464,7 +469,9 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       foregroundDecoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: _hovered ? c.accentBorder : Colors.transparent,
+          color: _hovered
+              ? c.accentBorder
+              : c.accentBorder.withValues(alpha: 0),
           width: 1.4,
         ),
       ),
@@ -516,7 +523,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
   Widget _buildEditor(BuildContext context) {
     final c = context.calm;
     final m = context.calmMetrics;
-    final field = TextFieldTapRegion(
+    Widget field = TextFieldTapRegion(
       // TextField 内部的选词菜单、复制粘贴手柄等也在 EditableText 组里；
       // 同组点按不算 outside，不触发 _dismissOverlay，菜单才点得开。
       // 真正点到浮层外部仍走 onTapOutside 收起。
@@ -532,7 +539,9 @@ class _SearchQueryFieldState extends State<SearchQueryField>
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(999),
           side: BorderSide(
-            color: _isExpanded ? c.accentBorder : Colors.transparent,
+            color: _isExpanded
+                ? c.accentBorder
+                : c.accentBorder.withValues(alpha: 0),
             width: 1.4,
           ),
         ),
@@ -581,7 +590,7 @@ class _SearchQueryFieldState extends State<SearchQueryField>
                     decoration: InputDecoration.collapsed(
                       hintText: widget.hintText ?? t.search.searchHint,
                       hintStyle: _queryStyle(context).copyWith(color: c.text3),
-                    ),
+                    ).copyWith(visualDensity: VisualDensity.standard),
                   ),
                 ),
                 Visibility(
@@ -609,13 +618,14 @@ class _SearchQueryFieldState extends State<SearchQueryField>
       ),
     );
     if (widget.editInPlace) {
-      return Focus(
+      field = Focus(
         canRequestFocus: false,
         onFocusChange: (focused) {
           if (focused && _focusNode.hasFocus) _openEditor(syncQuery: false);
         },
         child: GestureDetector(onTap: _focusNode.requestFocus, child: field),
       );
+      if (!widget.animateEntrance) return field;
     }
     return TweenAnimationBuilder<double>(
       duration: MediaQuery.disableAnimationsOf(context)

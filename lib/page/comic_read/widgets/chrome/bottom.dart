@@ -5,7 +5,9 @@ import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/cubit/string_select.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/page/comic_info/comic_info.dart';
 import 'package:zephyr/page/download/adapters/download_chapter_adapter.dart';
 import 'package:zephyr/page/comic_read/cubit/reader_cubit.dart';
@@ -15,12 +17,11 @@ import 'package:zephyr/page/comic_read/widgets/settings/reader_settings_sheet.da
 import 'package:zephyr/type/enum.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/util/context/context_extensions.dart';
-import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 
-class BottomWidget extends StatefulWidget {
+class BottomWidget extends ConsumerStatefulWidget {
   final ComicEntryType type;
   final dynamic comicInfo;
   final Widget sliderWidget;
@@ -30,7 +31,6 @@ class BottomWidget extends StatefulWidget {
   final String from;
   final JumpChapter jumpChapter;
   final ValueChanged<bool>? onLandscapeChanged;
-  final ValueChanged<bool>? onDoublePageModeChanged;
 
   const BottomWidget({
     super.key,
@@ -43,14 +43,13 @@ class BottomWidget extends StatefulWidget {
     required this.from,
     required this.jumpChapter,
     this.onLandscapeChanged,
-    this.onDoublePageModeChanged,
   });
 
   @override
-  State<BottomWidget> createState() => _BottomWidgetState();
+  ConsumerState<BottomWidget> createState() => _BottomWidgetState();
 }
 
-class _BottomWidgetState extends State<BottomWidget> {
+class _BottomWidgetState extends ConsumerState<BottomWidget> {
   bool get isDownload =>
       widget.type == ComicEntryType.download ||
       widget.type == ComicEntryType.historyAndDownload;
@@ -77,9 +76,8 @@ class _BottomWidgetState extends State<BottomWidget> {
       tempType = ComicEntryType.normal;
     }
     chapterRefs = resolveUnifiedComicChapters(widget.comicInfo, widget.from);
-    _isChapterPickerReversed = context
-        .read<GlobalSettingCubit>()
-        .state
+    _isChapterPickerReversed = ref
+        .read(globalSettingNotifierProvider)
         .bookshelfSetting
         .reverseChapters;
   }
@@ -100,8 +98,10 @@ class _BottomWidgetState extends State<BottomWidget> {
     );
     // 墨水屏：控制条滑动的中间帧只会攒成残影，直接出图。
     final animationDuration =
-        context.select(
-          (GlobalSettingCubit cubit) => cubit.state.eInkSetting.enabled,
+        ref.watch(
+          globalSettingNotifierProvider.select(
+            (state) => state.eInkSetting.enabled,
+          ),
         )
         ? Duration.zero
         : _animationDuration;
@@ -274,15 +274,9 @@ class _BottomWidgetState extends State<BottomWidget> {
   }
 
   void _openSettingsPanel() {
-    final readerCubit = context.read<ReaderCubit>();
     showReaderSettingsSheet(
       context,
-      changePageIndex: (int value) {
-        readerCubit.updateCurrentSlot(value);
-        readerCubit.updateSliderChanged(0.0);
-      },
       onLandscapeChanged: widget.onLandscapeChanged,
-      onDoublePageModeChanged: widget.onDoublePageModeChanged,
       source: widget.from,
       comicId: widget.comicId,
     );
@@ -482,7 +476,7 @@ class _ChapterPickerDialogState extends State<_ChapterPickerDialog> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_scrollController != null) return;
-    _scrollController = ScrollController(
+    _scrollController = CalmScrollController(
       initialScrollOffset: _initialRow >= 0
           ? _estimatedOffsetForRow(_initialRow)
           : 0.0,
@@ -776,12 +770,12 @@ class _CalmCircleIconButtonState extends State<_CalmCircleIconButton> {
     final m = context.calmMetrics;
     final enabled = widget.isEnabled;
     final bg = !enabled
-        ? Colors.transparent
+        ? c.surfaceHover.withValues(alpha: 0)
         : _pressed
         ? c.accentSoft
         : _hovered
         ? c.surfaceHover
-        : Colors.transparent;
+        : c.surfaceHover.withValues(alpha: 0);
     final fg = !enabled
         ? c.text3.withValues(alpha: 0.45)
         : (_hovered || _pressed)
@@ -801,9 +795,8 @@ class _CalmCircleIconButtonState extends State<_CalmCircleIconButton> {
         onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
-        child: AnimatedScale(
-          scale: _pressed ? 0.92 : 1.0,
-          duration: const Duration(milliseconds: 100),
+        child: CalmPressFeedback(
+          enabled: enabled,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 140),
             width: m.isMobile ? 44 : 38,

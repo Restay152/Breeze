@@ -16,6 +16,9 @@ abstract interface class ComicFollowRepository {
 
   Future<List<ComicFollow>> listActive();
 
+  /// 追更页加载用：整表追更查询与解码不占 UI isolate。
+  Future<List<ComicFollow>> listActiveInWorker();
+
   Future<int> count();
 
   Future<int> put(ComicFollow value);

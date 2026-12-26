@@ -1,11 +1,11 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:zephyr/config/global/global_setting.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/page/comic_info/models/favorite_workflow.dart';
 import 'package:zephyr/page/comic_info/json/normal/normal_comic_all_info.dart';
 import 'package:zephyr/page/comic_info/models/collect_comic.dart';
-import 'package:zephyr/page/comic_follow/cubit/comic_follow_cubit.dart';
+import 'package:zephyr/provider/comic_follow_provider.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/util/error/error_filter.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
@@ -17,8 +17,8 @@ import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/page/bookshelf/widgets/folder_target_picker.dart';
 import 'package:zephyr/main.dart';
 
-class ComicOperationWidget extends StatefulWidget {
-  final NormalComicAllInfo normalInfo;
+class ComicOperationWidget extends ConsumerStatefulWidget {
+  final NormalComicAllInfo? normalInfo;
   final String from;
   final String? collectionTargetId;
   final String? collectionTargetName;
@@ -33,7 +33,7 @@ class ComicOperationWidget extends StatefulWidget {
 
   const ComicOperationWidget({
     super.key,
-    required this.normalInfo,
+    required NormalComicAllInfo this.normalInfo,
     required this.from,
     this.collectionTargetId,
     this.collectionTargetName,
@@ -42,13 +42,24 @@ class ComicOperationWidget extends StatefulWidget {
     this.inline = false,
   });
 
+  const ComicOperationWidget.pending({
+    super.key,
+    required this.from,
+    this.inline = false,
+  }) : normalInfo = null,
+       comicInfo = null,
+       initialCollected = false,
+       collectionTargetId = null,
+       collectionTargetName = null;
+
   @override
-  State<ComicOperationWidget> createState() => _ComicOperationWidgetState();
+  ConsumerState<ComicOperationWidget> createState() =>
+      _ComicOperationWidgetState();
 }
 
-class _ComicOperationWidgetState extends State<ComicOperationWidget> {
+class _ComicOperationWidgetState extends ConsumerState<ComicOperationWidget> {
   dynamic get comicInfo => widget.comicInfo;
-  NormalComicAllInfo get normalInfo => widget.normalInfo;
+  NormalComicAllInfo get normalInfo => widget.normalInfo!;
   ComicInfo get comicInfoView => normalInfo.comicInfo;
   late bool isCollected = widget.initialCollected;
   bool isLiked = false;
@@ -57,29 +68,33 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   @override
   void initState() {
     super.initState();
-    isLiked = normalInfo.isLiked;
-    isCloudCollected = normalInfo.isFavourite;
+    isLiked = widget.normalInfo?.isLiked ?? false;
+    isCloudCollected = widget.normalInfo?.isFavourite ?? false;
   }
 
   @override
   void didUpdateWidget(ComicOperationWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     // 刷新/重进后 bloc 会给出新的收藏快照；本组件未销毁时需要跟上。
+    if (oldWidget.normalInfo == null && widget.normalInfo != null) {
+      isLiked = normalInfo.isLiked;
+      isCloudCollected = normalInfo.isFavourite;
+    }
     if (oldWidget.initialCollected != widget.initialCollected) {
       isCollected = widget.initialCollected;
     }
   }
 
   Future<void> _autoFollowIfEnabled() async {
-    if (!context.read<GlobalSettingCubit>().state.autoFollowOnCollect) {
+    if (!ref.read(globalSettingNotifierProvider).autoFollowOnCollect) {
       return;
     }
-    final followCubit = context.read<ComicFollowCubit>();
+    final followNotifier = ref.read(comicFollowNotifierProvider.notifier);
     final comicId = comicInfoView.id;
-    if (followCubit.isFollowing(widget.from, comicId)) {
+    if (followNotifier.isFollowing(widget.from, comicId)) {
       return;
     }
-    await followCubit.addOrUpdateFollow(
+    await followNotifier.addOrUpdateFollow(
       source: widget.from,
       comicId: comicId,
       info: normalInfo,
@@ -91,9 +106,8 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   /// 云端是否已收藏以页面初始快照 [isCloudCollected] 为准；执行失败只提示不抛错，
   /// 不影响本地收藏结果。插件不支持云收藏时静默跳过。
   Future<void> _autoCloudCollectIfEnabled() async {
-    if (!context
-        .read<GlobalSettingCubit>()
-        .state
+    if (!ref
+        .read(globalSettingNotifierProvider)
         .autoCloudCollectOnLocalFavorite) {
       return;
     }
@@ -138,26 +152,27 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   @override
   Widget build(BuildContext context) {
     final c = context.calm;
-    final detailSetting = context
-        .watch<GlobalSettingCubit>()
-        .state
-        .comicDetailSetting;
+    final detailSetting = ref.watch(
+      globalSettingNotifierProvider.select((state) => state.comicDetailSetting),
+    );
+    final info = widget.normalInfo;
+    final ready = info != null;
     final localCollectItem = _OperationItemData(
       icon: isCollected ? Icons.star_rounded : Icons.star_border_rounded,
       text: t.comicInfo.collect,
       highlighted: isCollected,
       accentColor: c.warning,
-      enabled: true,
-      onTap: _toggleLocalFavorite,
-      onLongPress: _chooseLocalFavoriteFolders,
+      enabled: ready,
+      onTap: ready ? _toggleLocalFavorite : null,
+      onLongPress: ready ? _chooseLocalFavoriteFolders : null,
     );
     final cloudCollectItem = _OperationItemData(
       icon: isCloudCollected ? Icons.cloud_done_outlined : Icons.cloud_outlined,
       text: t.comicInfo.cloudCollect,
       highlighted: isCloudCollected,
       accentColor: c.accent,
-      enabled: true,
-      onTap: _toggleCloudFavorite,
+      enabled: ready,
+      onTap: ready ? _toggleCloudFavorite : null,
     );
     final actions = <_OperationItemData>[
       if (detailSetting.showLikeAction)
@@ -165,18 +180,18 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
           icon: isLiked
               ? Icons.favorite_rounded
               : Icons.favorite_border_rounded,
-          text: t.comicInfo.likes(count: normalInfo.totalLikes),
+          text: t.comicInfo.likes(count: info?.totalLikes ?? '…'),
           highlighted: isLiked,
           accentColor: c.danger,
-          enabled: normalInfo.allowLike,
-          onTap: _toggleCloudLike,
+          enabled: info?.allowLike ?? false,
+          onTap: ready ? _toggleCloudLike : null,
         ),
       if (detailSetting.showCommentAction)
         _OperationItemData(
           icon: Icons.mode_comment_outlined,
-          text: t.comicInfo.comments(count: normalInfo.totalComments),
-          enabled: normalInfo.allowComments,
-          onTap: _openComments,
+          text: t.comicInfo.comments(count: info?.totalComments ?? '…'),
+          enabled: info?.allowComments ?? false,
+          onTap: ready ? _openComments : null,
         ),
       if (detailSetting.showLocalCollectAction) localCollectItem,
       if (detailSetting.showCloudCollectAction) cloudCollectItem,
@@ -299,9 +314,8 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
   /// 空选确认（仅剩根目录不勾时）视为取消收藏，需二次确认。
   Future<void> _chooseLocalFavoriteFolders() async {
     try {
-      final bookshelfSetting = context
-          .read<GlobalSettingCubit>()
-          .state
+      final bookshelfSetting = ref
+          .read(globalSettingNotifierProvider)
           .bookshelfSetting;
       // 与收藏书架初始排序一致：未开启「记住排序」时使用默认的创建时间降序。
       final favoriteSort = bookshelfSetting.rememberFavoriteSort
@@ -315,7 +329,9 @@ class _ComicOperationWidgetState extends State<ComicOperationWidget> {
       final picked = await showFolderTargetPicker(
         context,
         type: ComicFolderType.favorite,
-        initialSelectedPaths: initialSelected,
+        initialSelectedPaths: localComicFavoritePickerSelection(
+          initialSelected,
+        ),
         allowEmptyConfirm: true,
         sortAscending: favoriteSort == 'da',
         title: t.comicInfo.chooseLocalFavoriteFolders,
@@ -559,7 +575,7 @@ class _OperationCardState extends State<_OperationCard> {
         ? accent.withValues(alpha: hovering ? 0.45 : 0.28)
         : hovering
         ? c.borderStrong
-        : (inline ? c.border : Colors.transparent);
+        : (inline ? c.border : c.borderStrong.withValues(alpha: 0));
     final fontSize = inline
         ? m.bodyCompact
         : (compact ? m.bodyCompact : m.bodyLarge);

@@ -1,24 +1,25 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
 import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/i18n/strings.g.dart';
 import 'package:zephyr/page/setting/common/setting_ui.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
 import 'package:zephyr/util/system/impeller_config.dart';
 import 'package:zephyr/widgets/toast.dart';
 
 @RoutePage()
-class DebugSettingPage extends StatefulWidget {
+class DebugSettingPage extends ConsumerStatefulWidget {
   const DebugSettingPage({super.key});
 
   @override
-  State<DebugSettingPage> createState() => _DebugSettingPageState();
+  ConsumerState<DebugSettingPage> createState() => _DebugSettingPageState();
 }
 
-class _DebugSettingPageState extends State<DebugSettingPage> {
+class _DebugSettingPageState extends ConsumerState<DebugSettingPage> {
   @override
   void initState() {
     super.initState();
@@ -33,9 +34,9 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
 
     if (!mounted) return;
 
-    final cubit = context.read<GlobalSettingCubit>();
-    if (cubit.state.forceEnableImpeller != forceEnableImpeller) {
-      cubit.updateState(
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
+    if (notifier.currentState.forceEnableImpeller != forceEnableImpeller) {
+      notifier.updateState(
         (current) => current.copyWith(forceEnableImpeller: forceEnableImpeller),
       );
     }
@@ -43,8 +44,8 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<GlobalSettingCubit>();
-    final state = cubit.state;
+    final state = ref.watch(globalSettingNotifierProvider);
+    final notifier = ref.read(globalSettingNotifierProvider.notifier);
 
     return SettingPageShell(
       title: t.settings.debug,
@@ -57,11 +58,11 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
             icon: Icons.bug_report_outlined,
           ),
           settingCardGroup([
-            _logAddress(state, cubit),
-            _enableMemoryDebug(state, cubit),
-            _blockRustHttpRequests(state, cubit),
+            _logAddress(state, notifier),
+            _enableMemoryDebug(state, notifier),
+            _blockRustHttpRequests(state, notifier),
             if (defaultTargetPlatform == TargetPlatform.android)
-              _forceEnableImpeller(state, cubit),
+              _forceEnableImpeller(state, notifier),
           ]),
           if (kDebugMode) ...[
             settingSectionTitle(
@@ -98,7 +99,7 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
 
   Widget _enableMemoryDebug(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.memory_outlined,
@@ -106,14 +107,14 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
       subtitle: t.settings.memoryDebugSubtitle,
       value: state.enableMemoryDebug,
       onChanged: (bool value) {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(enableMemoryDebug: value),
         );
       },
     );
   }
 
-  Widget _logAddress(GlobalSettingState state, GlobalSettingCubit cubit) {
+  Widget _logAddress(GlobalSettingState state, GlobalSettingNotifier notifier) {
     final logAddress = state.logAddress.trim();
     return settingActionTile(
       icon: Icons.link_outlined,
@@ -151,7 +152,9 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
         controller.dispose();
 
         if (result != null && result != logAddress) {
-          cubit.updateState((current) => current.copyWith(logAddress: result));
+          notifier.updateState(
+            (current) => current.copyWith(logAddress: result),
+          );
           showSuccessToast(t.common.settingSaved);
         }
       },
@@ -160,7 +163,7 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
 
   Widget _blockRustHttpRequests(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.cloud_off_outlined,
@@ -169,7 +172,7 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
       value: state.blockRustHttpRequests,
       onChanged: (bool value) {
         setHttpRequestsBlocked(blocked: value);
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(blockRustHttpRequests: value),
         );
       },
@@ -178,7 +181,7 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
 
   Widget _forceEnableImpeller(
     GlobalSettingState state,
-    GlobalSettingCubit cubit,
+    GlobalSettingNotifier notifier,
   ) {
     return settingSwitchTile(
       icon: Icons.auto_awesome_outlined,
@@ -186,7 +189,7 @@ class _DebugSettingPageState extends State<DebugSettingPage> {
       subtitle: t.settings.forceEnableImpellerSubtitle,
       value: state.forceEnableImpeller,
       onChanged: (bool value) async {
-        cubit.updateState(
+        notifier.updateState(
           (current) => current.copyWith(forceEnableImpeller: value),
         );
         await ImpellerConfig.setForceEnableImpeller(value);

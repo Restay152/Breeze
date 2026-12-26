@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:zephyr/src/rust/api/database.dart' as rust;
+import 'package:zephyr/util/async/worker_pool.dart';
 import 'package:zephyr/util/rust/rust_loader.dart';
 
 const Symbol _txZoneKey = #breezeDatabaseTransaction;
@@ -51,6 +52,23 @@ class BreezeDatabase {
   int get activeHandle {
     final tx = Zone.current[_txZoneKey];
     return tx is DbTransaction ? tx.handle : handle;
+  }
+
+  /// 在后台 isolate 基于同一连接执行任务（release 零拷贝返回）。
+  ///
+  /// [task] 与返回值必须可跨 isolate 发送；任务内不能读 `main.dart` 的全局
+  /// 状态，需要的数据由调用方先算好再捕获。
+  Future<R> runInIsolateWithDb<R>(
+    FutureOr<R> Function(BreezeDatabase db) task,
+  ) {
+    final message = (handle: handle, task: task);
+    return runInIsolate(_runIsolateDbTask<R>, message);
+  }
+
+  /// 在常驻 worker 池基于同一连接执行任务（适合小幅结果的高频读）。
+  Future<R> runInWorkerWithDb<R>(FutureOr<R> Function(BreezeDatabase db) task) {
+    final message = (handle: handle, task: task);
+    return runInWorker(() => _runIsolateDbTask<R>(message));
   }
 
   /// 查询并原样返回 JSON 字符串（第一层形态）。
@@ -210,4 +228,16 @@ Object? _normalizeParam(Object? value) {
   if (value is DateTime) return value.toUtc().millisecondsSinceEpoch;
   if (value is List || value is Map) return jsonEncode(value);
   return value;
+}
+
+/// 后台 DB 任务消息：连接句柄与任务都在调用方 isolate 取好。
+typedef _IsolateDbTaskMessage<R> = ({
+  int handle,
+  FutureOr<R> Function(BreezeDatabase db) task,
+});
+
+/// isolate 入口：`initRustLib()` + 基于同一连接句柄重建包装后执行任务。
+Future<R> _runIsolateDbTask<R>(_IsolateDbTaskMessage<R> message) async {
+  await initRustLib();
+  return message.task(BreezeDatabase.fromHandle(message.handle));
 }

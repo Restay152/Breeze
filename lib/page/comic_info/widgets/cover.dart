@@ -1,7 +1,9 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zephyr/config/global/global_setting.dart';
+import 'package:zephyr/provider/global_setting_provider.dart';
 import 'package:zephyr/ui/ui.dart';
 import 'package:zephyr/widgets/picture_bloc/models/picture_info.dart';
 
@@ -9,8 +11,9 @@ import 'package:zephyr/config/router/router.gr.dart';
 import 'package:zephyr/widgets/picture_bloc/bloc/picture_bloc.dart';
 import 'package:zephyr/util/io/local_image.dart';
 
-class Cover extends StatefulWidget {
+class Cover extends ConsumerStatefulWidget {
   final PictureInfo pictureInfo;
+  final Widget? preview;
   final double height;
   final double borderRadius;
   final VoidCallback? onTap;
@@ -18,16 +21,17 @@ class Cover extends StatefulWidget {
   const Cover({
     super.key,
     required this.pictureInfo,
+    this.preview,
     this.height = 180,
     this.borderRadius = 16,
     this.onTap,
   });
 
   @override
-  State<Cover> createState() => _CoverState();
+  ConsumerState<Cover> createState() => _CoverState();
 }
 
-class _CoverState extends State<Cover> {
+class _CoverState extends ConsumerState<Cover> {
   late final PictureBloc _bloc;
 
   @override
@@ -61,8 +65,10 @@ class _CoverState extends State<Cover> {
   /// 墨水屏模式：不驱动任何持续动画（骨架/转圈都会留下残影）。
   bool _removeLoadingAnimation() {
     try {
-      return context.select<GlobalSettingCubit, bool>(
-        (cubit) => cubit.state.eInkSetting.shouldRemoveLoadingSpinner,
+      return ref.watch(
+        globalSettingNotifierProvider.select(
+          (state) => state.eInkSetting.shouldRemoveLoadingSpinner,
+        ),
       );
     } catch (_) {
       // 没有全局设置作用域时（预览/单测）按普通模式处理。
@@ -87,6 +93,9 @@ class _CoverState extends State<Cover> {
           builder: (context, state) {
             switch (state.status) {
               case PictureLoadStatus.initial:
+                if (widget.preview case final preview?) {
+                  return ClipRRect(borderRadius: radius, child: preview);
+                }
                 return staticPlaceholder
                     ? Container(
                         decoration: BoxDecoration(
@@ -120,6 +129,20 @@ class _CoverState extends State<Cover> {
                       borderRadius: radius,
                       child: localImage(
                         state.imagePath,
+                        frameBuilder: widget.preview == null
+                            ? null
+                            : (_, child, frame, synchronous) =>
+                                  DetailCoverReveal(
+                                    preview: widget.preview!,
+                                    ready: synchronous || frame != null,
+                                    animate:
+                                        !staticPlaceholder &&
+                                        !eInkInstantRoutes,
+                                    child: child,
+                                  ),
+                        errorBuilder: widget.preview == null
+                            ? null
+                            : (_, _, _) => widget.preview!,
                         fit: BoxFit.cover,
                         width: width,
                         height: widget.height,
@@ -173,6 +196,58 @@ class _CoverState extends State<Cover> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// 保持预览不透明，直到详情图首帧就绪且封面位移结束，避免缓存命中时硬切。
+class DetailCoverReveal extends StatelessWidget {
+  const DetailCoverReveal({
+    super.key,
+    required this.preview,
+    required this.ready,
+    required this.child,
+    this.animate = true,
+  });
+
+  final Widget preview;
+  final bool ready;
+  final Widget child;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!animate || MediaQuery.disableAnimationsOf(context)) {
+      return ready ? child : preview;
+    }
+
+    final route = ModalRoute.of(context);
+    final entrance = route?.animation ?? kAlwaysCompleteAnimation;
+    return AnimatedBuilder(
+      animation: entrance,
+      child: child,
+      builder: (context, image) {
+        // 反向退场时保持详情图，别在页面滑走的过程中退回模糊缩略图。
+        final settled =
+            entrance.isCompleted ||
+            entrance.status == AnimationStatus.reverse ||
+            route?.navigator?.userGestureInProgress == true;
+        // Navigator 离屏测量时会临时将路由动画设为完成。
+        final reveal = ready && route?.offstage != true && settled;
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: reveal ? 1 : 0),
+          duration: reveal ? const Duration(milliseconds: 110) : Duration.zero,
+          curve: Curves.easeOut,
+          child: image,
+          builder: (context, opacity, image) => Stack(
+            fit: StackFit.expand,
+            children: [
+              if (!reveal || opacity < 1) preview,
+              Opacity(opacity: reveal ? opacity : 0, child: image),
+            ],
+          ),
+        );
+      },
     );
   }
 }

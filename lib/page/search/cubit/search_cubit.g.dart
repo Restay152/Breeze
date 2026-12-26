@@ -19,6 +19,8 @@ _SearchStates _$SearchStatesFromJson(Map<String, dynamic> json) =>
           ) ??
           const <String, bool>{},
       isSearchAggregate: json['isSearchAggregate'] as bool? ?? false,
+      inputPluginExtern:
+          json['inputPluginExtern'] as Map<String, dynamic>? ?? null,
     );
 
 Map<String, dynamic> _$SearchStatesToJson(_SearchStates instance) =>

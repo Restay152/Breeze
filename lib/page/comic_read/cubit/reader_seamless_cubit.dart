@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:zephyr/config/global/global_setting.dart';
@@ -312,43 +313,186 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     final entries = buildColumnEntries(readSetting);
     if (entries.isEmpty) return 0.0;
 
-    final slotEntries = _resolveDisplaySlotEntries(
-      targetSlot: targetGlobalSlot,
-      entryCount: entries.length,
-      enableDoublePage: readSetting.doublePageMode,
-      insertLeadingBlank: _insertLeadingBlank(readSetting),
-      isTransitionAt: (entryIndex) =>
-          entries[entryIndex].type == ReadModeEntryType.transition,
-      chapterOrderAt: (entryIndex) =>
-          _chapterOrderOfImageEntry(entries[entryIndex]),
-    );
-    if (slotEntries == null) return 0.0;
-
-    final targetEntryIndex = slotEntries.$1;
-    if (targetEntryIndex <= 0) return 0.0;
-
-    var totalHeight = 0.0;
-    for (var i = 0; i < targetEntryIndex; i++) {
-      final entry = entries[i];
-      if (entry.type == ReadModeEntryType.transition) {
-        totalHeight += 220.0;
-        continue;
-      }
-
+    double entryHeight(ReadModeEntry entry, double targetWidth) {
       final localPageIndex = entry.chapterPageIndex ?? 0;
       final cacheIndex = resolveStableSizeCacheIndex(
         chapterOrder: entry.chapterOrder,
         localPageIndex: localPageIndex,
       );
       final size = imageSizeCubit.state.getSizeValue(cacheIndex);
-
       if (size.width > 0 && size.height > 0) {
-        totalHeight += size.height * (contentWidth / size.width);
-      } else {
-        totalHeight += imageSizeCubit.state.defaultHeight;
+        return (size.height * (targetWidth / size.width)).clamp(
+          1.0,
+          double.infinity,
+        );
       }
+      return imageSizeCubit.state.defaultHeight;
     }
+
+    final enableDoublePage = readSetting.doublePageMode;
+    final panelWidth = enableDoublePage
+        ? (contentWidth / 2).clamp(1.0, contentWidth)
+        : contentWidth;
+
+    var totalHeight = 0.0;
+    _forEachDisplaySlot(
+      entryCount: entries.length,
+      enableDoublePage: enableDoublePage,
+      insertLeadingBlank: _insertLeadingBlank(readSetting),
+      isTransitionAt: (entryIndex) =>
+          entries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(entries[entryIndex]),
+      onSlot: (slotIndex, primaryEntryIndex, secondaryEntryIndex) {
+        if (slotIndex >= targetGlobalSlot) return;
+        final primary = entries[primaryEntryIndex];
+        if (primary.type == ReadModeEntryType.transition) {
+          totalHeight += 220.0;
+          return;
+        }
+        final primaryH = entryHeight(primary, panelWidth);
+        if (!enableDoublePage || secondaryEntryIndex == null) {
+          totalHeight += primaryH;
+          return;
+        }
+        final secondaryH = entryHeight(
+          entries[secondaryEntryIndex],
+          panelWidth,
+        );
+        totalHeight += math.max(primaryH, secondaryH);
+      },
+    );
     return totalHeight;
+  }
+
+  /// 当阅读设置发生变化（阅读模式、双页、首页留白、衔接卡片等）时，
+  /// 根据当前全局槽位所展示的图片或衔接卡片身份，映射到新设置下对应的全局槽位。
+  int remapGlobalSlot({
+    required int currentGlobalSlot,
+    required ReadSettingState fromSetting,
+    required ReadSettingState toSetting,
+  }) {
+    if (state.loadedChapters.isEmpty) return 0;
+
+    final fromEntries = _buildEntries(fromSetting);
+    if (fromEntries.isEmpty) return 0;
+
+    final fromDoublePage = fromSetting.doublePageMode;
+    final fromLeadingBlank = _insertLeadingBlank(fromSetting);
+    final fromSlotCount = _resolveDisplaySlotCount(
+      entryCount: fromEntries.length,
+      enableDoublePage: fromDoublePage,
+      insertLeadingBlank: fromLeadingBlank,
+      isTransitionAt: (entryIndex) =>
+          fromEntries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(fromEntries[entryIndex]),
+    );
+    if (fromSlotCount <= 0) return 0;
+
+    final safeFromSlot = currentGlobalSlot.clamp(0, fromSlotCount - 1);
+    final toDoublePage = toSetting.doublePageMode;
+    final toLeadingBlank = _insertLeadingBlank(toSetting);
+    if (fromDoublePage == toDoublePage &&
+        fromLeadingBlank == toLeadingBlank &&
+        fromSetting.showChapterTransitionCard ==
+            toSetting.showChapterTransitionCard) {
+      return safeFromSlot;
+    }
+
+    final fromSlotEntries = _resolveDisplaySlotEntries(
+      targetSlot: safeFromSlot,
+      entryCount: fromEntries.length,
+      enableDoublePage: fromDoublePage,
+      insertLeadingBlank: fromLeadingBlank,
+      isTransitionAt: (entryIndex) =>
+          fromEntries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(fromEntries[entryIndex]),
+    );
+    if (fromSlotEntries == null) return 0;
+
+    final anchor = fromEntries[fromSlotEntries.$1];
+    final toEntries =
+        fromSetting.showChapterTransitionCard ==
+            toSetting.showChapterTransitionCard
+        ? fromEntries
+        : _buildEntries(toSetting);
+    if (toEntries.isEmpty) return 0;
+
+    if (anchor.type == ReadModeEntryType.image) {
+      final targetOrder = anchor.chapterOrder;
+      final targetPage = anchor.chapterPageIndex;
+      int? matchedSlot;
+      _forEachDisplaySlot(
+        entryCount: toEntries.length,
+        enableDoublePage: toDoublePage,
+        insertLeadingBlank: toLeadingBlank,
+        isTransitionAt: (entryIndex) =>
+            toEntries[entryIndex].type == ReadModeEntryType.transition,
+        chapterOrderAt: (entryIndex) =>
+            _chapterOrderOfImageEntry(toEntries[entryIndex]),
+        onSlot: (slotIndex, primaryEntryIndex, secondaryEntryIndex) {
+          if (matchedSlot != null) return;
+          final primary = toEntries[primaryEntryIndex];
+          if (primary.type == ReadModeEntryType.image &&
+              primary.chapterOrder == targetOrder &&
+              primary.chapterPageIndex == targetPage) {
+            matchedSlot = slotIndex;
+            return;
+          }
+          if (secondaryEntryIndex != null) {
+            final secondary = toEntries[secondaryEntryIndex];
+            if (secondary.type == ReadModeEntryType.image &&
+                secondary.chapterOrder == targetOrder &&
+                secondary.chapterPageIndex == targetPage) {
+              matchedSlot = slotIndex;
+            }
+          }
+        },
+      );
+      return matchedSlot ?? 0;
+    }
+
+    // 衔接卡片槽位映射：优先匹配同一衔接卡片，若已关闭则落到下一章首页或上一章末页。
+    final targetNextOrder = anchor.chapterOrder;
+    final previousOrder = anchor.previousChapterOrder;
+    int? matchedTransitionSlot;
+    int? matchedNextChapterFirstSlot;
+    int? matchedPrevChapterLastSlot;
+    var lastSlot = 0;
+
+    _forEachDisplaySlot(
+      entryCount: toEntries.length,
+      enableDoublePage: toDoublePage,
+      insertLeadingBlank: toLeadingBlank,
+      isTransitionAt: (entryIndex) =>
+          toEntries[entryIndex].type == ReadModeEntryType.transition,
+      chapterOrderAt: (entryIndex) =>
+          _chapterOrderOfImageEntry(toEntries[entryIndex]),
+      onSlot: (slotIndex, primaryEntryIndex, secondaryEntryIndex) {
+        lastSlot = slotIndex;
+        final primary = toEntries[primaryEntryIndex];
+        if (primary.type == ReadModeEntryType.transition &&
+            primary.chapterOrder == targetNextOrder) {
+          matchedTransitionSlot ??= slotIndex;
+          return;
+        }
+        if (primary.type == ReadModeEntryType.image) {
+          if (primary.chapterOrder == targetNextOrder) {
+            matchedNextChapterFirstSlot ??= slotIndex;
+          }
+          if (previousOrder != null && primary.chapterOrder == previousOrder) {
+            matchedPrevChapterLastSlot = slotIndex;
+          }
+        }
+      },
+    );
+
+    return matchedTransitionSlot ??
+        matchedNextChapterFirstSlot ??
+        matchedPrevChapterLastSlot ??
+        lastSlot;
   }
 
   int resolveTotalSlots(ReadSettingState readSetting) {
@@ -468,6 +612,30 @@ class ReaderSeamlessCubit extends Cubit<ReaderSeamlessState> {
     int globalSlot,
     ReadSettingState readSetting,
   ) {
+    if (state.loadedChapters.isEmpty) return;
+
+    if (!isSeamlessEnabled()) {
+      final count = resolveTotalSlots(readSetting);
+      if (state.currentChapterStartSlot != 0 ||
+          state.currentChapterSlotCount != count) {
+        _emit(
+          state.copyWith(
+            currentChapterStartSlot: 0,
+            currentChapterSlotCount: count,
+          ),
+        );
+      }
+      return;
+    }
+
+    final slotContext = _resolveImageSlotContextByGlobalSlot(
+      globalSlot,
+      readSetting,
+    );
+    if (slotContext == null) {
+      syncCurrentChapterContext(readSetting);
+      return;
+    }
     _applyCurrentChapterByGlobalSlot(globalSlot, readSetting);
   }
 
