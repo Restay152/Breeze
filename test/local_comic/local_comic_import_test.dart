@@ -36,6 +36,7 @@ void main() {
   setUpAll(() async {
     await initRustLib(silent: true);
     await TestDatabaseHelper.setUpTestDatabase();
+    debugCacheRootPath = p.join(TestDatabaseHelper.tempPath, 'cache');
     downloadRoot = await Directory.systemTemp.createTemp(
       'breeze_local_import_downloads_',
     );
@@ -43,6 +44,7 @@ void main() {
   });
 
   tearDownAll(() async {
+    debugCacheRootPath = null;
     debugDownloadRootPath = null;
     if (await downloadRoot.exists()) {
       await downloadRoot.delete(recursive: true);

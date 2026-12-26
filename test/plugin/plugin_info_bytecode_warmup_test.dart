@@ -7,6 +7,7 @@ import 'package:zephyr/object_box/model.dart';
 import 'package:zephyr/plugin/plugin_bytecode_cache.dart';
 import 'package:zephyr/plugin/plugin_registry_service.dart';
 import 'package:zephyr/src/rust/api/qjs.dart';
+import 'package:zephyr/util/storage/get_path.dart';
 
 import '../test_helper.dart';
 
@@ -28,8 +29,15 @@ module.exports = {
 ''';
 
 void main() {
-  setUpAll(TestDatabaseHelper.setUpTestDatabase);
-  tearDownAll(TestDatabaseHelper.tearDownTestDatabase);
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    await TestDatabaseHelper.setUpTestDatabase();
+    debugFileRootPath = TestDatabaseHelper.tempPath;
+  });
+  tearDownAll(() async {
+    debugFileRootPath = null;
+    await TestDatabaseHelper.tearDownTestDatabase();
+  });
   setUp(() async {
     await database.plugins.removeAllInfos();
     final now = DateTime.now().toUtc();

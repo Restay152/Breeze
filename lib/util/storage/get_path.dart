@@ -64,8 +64,16 @@ Future<String> getDbPath() async {
   return dbDirPath;
 }
 
+/// 测试用：覆盖文件存储根目录，避免依赖平台路径服务或写入真实目录。
+String? debugFileRootPath;
+
 /// 获取文件存储路径
 Future<String> getFilePath() async {
+  final override = debugFileRootPath?.trim() ?? '';
+  if (override.isNotEmpty) {
+    await _ensureDirExists(override);
+    return override;
+  }
   String path;
   if (_isPortableStrategy) {
     final appDir = await getAppDirectory();
