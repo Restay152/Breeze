@@ -96,6 +96,9 @@ jobs:
         run: flutter test test/page/image_search test/service/personal_update_test.dart --reporter expanded
       - name: 验证阅读、存储、插件与导航
         run: |
+          cargo build --manifest-path rust/Cargo.toml -p windcore --features host-fronting --locked
+          test -s "$CARGO_TARGET_DIR/debug/libwindcore.so"
+          export LD_LIBRARY_PATH="$CARGO_TARGET_DIR/debug${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           flutter test test/comic_read test/database test/plugin test/provider test/network/sync test/network/server/remote_database_repositories_test.dart test/download test/local_comic test/update test/widgets/mobile_tab_scaffold_and_controls_test.dart test/widgets/comic_cover_transition_test.dart --reporter expanded
       - name: 缓存 Android 超分依赖
         uses: actions/cache@v5
